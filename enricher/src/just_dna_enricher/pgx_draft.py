@@ -786,6 +786,7 @@ def draft_gene(
     alleles: Sequence[str] = (),
     population: str | None = None,
     declared_use: str = "unstated",
+    definitions: bool | None = None,
     dry_run: bool = False,
     offline: bool = False,
     cpic_cache: Path | None = None,
@@ -797,13 +798,15 @@ def draft_gene(
 
     Re-runnable and additive: call it once per gene, in any order, as a module grows. Rows already in
     the files are left exactly as they are. Only a non-commercial declaration admits definitions
-    (including reference selection). Otherwise draft the CC0 curation without asking for definitions.
+    (including reference selection). By default that declaration includes them. Pass `definitions=False`
+    for curation alone or `definitions=True` to require permission before drafting anything.
 
     `alleles` restricts the draft to a set of allele names (RM34, RM625) and is applied to **all four** tables:
     the defining variants of those alleles and their open positions (RM669), their function rows, and only
     the diplotypes whose *both* halves are in the set. Filtering one table and not the others would leave a module naming alleles it
     never defines, which is precisely what `_cross_validate_haplotype_definitions` warns about. The unique
-    allele stating every site stays in the set. An empty filter takes everything CPIC publishes.
+    allele stating every site stays in the set when definitions are included. An empty filter takes
+    everything CPIC publishes in the selected tables.
 
     `offline` (0.5.1, RM38) is the flag this provider simply did not have — every sibling pass took one,
     so a caller running the family under one switch had to know out of band that drafting ignored it,
@@ -834,12 +837,17 @@ def draft_gene(
         # Acquisition-time refusal: nothing is fetched, because the terms are accepted by taking it.
         return PgxDraftResult(warnings=[skip_reason], skipped=True)
 
+    if definitions is True:
+        refusal = check_declared_use(CPIC_DEFINITION_TERMS, declared_use)
+        if refusal is not None:
+            # An explicit request cannot silently degrade to a curation-only draft.
+            raise LicenseRefusal(refusal)
     if declared_use == "commercial" and (legacy or restriction is not None):
         raise LicenseRefusal(
             "A commercial draft conflicts with existing CPIC restrictions. Review licensing.csv "
             "and the origin of both definition tables, or draft the CC0 tables in a fresh spec."
         )
-    include_definitions = declared_use == "non_commercial"
+    include_definitions = declared_use == "non_commercial" if definitions is None else definitions
     if include_definitions and restriction is not None and not taints_commercial_use(restriction):
         raise LicenseRefusal(
             "The cpic_definitions annotation row must record commercial_use=false before drafting "
@@ -889,7 +897,7 @@ def draft_gene(
         defining_warnings: list[str] = []
         if include_definitions:
             defining, defining_warnings = cpic.defining_variants(gene)
-        else:
+        elif definitions is None:
             warnings.append(
                 f"{gene}: allele definitions withheld because PharmVar bars sale. Only --use "
                 "non-commercial includes them and selects a reference allele."

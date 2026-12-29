@@ -76,6 +76,7 @@ from just_dna_format.vocab import check_vocab, validate_allele
 from pydantic import ValidationError
 from tenacity import RetryCallState, retry
 
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.enrich.subjects import module_resolution_rows
 from just_dna_enricher.gwas import DEFAULT_GWAS_ENDPOINT, GWAS_SOURCE
@@ -769,15 +770,12 @@ class _Locus:
 def _loci(rows: list[ResolutionRow]) -> tuple[list[_Locus], list[str], list[str]]:
     """The GRCh38 loci to ask about, the keys on another build, and the keys with no allele to match."""
     loci: dict[tuple[str, str, int, str, str], _Locus] = {}
-    off_build: set[str] = set()
-    seen: set[str] = set()
-    for row in rows:
-        seen.add(row.variant_key)
-        if row.genome_build != SUMMARY_STATS_GENOME_BUILD:
-            off_build.add(row.variant_key)
-            continue
+    # Coverage is over the input keys, including sentinels and keys with no usable placement.
+    seen = {row.variant_key for row in rows}
+    off_build = {row.variant_key for row in rows if row.genome_build != SUMMARY_STATS_GENOME_BUILD}
+    for row in _source_loci(rows, SUMMARY_STATS_GENOME_BUILD, pass_name="GWAS summary statistics"):
         alts = [alt.strip() for alt in (row.alts or "").split(",") if alt.strip()]
-        if row.status == "not_found" or row.chrom is None or row.start is None or not row.ref or not alts:
+        if row.chrom is None or row.start is None or not row.ref or not alts:
             continue
         chrom, ref = canonical_contig(str(row.chrom)), row.ref.upper()
         for alt in alts:

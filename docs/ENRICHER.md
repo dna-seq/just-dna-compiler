@@ -580,14 +580,17 @@ about selected subjects, even when an unselected subject has no row on this buil
   (`unconsulted_rsids`), never absent.
 - **`unreachable`**: the served assembly could not be learned, so every rsID is unreachable.
 
-Since 0.15 (RM700), the client checks each single-base substitution after trimming shared flanks.
-It reads one base per locus at the 1-based position it would write, shared by all ALTs there.
-As for an indel's anchor, it asks `/sequence/region/<species>/…?coord_system_version=<build>` and
-accepts a base only when the reply's `id` names the module's assembly. Ensembl answers a version
-it does not serve from the one it does, with no error. A disagreement with the mapping's reference
-base or an unreadable base withholds that locus. Other placements survive. If none remain, the
-warning distinguishes the two reasons and the rsID stays unanswered, even if another mapping has
-no nucleotide allele.
+Since 0.16 (RM745), the single-base check introduced in 0.15 (RM700) covers any substitution.
+After trimming each ALT, a locus with at least one ALT as long as REF needs a positive match across
+`start..start+len(REF)-1` (1-based, inclusive). The species client asks
+`/sequence/region/<species>/…?coord_system_version=<build>` once per distinct span. Ensembl can silently
+answer from a different assembly. A foreign assembly in the reply's `id`, a short or ambiguous sequence,
+or a failed read leaves the reference unknown. A complete ACGT sequence can establish disagreement.
+Either failure withholds the whole locus, including any length-changing ALT sharing that REF. A locus
+with only length-changing ALTs keeps the existing one-sided indel anchor check and gets no further read.
+
+Warnings group the counts by reason even if another locus survives. With no surviving locus, an
+unreadable or contradicted reference leaves the rsID unanswered, even beside a non-nucleotide mapping.
 
 The client's surface, for a host asking directly: `EnsemblSpeciesClient.served_assembly()` (a
 `ServedAssembly`), `EnsemblSpeciesClient.variation(rsid)` (the record, or `None` for the answered
@@ -981,6 +984,24 @@ Org limits apply **per member**, not shared. Source of truth:
   tiers configures logging, and Python's last-resort handler drops anything lower. An attempt that
   timed out used to write nothing, so a sweep's timeouts read as a slow server (S133).
   `test_retry_logging.py` walks the package and refuses a `retry(` that names neither hook.
+
+## Which recorded placements reach a source (0.16, RM744)
+
+The compiler's `usable_loci` selects placements from `resolution.csv` in file order for the requested
+build. A `not_found` sentinel and a row without a chromosome place nothing. The warning counts only
+locus rows excluded as off the GRCh38 primary assembly, including a discarded sibling of a usable locus.
+It counts before expanding ALTs. A skipped lookup creates no fact or licence row. A merge keeps earlier
+answers and the source rows they rely on.
+
+- Frequencies, clinical assertions, Open Targets and GWAS summary statistics first restrict the table
+  to module subjects. Their build exclusions stay separate. GWAS counts a key as unplaced if it has
+  no usable allele and was not counted off-build. Model terms can still look up a hand placement
+  outside the module roster, subject to the same placement rule.
+- LD back-fill uses the module build. An excluded lead coordinate gets no new pair, even a withholding
+  row. An existing pair stays while a study names it. Gene checks use the build on the loaded variants.
+- The shared comparison plan selects GRCh38 targets for ClinVar, CIViC and PubMind. LitVar and
+  AlphaGenome also count the exclusions. Reference checks count comparisons only where a sequence
+  answered. VRS coverage still counts every allele slot, including recorded ids and unmintable slots.
 
 ## The author's overlay, read but never written (RM136, 0.7)
 
@@ -7543,6 +7564,14 @@ On a fresh spec, `draft` with `--use commercial` or no declaration reads only th
 why it withheld definitions. Without those data, `--allele` keeps just the requested alleles. Use
 `pgx --no-pharmvar` to check function against CPIC alone commercially. The default check also asks
 PharmVar, whose gate still refuses commercial use.
+
+**Choosing CPIC tables (0.16, RM755).** `draft --no-definitions` or
+`pgx_draft.draft_gene(..., definitions=False)` skips both definition tables and reference selection.
+A fresh `cpic` row still records the declared use. `--definitions` or `definitions=True` requires a
+non-commercial declaration and refuses before acquisition if it is missing or commercial. Leaving
+the flag unset (`definitions=None`) includes definitions exactly when the effective declaration is
+non-commercial. A recorded declaration still applies when the caller states none. Opting out on a
+later draft leaves existing definition rows and restrictions in place.
 
 **Definitions need a non-commercial declaration.** A draft contributing to `haplotypes.csv` or
 `haplotype_open_positions.csv` records `licensing.CPIC_DEFINITION_TERMS` under `cpic_definitions`

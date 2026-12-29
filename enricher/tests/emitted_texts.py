@@ -33,6 +33,7 @@ class Carried(Text):
 
 
 EMITTED_TEXTS: tuple[Text, ...] = (
+    Text("_source_loci", "locus row(s) off the GRCh38 primary assembly", "test_source_loci.py"),
     Text("acmg", "gene-condition rows"),
     Text("acmg", " rows (source "),
     Text("acmg", " disagreement(s) could not be settled against it"),
@@ -650,7 +651,11 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Text("enrich.species_placement", "where the assembly table records", "test_ensembl_species.py"),
     Text("enrich.species_placement", "nothing is lifted between builds", "test_ensembl_species.py"),
-    Text("enrich.species_placement", "with no placement on", "test_ensembl_species.py"),
+    Text(
+        "enrich.species_placement",
+        "with no placement on this assembly gets no new row",
+        "test_ensembl_species.py",
+    ),
     Text("enrich.species_placement", "only as indels whose anchor base on", "test_ensembl_species.py"),
     Text(
         "enrich.species_placement",

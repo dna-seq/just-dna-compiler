@@ -85,6 +85,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import SnapshotRelease, is_whole_build, read_release
 from pydantic import BaseModel
 
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.enrich.outcome import EnrichmentError
 from just_dna_enricher.enrich.subjects import module_resolution_rows
 from just_dna_enricher.key_compare import lane_compare
@@ -272,12 +273,11 @@ def _alleles(rows: list[ResolutionRow]) -> tuple[list[Allele], list[Unstated], l
     out: list[Allele] = []
     unstated: list[Unstated] = []
     unsettled: set[str] = set()
-    off_build: list[str] = []
-    for row in rows:
-        if row.status == "not_found" or row.chrom is None or row.start is None or row.ref is None:
-            continue
-        if row.genome_build != OPENTARGETS_GENOME_BUILD:
-            off_build.append(row.variant_key)
+    foreign: list[ResolutionRow] = []
+    placed = _source_loci(rows, OPENTARGETS_GENOME_BUILD, pass_name="Open Targets", off_build=foreign)
+    off_build = [row.variant_key for row in foreign if row.start is not None and row.ref is not None]
+    for row in placed:
+        if row.chrom is None or row.start is None or row.ref is None:
             continue
         alts = [a.strip() for a in (row.alts or "").split(",") if a.strip()]
         if not alts:

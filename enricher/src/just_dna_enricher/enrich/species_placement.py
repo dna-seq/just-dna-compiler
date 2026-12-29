@@ -278,7 +278,7 @@ def _asked(
 
     fresh: list[ResolutionRow] = []
     answered: set[RowKey] = set()
-    withheld: dict[str, list[str]] = {}
+    withheld: dict[str, dict[str, int]] = {}
     unanchored: list[str] = []
     non_nucleotide: list[str] = []
     mismatches: list[AlleleMismatch] = []
@@ -300,22 +300,19 @@ def _asked(
             fresh.append(_row(s, genome_build, release, status="not_found"))
             continue
         loci = list(placement.loci)
+        reasons = _withheld_reasons(placement)
+        if not loci and placement.non_nucleotide and len(reasons) == 1:
+            # Ensembl's own "no variation here" (RM271): permanent, so an answered absence.
+            non_nucleotide.append(rsid)
+            answered.add(key)
+            fresh.append(_row(s, genome_build, release, status="not_found"))
+            continue
+        if not loci and placement.unanchored:
+            unanchored.append(rsid)
+            reasons.pop(_ANCHOR_REASON)
+        for reason, count in reasons.items():
+            withheld.setdefault(reason, {})[rsid] = count
         if not loci:
-            if placement.unanchored:
-                unanchored.append(rsid)
-            elif placement.non_nucleotide and not (
-                placement.other_assemblies
-                or placement.off_contig
-                or placement.other_strand
-                or placement.ref_mismatch
-                or placement.ref_unreadable
-            ):
-                # Ensembl's own "no variation here" (RM271): permanent, so an answered absence.
-                non_nucleotide.append(rsid)
-                answered.add(key)
-                fresh.append(_row(s, genome_build, release, status="not_found"))
-            else:
-                withheld.setdefault(_withheld_reason(placement), []).append(rsid)
             continue
         hosted = _hosted(constraints.get(s.variant_key, [s.constraint]), loci)
         if not hosted:
@@ -329,13 +326,16 @@ def _asked(
             for i, locus in enumerate(hosted)
         )
 
-    for reason, ids in sorted(withheld.items()):
+    for reason, counts in sorted(withheld.items()):
+        ids = sorted(counts)
         logger.warning(
-            "Ensembl %s answered %d rsID(s) with no placement on %s's chromosomes (%s); no row is written: %s.",
+            "Ensembl %s withheld %d %s on %s across %d rsID(s). Other loci are evaluated separately. "
+            "An rsID with no placement on this assembly gets no new row. Examples: %s.",
             species,
-            len(ids),
-            genome_build,
+            sum(counts.values()),
             reason,
+            genome_build,
+            len(ids),
             examples(ids),
         )
     if unanchored:
@@ -439,23 +439,27 @@ def _ask(
     return answers, unreachable
 
 
-def _withheld_reason(placement: SpeciesPlacement) -> str:
-    parts = []
+_ANCHOR_REASON = "indel(s) whose anchor base could not be read"
+
+
+def _withheld_reasons(placement: SpeciesPlacement) -> dict[str, int]:
+    """Count each cause independently of how many other loci survive or fail."""
+    counts = {
+        "mapping(s) on a contig the assembly table does not name": placement.off_contig,
+        "mapping(s) on the reverse strand": placement.other_strand,
+        "substitution(s) whose reference base disagrees with the assembly": placement.ref_mismatch,
+        "substitution(s) whose reference base could not be read": placement.ref_unreadable,
+        "mapping(s) with no nucleotide allele": placement.non_nucleotide,
+        _ANCHOR_REASON: placement.unanchored,
+    }
     if placement.other_assemblies:
-        parts.append(f"mapped on {', '.join(placement.other_assemblies)} only")
-    if placement.off_contig:
-        parts.append(f"{placement.off_contig} mapping(s) on a contig the assembly table does not name")
-    if placement.other_strand:
-        parts.append(f"{placement.other_strand} mapping(s) on the reverse strand")
-    if placement.ref_mismatch:
-        parts.append(
-            f"{placement.ref_mismatch} substitution(s) whose reference base disagrees with the assembly"
-        )
-    if placement.ref_unreadable:
-        parts.append(f"{placement.ref_unreadable} substitution(s) whose reference base could not be read")
-    if placement.non_nucleotide:
-        parts.append(f"{placement.non_nucleotide} mapping(s) with no nucleotide allele")
-    return "; ".join(parts) or "no mapping"
+        # The client records distinct foreign assemblies, not a count of foreign mappings.
+        suffix = "" if placement.loci or any(counts.values()) else " only"
+        assemblies = placement.other_assemblies
+        counts[f"rsID(s) mapped on {examples(assemblies)}{suffix} ({len(assemblies)} assembly names)"] = 1
+    if not placement.loci and not any(counts.values()):
+        counts["rsID(s) with no mapping"] = 1
+    return {reason: count for reason, count in counts.items() if count}
 
 
 def _hosted(constraints: list[str | None], loci: list[ResolvedLocus]) -> list[ResolvedLocus]:

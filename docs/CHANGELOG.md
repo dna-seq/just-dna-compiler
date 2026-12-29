@@ -41,6 +41,24 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM755: a non-commercial CPIC draft can take the curation alone (a minor, for 0.16)
+
+`draft --use non-commercial --no-definitions` records the declaration on `cpic` without drawing the
+PharmVar-derived tables. With neither flag about definitions, the declaration still decides. An explicit
+`--definitions` requires a non-commercial declaration before the first fetch.
+
+## 2026-12-29 — RM745: Ensembl species placement checks multi-base substitutions (a minor, for 0.16)
+
+The species client reads the whole reference span once when any ALT has the same length as REF.
+A disagreement and an unreadable span both withhold the locus. The warning counts them separately
+even when another placement survives.
+
+## 2026-12-29 — RM744: source queries skip recorded GRCh38 alt, patch and decoy loci (a minor, for 0.16)
+
+The enricher uses the compiler's `usable_loci` when asking a source about a recorded coordinate.
+It counts off-primary exclusions separately. Earlier answers remain in the merged tables, since the
+source gave no new answer about those loci.
+
 ## 2026-12-29 — RM748: `spec_tables` refuses a spec that will not load (a minor, for 0.16)
 
 `content_signature` has raised `SpecError` on a missing, unreadable or invalid `module_spec.yaml` since 0.15. `spec_tables`, which returns the

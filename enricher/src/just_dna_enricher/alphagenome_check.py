@@ -43,7 +43,6 @@ from types import ModuleType
 from typing import TYPE_CHECKING, Protocol
 
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_compiler.resolution import usable_loci
 from just_dna_format.alleles import split_genotype
 from just_dna_format.keys import key_allele, key_variant
 from just_dna_format.layout import SidecarCollision, resolve_sidecar
@@ -54,6 +53,7 @@ from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import VALID_VERIFICATION_SKIPS, check_vocab
 
 from just_dna_enricher import expression
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.alphagenome_avi_build import (
     KNOT_FILENAME,
     RAW_SCORE_SCALE,
@@ -288,7 +288,7 @@ def _placements(spec_dir: Path) -> tuple[bool, dict[str, list[_Site]]]:
             raise VariantImpactError(f"{table.name}: {errors[0]}")
     rows = overlaid_input_rows(spec_dir, "resolution.csv", rows, error=VariantImpactError)
     by_key: dict[str, list[_Site]] = {}
-    for locus in usable_loci(rows, genome_build="GRCh38"):
+    for locus in _source_loci(rows, genome_build="GRCh38", pass_name="AlphaGenome"):
         if not locus.chrom or locus.start is None or not locus.ref or not locus.alts:
             continue
         by_key.setdefault(key_variant(locus.variant_key), []).append(

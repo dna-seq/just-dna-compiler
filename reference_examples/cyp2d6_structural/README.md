@@ -23,6 +23,10 @@ tables ships here, the enricher's `record_source_terms` recorded the snapshot an
 non-commercial declaration without a digest for an absent allele-function table. The only
 source is `cpic` (CC0-1.0). The manifest reports `sources.commercial_use=true`.
 
+From 0.16, `draft ./fresh --gene CYP2D6 --offline --use non-commercial --no-definitions`
+records that same use on `cpic` while drawing only the curation. The activity bins here still
+come from the hand-written table.
+
 The enrichment failure and round-trip digests below describe the original probe. The 0.15
 offline check succeeded. Its new resolution and concordance tables stay outside this example.
 
