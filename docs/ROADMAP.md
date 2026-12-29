@@ -2944,7 +2944,7 @@ reverse; both down; an empty file. A live test under the network marker.
 
 ## RM774 — a supplement packed in `.tgz` or `.zip` is left unread, and some publishers pack every one, so their articles are never searched
 
-**Severity** low · **Status** open — **a minor, proposed** (S290, just-dna-registry's correspondence, 2026-12-29, for the pm to size) · **Owner** enricher (`literature`, `_SupplementReport`) · *related* RM670, RM767, `@quote-attestation`, `@unreachable-not-absent`
+**Severity** low · **Status** open — **a minor, decided: 0.16, candidate 1** (S290, just-dna-registry's correspondence, 2026-12-29; sized by the pm the same day) · **Owner** enricher (`literature`, `_SupplementReport`) · *related* RM670, RM767, `@quote-attestation`, `@unreachable-not-absent`
 
 **What happens.** `_SupplementReport._read` looks a file's suffix up in `_READABLE_FILES`, and an archive is not in it. Reproduced on
 `0.16` (dc9bbfda) with the reporter's three articles: each `.tgz` is `unsupported type` and gives no text. Each holds one file, a PDF or an
@@ -2981,6 +2981,11 @@ the reader it extends is unpublished until 0.16.
 
 **Tests.** A one-file and a many-file archive of each kind; a readable file beside an unreadable one; a file that unpacks past the
 allowance; a link, a nested archive, an encrypted ZIP and a truncated one, each named as unread; the count cap; a hit inside an archive.
+
+**Decided, the pm (2026-12-29): candidate 1, in 0.16**, as bounded above, with the cap at 200 files an article. RM670's count was of the articles our
+examples cite, and it does not hold for publishers that pack every supplement. Candidate 2 costs the author the work a standard-library
+reader does. The cap is chosen, not measured: most archives opened hold one file. Files past the cap or the allowance are named as unread, so
+a miss there never reads as "not in the supplements".
 
 **Evidence** outside the repository: `/data/just-dna-repro/s290/`.
 
