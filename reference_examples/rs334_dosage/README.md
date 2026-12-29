@@ -14,7 +14,7 @@ uv run just-dna-compiler compile reference_examples/rs334_dosage /tmp/rm681-dosa
 Read `score_references.parquet` in authored order. The mean and population SD have null
 `level`. The median is zero copies and the 99.9th percentile is one copy. Both quantiles
 carry their probability in `level`. All four rows describe the same pooled cohort, so
-`ancestry` is blank.
+`ancestry` is `multi` (since 0.16; it was blank while the column had no word for a pooled cohort).
 
 ## Reproducing the numbers
 

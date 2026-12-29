@@ -2747,8 +2747,9 @@ training frequency. `ScoreReferenceRow` in `score_references.csv` names the mode
 deviation must be positive. A published `mean` or `quantile` already includes the constant. Add it
 once when computing an analytic mean or a mean over matched terms. The `sd` is unchanged.
 Ancestry, cohort and citation identify the reference population and source.
-An empty `ancestry` is not stated as one superpopulation (a pooled cohort or an unstated one, alike), never
-a match for every ancestry.
+`ancestry` takes one superpopulation, or `multi` for a cohort pooled over several (since 0.16, RM732; the set is
+`pgs.VALID_TRAINING_ANCESTRY`). Empty is unstated, and before 0.16 could also be a pooled cohort. Neither `multi` nor an empty
+cell matches any one person's ancestry.
 `canonical_double` rejects non-finite numbers and folds signed zero. `validate_unit_double` also
 checks that proportions fall in [0, 1].
 

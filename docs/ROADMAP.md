@@ -2337,6 +2337,11 @@ description). Part 2 stays open for 0.16.
 **Tests.** Part 1: the description phrase pinned. Part 2, if taken: the member accepted on `score_references.csv` and
 refused on every other table that reads `ancestry`, so the shared vocabulary does not widen.
 
+**Built, part 2 (2026-12-29, on the `0.16` branch).** `score_references.csv`'s `ancestry` binds the set `pgs.csv` already uses, the five codes plus `multi`. The set is defined in `scoring` now, since `pgs`
+imports that module, and `pgs.VALID_TRAINING_ANCESTRY` is still its name. No other table's `ancestry` widened. `rs334_dosage`'s four gnomAD joint rows state `multi`, so that example's content moves in 0.16.
+
+**Residuals** none
+
 ## RM741 — the compiler checks no derived table against the module's species, so human rows written before the species was stated publish under a strict compile
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (a coverage map keyed by the licence table's `source`, a new `VALID_WARNING_CODES` member) + compiler (the check) · *related* RM667, RM699, RM706, `@licensing-as-data`, `@warning-code-names-the-finding`, `@roster-is-as-wide-as-the-tables-it-reads`

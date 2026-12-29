@@ -16,6 +16,10 @@ from just_dna_format.spelling import ChromCell
 from just_dna_format.vocab import VALID_SUPERPOPULATIONS, canonical_double, check_vocab, validate_allele
 
 #: How a consumer maps the model's linear predictors to outcomes.
+#: 1000G superpopulation codes + `multi` for a multi-ancestry cohort (closed-validated, additive). Derived
+#: from `vocab.VALID_SUPERPOPULATIONS` since 0.8 (RM328), which `StudyRow.ancestry` binds: one list of five
+#: codes, so a sixth superpopulation reaches every table at once. `pgs.VALID_TRAINING_ANCESTRY` is this set.
+VALID_TRAINING_ANCESTRY: frozenset[str] = VALID_SUPERPOPULATIONS | {"multi"}
 VALID_LINKS: frozenset[str] = frozenset({"multinomial_logit", "identity"})
 #: The only non-locus term in a per-allele model is its intercept.
 VALID_COVARIATES: frozenset[str] = frozenset({"constant"})
@@ -195,11 +199,11 @@ class ScoreReferenceRow(CitationPair, AuthoredModel):
     model: str = Field(json_schema_extra=since("0.12.0"), pattern=r"\S", description="Local model handle.")
     ancestry: str | None = Field(
         default=None,
-        json_schema_extra={**vocabulary("superpopulation", VALID_SUPERPOPULATIONS), **since("0.12.0")},
+        json_schema_extra={**vocabulary("training_ancestry", VALID_TRAINING_ANCESTRY), **since("0.12.0")},
         description=(
-            "One 1000 Genomes superpopulation. Name a sub-cohort in cohort. Empty means the reference population is "
-            "not stated as one superpopulation: a pooled cohort and an unstated one alike, which the row cannot tell "
-            "apart. cohort names the population; never read an empty cell as matching any sample's ancestry."
+            "One 1000 Genomes superpopulation, or multi for a cohort pooled over several (since 0.16). Name a sub-cohort "
+            "in cohort. Empty means the ancestry is unstated, and a row written before 0.16 may also be a pooled cohort. "
+            "Never read multi or an empty cell as matching any one person's ancestry."
         ),
     )
     cohort: str | None = Field(
@@ -236,7 +240,7 @@ class ScoreReferenceRow(CitationPair, AuthoredModel):
     @field_validator("ancestry")
     @classmethod
     def _ancestry(cls, value: str | None) -> str | None:
-        return check_vocab(value, VALID_SUPERPOPULATIONS, "ancestry")
+        return check_vocab(value, VALID_TRAINING_ANCESTRY, "ancestry")
 
     @field_validator("statistic")
     @classmethod

@@ -16,11 +16,12 @@ from just_dna_format.base import (
 )
 from just_dna_format.keys import merge_key, row_key
 from just_dna_format.meta import MetaRow
-from just_dna_format.pgs import VALID_SCORING_DIGEST_ALGORITHMS, PgsRow
+from just_dna_format.pgs import VALID_SCORING_DIGEST_ALGORITHMS, VALID_TRAINING_ANCESTRY, PgsRow
 from just_dna_format.pgx import HaplotypeRow
 from just_dna_format.reference import _ALL_MODELS
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.spec import StudyRow
+from just_dna_format.vocab import VALID_SUPERPOPULATIONS
 from pydantic import BaseModel, ValidationError
 
 LOCI = ("rs12913832", "rs1800407", "rs12896399", "rs16891982", "rs1393350", "rs12203592")
@@ -166,7 +167,7 @@ def test_reference_surface_and_citation() -> None:
         ({"statistic": "quantile"}, "quantile requires level"),
         *[({"statistic": stat, "level": "0.5"}, f"{stat} cannot state level") for stat in ("mean", "sd")],
         ({"statistic": "sd", "value": 0}, "sd requires value greater than zero"),
-        ({"ancestry": "multi"}, "ancestry must be one of"),
+        ({"ancestry": "pooled"}, "ancestry must be one of"),
         ({"statistic": "median"}, "statistic must be one of"),
         ({"doi": "invalid"}, "doi must contain a DOI token"),
         ({"pmid": "NONE"}, "doi is empty"),
@@ -328,7 +329,8 @@ def test_new_table_required_fields(model: str, valid: dict[str, object], field: 
 
 def test_scoring_reuses_the_published_ancestry_vocabularies() -> None:
     assert field_vocabularies(MetaRow)["training_ancestry"] == field_vocabularies(PgsRow)["training_ancestry"]
-    assert field_vocabularies(ScoreReferenceRow)["ancestry"] == field_vocabularies(StudyRow)["ancestry"]
+    # A reference cohort can be pooled, as a training cohort can (RM732). A study's estimate names its ancestries.
+    assert field_vocabularies(ScoreReferenceRow)["ancestry"] == field_vocabularies(PgsRow)["training_ancestry"]
 
 
 def test_required_alternatives_list_the_scored_statement_and_the_intercept() -> None:
@@ -375,13 +377,28 @@ def test_a_constant_row_states_no_alts() -> None:
         ModelTermRow(model="irisplex", phenotype="blue", covariate="constant", coefficient=1.0, alts="G")
 
 
-def test_empty_ancestry_states_no_superpopulation_and_matches_none() -> None:
-    """RM732 part 1: an empty `ancestry` has a stated meaning, where a reader of the field looks (description, TABLES)."""
+def test_a_pooled_cohort_is_multi_on_this_table_and_on_no_table_of_one_ancestry() -> None:
+    """RM732 part 2: `multi` tells a pooled cohort from an unstated one, and widens no other table's `ancestry`."""
+    cells = {"model": "m", "cohort": "pooled", "statistic": "mean", "value": 1.0}
+    assert ScoreReferenceRow.model_validate({**cells, "ancestry": "multi"}).ancestry == "multi"
+    assert ScoreReferenceRow.model_validate(cells).ancestry is None
+    assert VALID_TRAINING_ANCESTRY - VALID_SUPERPOPULATIONS == {"multi"}
+    binds = {
+        model.__name__
+        for model in _ALL_MODELS.values()
+        if "ancestry" in model.model_fields
+        and "multi" in (field_vocabularies(model).get("ancestry") or {}).get("options", ())
+    }
+    assert binds == {"ScoreReferenceRow"}
+    with pytest.raises(ValidationError, match="ancestry"):
+        StudyRow.model_validate({"rsid": "rs1", "pmid": "1", "ancestry": "multi"})
+
+
+def test_an_empty_ancestry_is_unstated_and_matches_nobody() -> None:
+    """RM732: an empty `ancestry` has a stated meaning, where a reader of the field looks (description, TABLES)."""
     description = ScoreReferenceRow.model_fields["ancestry"].description or ""
-    assert "not stated as one superpopulation" in description
-    assert "never read an empty cell as matching any sample's ancestry" in description
+    assert "Empty means the ancestry is unstated" in description
+    assert "Never read multi or an empty cell as matching any one person's ancestry" in description
     tables = (Path(__file__).resolve().parents[2] / "docs" / "TABLES.md").read_text()
     section = tables.split("## score_references.csv", 1)[1].split("\n## ", 1)[0]
-    assert (
-        "An empty `ancestry` means the reference population is not stated as one superpopulation" in section
-    )
+    assert "An empty `ancestry` means the ancestry of the reference population is unstated" in section

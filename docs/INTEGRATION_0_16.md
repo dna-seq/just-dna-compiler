@@ -64,11 +64,12 @@ vocabulary before reading a manifest that carries any of these codes.
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
-Two other changes matter to readers outside that field-bound vocabulary check.
+Three other changes matter to readers outside that field-bound vocabulary check.
 
 | Reader | New input | Upgrade |
 | --- | --- | --- |
 | Identity score consumers (RM757) | One `covariate=constant` row beside local locus terms | Use `just-prs>=0.12.9`. Version 0.12.8 and earlier refuse the entire module. The 0.15 compiler refuses the spec. |
+| Score reference consumers (RM732) | `multi` in `score_references.csv` and its parquets, column `ancestry`, for a pooled cohort | Accept it, and match it to no single ancestry. A 0.15 model refuses the row. An empty cell is unstated, and in an older module may also be a pooled cohort. |
 | Compiler result consumers (RM768) | `logo_unreadable` in `VALID_ERROR_CODES` | Accept the new refusal in `errors_summary`. It never appears in a manifest. |
 
 ### New public names and fields

@@ -41,6 +41,11 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM732: a score's reference distribution can say it comes from a pooled cohort (a minor, for 0.16)
+
+`score_references.csv` had no word for a cohort of several ancestries, so its row left `ancestry` empty, as an unstated one does. It now takes `multi`,
+the member `pgs.csv` already has. Empty means unstated. Neither matches any one person's ancestry.
+
 ## 2026-12-29 — RM755: a non-commercial CPIC draft can take the curation alone (a minor, for 0.16)
 
 `draft --use non-commercial --no-definitions` records the declaration on `cpic` without drawing the
