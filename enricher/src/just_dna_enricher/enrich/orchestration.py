@@ -2023,7 +2023,12 @@ def _run_enrichment(
             # evidence would invent a selection the row never made.
             # A locus holding an allele two authorities place as different events is not written
             # (RM267); the rest of the rsID's loci are, and `disputed` above caught the all-withheld case.
-            all_loci = [lo for lo in rsid_to_loci.get(v.rsid, []) if placement.keeps(v.rsid, lo)]
+            all_loci = [
+                piece
+                for lo in rsid_to_loci.get(v.rsid, [])
+                for piece in placement.pieces(v.rsid, lo)
+                if placement.keeps(v.rsid, piece)
+            ]
             # Everything the links offered for the rsID this run, before any of the filters below narrow
             # it: what the rows written here record as `source_loci` when they place less (RM387).
             offered = [

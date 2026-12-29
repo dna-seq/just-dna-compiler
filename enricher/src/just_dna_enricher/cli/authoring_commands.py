@@ -498,9 +498,14 @@ def draft_model_terms_(
     class_column: list[str] = typer.Option(
         [], metavar="CLASS=HEADER", help="Bind one coefficient column per non-reference class (repeatable)."
     ),
-    reference_class: str | None = typer.Option(None, help="Reference outcome, required with --class-column."),
+    long_class_column: str | None = typer.Option(
+        None,
+        help="Class header for long input. Bind rsid and coefficient with --column and name --intercept-row.",
+    ),
+    long_class: list[str] = typer.Option([], help="One non-reference class in equation order (repeatable)."),
+    reference_class: str | None = typer.Option(None, help="Reference outcome, required for class models."),
     class_sign: str | None = typer.Option(
-        None, help="Required with --class-column: class-vs-reference or reference-vs-class."
+        None, help="Required for class models: class-vs-reference or reference-vs-class."
     ),
     intercept_row: str | None = typer.Option(None, help="Exact id of the row holding class intercepts."),
     packed: list[str] = typer.Option(
@@ -522,6 +527,8 @@ def draft_model_terms_(
             declared_use=_use(use),
             column=column,
             class_column=class_column,
+            long_class_column=long_class_column,
+            long_class=long_class,
             reference_class=reference_class,
             class_sign=class_sign,
             intercept_row=intercept_row,

@@ -2096,6 +2096,13 @@ coefficient column and how an intercept row is marked; the drafter builds the sa
 through the same checks, and refuses a class with no intercept row or a variant stated twice in one class. Tested
 with one model drafted from both shapes, asserting the two drafts equal.
 
+**Built (2026-12-29, on the `0.16` branch).** Long class tables now feed the wide reader’s term parser one estimate at
+a time. Explicit classes fix equation order and spelling. Unmatched declarations, missing or repeated
+intercepts and duplicate variants stop the append. The HIrisPlex pivot produces byte-identical drafts.
+No new authored field or inferred reference class.
+
+**Residuals** none.
+
 ## RM670 — the supplement search reads text, CSV, TSV, XLSX and text-layer PDFs only, so a quote in a scanned page, a Word file or a nested archive stays unsettled
 
 **Severity** low · **Status** open — **a minor, decided: 0.16, a reader for Word files (`.docx`) and no other** (measured by the pm 2026-12-28; sized 2026-12-24: the measurement first, a reader only for a class it shows blocking settled misses; a residual of RM496 half 2's build, filed by the lead 2026-12-24) · **Owner** enricher (`literature`, the supplements extra) · *related* RM496, `@quote-attestation`, `@unreachable-not-absent`
@@ -2155,6 +2162,18 @@ Measured on the four snapshots RM533 names: the per-ALT reading would refuse rs7
 **Decided, the pm (2026-12-24): 0.16.** The compiled rows are right today, each placed on the deletion with its `ref`, and
 RM673 covers the case where a later witness release leaves them unplaced. The per-ALT split changes a verdict every reader
 of `compare_placements` shares, so it gets its own measurement over the whole snapshot, not a late round of 0.14.
+
+**Built (2026-12-29, on the `0.16` branch).** The placement check supplies separate ALTs at checked mirrors. The ClinPGx
+drafter refuses carriers at rs746071566. Enrichment writes both witnessed events and the unplaced
+longer insertion separately, so the existing compiler settle leaves ambiguous positional calls unfilled.
+No change to ordinary multi-ALT sites or automatic rewrite of recorded rows. Across all 25 files of
+`ensembl-variation-2026_07_13-vep116.0`, using `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`
+as the drafter does (no sequence or mint), 6,772 distinct (rsID, chromosome, start) sites changed
+from `unplaced` to `same_event` for at least one ALT. At 6,565 the swapped allele itself changed.
+No other verdict pair changed. The scan compared the 25,139 rsIDs with both length directions on
+one chromosome and a record in either witness. Without either condition no mirror verdict can change.
+
+**Residuals** none.
 
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
@@ -2302,6 +2321,13 @@ build), an unreadable base wants a re-run, and another assembly wants a differen
 
 **Tests.** A stand-in Ensembl answer for each reason arm, each rsID under its member. The field and the log sentence
 agree. A walk over `_withheld_reason`'s arms holds the vocabulary equal to them.
+
+**Built (2026-12-29, on the `0.16` branch).** The species pass returns sorted rsID lists by mapping cause, separately
+for no new row and for a surviving placement. The warnings and both dictionaries read the same
+counts. Unanchored rsIDs retain their dedicated field. A solely non-nucleotide answer remains
+an answered absence. No manifest field or human resolution change.
+
+**Residuals** none.
 
 ## RM732 — `ScoreReferenceRow.ancestry` empty has no stated meaning, so a reader cannot tell a pooled cohort from an unstated one
 
@@ -3171,7 +3197,7 @@ through compile, reverse and recompile. **Still parked:** approximate age limits
 
 ## RM772 — a non-human insertion or deletion is placed after a check of its anchor base only, so a REF longer than one base is never compared with the assembly
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM745, the lead, 2026-12-29) · **Owner** enricher (`ensembl_species.EnsemblSpeciesClient`) · *related* RM745, RM700, `@ref-mismatch-causes`
+**Severity** low · **Status** open — **a minor, parked** (the pm, 2026-12-29; a residual of RM745, filed by the lead 2026-12-29) · **Owner** enricher (`ensembl_species.EnsemblSpeciesClient`) · *related* RM745, RM700, `@ref-mismatch-causes`
 
 **What happens.** Since RM745 a non-human substitution of any length is written only when Ensembl's sequence agrees with its whole REF. An rsID whose ALTs all change the length gets one read, the
 anchor base beside the event. The deleted bases of a deletion are taken from Ensembl's `allele_string` and not compared with the assembly.
@@ -3181,6 +3207,11 @@ anchor base beside the event. The deleted bases of a deletion are taken from Ens
 **What a fix would do.** Read `start..start+len(REF)-1` for a length-changing locus too, through the same cached span reader, and withhold on a disagreement or an unreadable span as a substitution does. One request more per such locus.
 
 **Tests.** A deletion whose REF disagrees past the anchor is withheld and counted; a matching one is placed; an unreadable span withholds.
+
+**Parked (the pm, 2026-12-29)**, until a non-human deletion is found placed with a REF that differs from the assembly past its anchor base, or that
+reader is changed for another reason. Measured the same day on Ensembl's own data: 1,467 deletions from 12 regions of mouse, dog, cow, pig, rat and
+chicken, each one's reference allele compared with the assembly over its whole length, and none differs. The check would cost one more request per
+locus to find what did not occur once.
 
 **Residuals** none yet.
 
@@ -3794,6 +3825,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM769** — human-only checks kept in `verification.json` after a change of species (parked 2026-12-29) | a module that states another species carries a verification record made while it read as human | **Sound.** An author can do this today, with the fix unbuilt. |
 | **RM771** — condition figures with no cell yet, such as a peak age or a ratio between the sexes (parked 2026-12-29) | a reader wants to draw one, or the curators ask for it | **Sound.** Both can happen with the rest unbuilt: a `note` carries the figure meanwhile. |
 | **RM653 part 1** — a link for a one-versus-rest model (parked 2026-12-29) | somebody wants to carry a published one-versus-rest model that prints every intercept | **Sound.** Such a model can be published and asked for with the member unbuilt; the set is refused meanwhile, never read wrongly. |
+| **RM772** — a non-human deletion's bases past the anchor are not compared with the assembly (parked 2026-12-29) | one is found placed with a REF that differs from the assembly past its anchor base, or the species reader is changed for another reason | **Sound.** Such a placement can be found today by comparing a written row with the assembly, with the check unbuilt. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel

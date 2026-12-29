@@ -304,7 +304,8 @@ def _matching_deletions(loci: Sequence[ResolvedLocus], bases: str) -> list[_Dele
     """
     matches: list[_Deletion] = []
     # Find the swapped allele after per-ALT trimming, but retain the whole locus.
-    # At rs746071566 the insertion shares its verdict with a second ALT.
+    # At rs746071566 the insertion shares its locus with a second ALT. The placement
+    # check needs that whole answer before it can return separate verdicts.
     for locus in loci:
         for allele in alleles_of([locus]):
             edit = _indel_payload(allele.spelling)
@@ -351,9 +352,13 @@ def _witness_mirrors(
 def _mirror_refusal(check: PlacementCheck, rsid: str, deletion: _Deletion) -> str | None:
     if deletion.mirror is None:
         return None
-    if not check.keeps(rsid, deletion.locus):
+    allele = deletion.allele
+    swap = Allele(allele.chrom, allele.start, allele.alt, allele.ref)
+    locus = next(lo for lo in check.pieces(rsid, deletion.locus) if allele in alleles_of([lo]))
+    mirror = next(lo for lo in check.pieces(rsid, deletion.mirror) if swap in alleles_of([lo]))
+    if not check.keeps(rsid, locus):
         return "mirrored deletion placement withheld by disagreement"
-    witnesses, verdict = check.row_columns(rsid, deletion.locus)
+    witnesses, verdict = check.row_columns(rsid, locus)
     if verdict is None:
         return (
             "mirrored deletion placement witness was not asked (no readable local witness snapshot, "
@@ -361,7 +366,7 @@ def _mirror_refusal(check: PlacementCheck, rsid: str, deletion: _Deletion) -> st
         )
     if verdict != SAME_EVENT:
         return f"mirrored deletion placement verdict: {verdict} ({witnesses})"
-    if check.row_columns(rsid, deletion.mirror)[1] == SAME_EVENT:
+    if check.row_columns(rsid, mirror)[1] == SAME_EVENT:
         return f"same_event on both the deletion and its mirrored insertion ({witnesses})"
     return None
 
@@ -654,8 +659,8 @@ def draft_pharm_variants(
     grows; a row already present is reported, not replaced. For stated deletions `ensembl_cache`
     selects a local GRCh38 snapshot, defaulting to the usual Ensembl cache lookup.
     Use `clinvar_cache` and `clinvar_gkm_cache` to select local placement witnesses.
-    At a mirrored site the deletion's locus must be `same_event` and the mirrored
-    insertion's locus must not be.
+    At a mirrored site the deletion must be `same_event` and the swapped insertion
+    must not be, regardless of any sibling ALT.
     """
     require_species(spec_dir, pass_name=draft_pharm_variants.__name__)
     declared_use, declared_from = effective_declared_use(spec_dir, CLINPGX_TERMS, declared_use)  # S105
