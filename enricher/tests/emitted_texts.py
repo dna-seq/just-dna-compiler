@@ -645,6 +645,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Carried("enrich.resolution_csv", "Repair the Ensembl core", "test_corrupt_loci_snapshot.py"),
     Carried("enrich.resolution_csv", "Repair the ClinVar snapshot", "test_corrupt_loci_snapshot.py"),
+    Carried("enrich.outcome", "reference base disagrees with the assembly", "test_ensembl_species.py"),
+    Carried("enrich.outcome", "reference base could not be read", "test_ensembl_species.py"),
+    Carried("enrich.outcome", "unknown species withholding reason", "test_ensembl_species.py"),
     Text("enrich.species_placement", "Nobody asked about ", "test_ensembl_species.py"),
     Text(
         "enrich.species_placement", "which assembly it serves could not be learned", "test_ensembl_species.py"
@@ -663,10 +666,6 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "test_ensembl_species.py",
     ),
     Text("enrich.species_placement", "could not be asked about", "test_ensembl_species.py"),
-    Carried(
-        "enrich.species_placement", "reference base disagrees with the assembly", "test_ensembl_species.py"
-    ),
-    Carried("enrich.species_placement", "reference base could not be read", "test_ensembl_species.py"),
     Text("enrich.subjects", "invalid row(s)", "test_study_proxy_subjects.py"),
     Carried(
         "ensembl",
@@ -1106,6 +1105,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried(
         "prs_supplement_draft", "The supplement supplies no licence terms", "test_prs_supplement_draft.py"
     ),
+    Carried("prs_supplement_draft", "cannot mix", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "requires --long-class", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "requires --intercept-row", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "requires --class-column", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "--reference-class is required", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "--class-sign is required", "test_prs_supplement_draft.py"),
@@ -1119,6 +1121,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("prs_supplement_draft", "FIELD=HEADER", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "cannot use --column coefficient", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "is required. Use --column", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "explicit --column", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "missing --long-class-column", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "ambiguous", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "header; use --column", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "selected for two fields", "test_prs_supplement_draft.py"),
@@ -1131,7 +1135,13 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("prs_supplement_draft", "empty supplement", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "tab- or comma-delimited", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "wrong column count", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "undeclared class", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "one intercept per class", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "duplicate variant", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "invalid intercept", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "repeated locus", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "no rows for class", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "one intercept per class", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "expected exactly one --intercept-row", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "indel event needs review", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "--citation must be pmid:N or doi:X", "test_prs_supplement_draft.py"),

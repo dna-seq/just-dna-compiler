@@ -12,7 +12,12 @@ import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
 from just_dna_enricher.cli import app
 from just_dna_enricher.clinpgx import ClinPgxEnrichmentError, ClinPgxResult, enrich_clinpgx
-from just_dna_enricher.clinpgx_draft import ClinPgxDraftResult, draft_pharm_variants
+from just_dna_enricher.clinpgx_draft import (
+    ClinPgxDraftResult,
+    _matching_deletions,
+    _mirror_refusal,
+    draft_pharm_variants,
+)
 from just_dna_enricher.clinvar_gkm import WITNESS_PARQUET
 from just_dna_enricher.currency import check_dataset_currency
 from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich
@@ -27,6 +32,7 @@ from just_dna_enricher.locations import (
     resolve_clinvar_reference,
     resolve_ensembl_reference,
 )
+from just_dna_enricher.placement import PlacementCheck, locus_key
 from just_dna_enricher.resolver import lookup_loci
 from just_dna_format.findings import CodedWarning
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
@@ -111,6 +117,10 @@ def test_mirror_requires_a_unique_deletion_witness(
         _witness(spec, events)
     _install(spec, events)
     result = _draft(spec, records)
+    if case == "disputed":
+        assert not result.warnings
+        assert {r["genotype"] for r in _read(spec / "pharm_variants.csv")} == set(_CALLS.values())
+        return
     assert {r["genotype"] for r in _read(spec / "pharm_variants.csv")} == {"CTT/CTT"}
     assert _sources(spec) == {"clinpgx"}
     [warning] = result.warnings
@@ -121,14 +131,20 @@ def test_mirror_requires_a_unique_deletion_witness(
         assert "placement witness was not asked" in warning
         assert "use --clinvar-cache or --clinvar-gkm-cache" in warning
         assert "unplaced" not in warning
-    elif case == "disputed":
-        assert "mirrored deletion placement withheld by disagreement" in warning
     elif case == "both":
         assert "same_event on both the deletion and its mirrored insertion (clinvar)" in warning
     elif case == "undecided":
         assert "mirrored deletion placement verdict: undecided (clinvar)" in warning
     else:
         assert "mirrored deletion placement verdict: unplaced (clinvar)" in warning
+
+
+def test_disputed_deletion_itself_still_refuses(events: pl.DataFrame, spec: Path) -> None:
+    reference = _install(spec, events)
+    loci, _, _ = lookup_loci(reference, [_RSID], [])
+    [deletion] = _matching_deletions(loci[_RSID], "CTT")
+    check = PlacementCheck(withheld_loci={(_RSID, locus_key(deletion.locus))})
+    assert _mirror_refusal(check, _RSID, deletion) == "mirrored deletion placement withheld by disagreement"
 
 
 def test_gkm_alone_can_witness_the_deletion(
@@ -712,7 +728,7 @@ def test_rs3832043_has_no_witness_record(spec: Path, witnesses: tuple[Path, Path
     ]
 
 
-def test_multi_alt_mirror_verdict_is_for_the_whole_locus(spec: Path, witnesses: tuple[Path, Path]) -> None:
+def test_multi_alt_mirror_refuses_the_double_witness(spec: Path, witnesses: tuple[Path, Path]) -> None:
     records, snapshot, reference = _mirror_snapshots(spec, "rs746071566")
     # Both sources hold A>AGGAGTC as well as its deletion, but neither holds the longer ALT.
     for root in witnesses:
@@ -722,29 +738,45 @@ def test_multi_alt_mirror_verdict_is_for_the_whole_locus(spec: Path, witnesses: 
             ("AGGAGTC", "A"),
         }
     draft = draft_pharm_variants(spec, snapshot=snapshot, declared_use="non_commercial")
+    [warning] = draft.warnings
+    assert "same_event on both the deletion and its mirrored insertion" in warning
+    assert {r["genotype"] for r in _read(spec / "pharm_variants.csv")} == {
+        r["genotype"] for r in records.iter_rows(named=True) if "del" not in r["genotype"]
+    }
+
+
+def _previous_carriers(spec: Path, snapshot: Path, witnesses: tuple[Path, Path]) -> None:
+    # Reproduce a published draft from an earlier release witnessing just the deletion.
+    cv, _ = witnesses
+    previous = spec.parent / "previous"
+    data = previous / SNAPSHOT_DATA_DIRNAME
+    data.mkdir(parents=True)
+    pl.read_parquet(cv / SNAPSHOT_DATA_DIRNAME / "*.parquet").filter(pl.col("alt") == "A").write_parquet(
+        data / "loci.parquet"
+    )
+    draft = draft_pharm_variants(
+        spec,
+        snapshot=snapshot,
+        declared_use="non_commercial",
+        clinvar_cache=previous,
+        clinvar_gkm_cache=spec.parent / "absent",
+    )
     assert not draft.warnings
+
+
+def test_multi_alt_mirror_recheck_leaves_previous_carriers_unplaced(
+    spec: Path, witnesses: tuple[Path, Path], caplog: pytest.LogCaptureFixture
+) -> None:
+    records, snapshot, reference = _mirror_snapshots(spec, "rs746071566")
+    _previous_carriers(spec, snapshot, witnesses)
     enriched = enrich(spec, offline=True, ensembl_cache=reference)
-    assert enriched.unplaced_mirrored is None
-    assert {
-        (r["ref"], frozenset(r["alts"].split(",")), r["placement_verdict"])
-        for r in _read(spec / "resolution.csv")
-    } == {
-        ("AGGAGTC", frozenset({"A"}), "same_event"),
-        ("A", frozenset({"AGGAGTC", "AGGAGTCGGAGTC"}), "unplaced"),
+    assert enriched.unplaced_mirrored is not None
+    assert {(r.ref, r.alts, r.placement_verdict) for r in enriched.rows} == {
+        ("AGGAGTC", "A", "same_event"),
+        ("A", "AGGAGTC", "same_event"),
+        ("A", "AGGAGTCGGAGTC", "unplaced"),
     }
-    out = spec.parent / "out"
-    compiled = compile_module(spec, out, strict=True)
-    assert compiled.success, compiled.errors
-    assert _UNPLACED not in compiled.warnings_summary
-    rows = pl.read_parquet(out / "pharm_variants.parquet")
-    carriers = rows.filter(pl.col("genotype") != "GGAGTC/GGAGTC")
-    assert set(carriers.select("annotation_id", "drug", "genotype").iter_rows()) == {
-        (r["annotation_id"], drug, "A/A" if r["genotype"] == "del/del" else "A/AGGAGTC")
-        for r in records.iter_rows(named=True)
-        if "del" in r["genotype"]
-        for drug in r["drugs"].split(";")
-    }
-    _assert_carrier_refs(spec, carriers)
+    _assert_carrier_warning(spec, _multi_alt_carriers(records), caplog)
 
 
 @pytest.mark.parametrize("flag", ["--clinvar-cache", "--clinvar-gkm-cache"])
@@ -868,10 +900,16 @@ def test_mirrored_snapshot_carriers_are_placed_on_the_deletion(
     rows = pl.read_parquet(out / "pharm_variants.parquet")
     assert set(rows["rsid"]) == sites
     resolution = _read(spec / "resolution.csv")
-    expected = {
-        r["rsid"]
+    witnessed = {
+        (r["rsid"], r["chrom"], r["start"], r["ref"], alt)
         for r in resolution
-        if r["placement_verdict"] == "same_event" and len(r["ref"]) > len(r["alts"])
+        if r["placement_verdict"] == "same_event"
+        for alt in r["alts"].split(",")
+    }
+    expected = {
+        rsid
+        for rsid, chrom, start, ref, alt in witnessed
+        if len(ref) > len(alt) and (rsid, chrom, start, alt, ref) not in witnessed
     }
     # Match the original sentences to avoid assuming any particular spelling of del.
     claims = records.filter(pl.col("genotype").str.to_lowercase().str.contains("del")).select(
@@ -949,13 +987,17 @@ def test_unplaced_multi_alt_carriers(
     spec: Path, witnesses: tuple[Path, Path], caplog: pytest.LogCaptureFixture
 ) -> None:
     records, snapshot, reference = _mirror_snapshots(spec, "rs746071566")
-    draft_pharm_variants(spec, snapshot=snapshot, declared_use="non_commercial")
+    _previous_carriers(spec, snapshot, witnesses)
     result = _without_witnesses(spec, reference)
     finding = result.unplaced_mirrored
     assert finding is not None and finding.code == _UNPLACED
     assert [w for w in validate_spec(spec).warnings if _DANGER in w] == [finding]
     assert any("," in r["alts"] for r in _read(spec / "resolution.csv"))
-    expected = (
+    _assert_carrier_warning(spec, _multi_alt_carriers(records), caplog)
+
+
+def _multi_alt_carriers(records: pl.DataFrame) -> pl.DataFrame:
+    return (
         records.filter(pl.col("genotype").str.contains("del"))
         .with_columns(
             genotype=pl.when(pl.col("genotype") == "del/del")
@@ -965,7 +1007,6 @@ def test_unplaced_multi_alt_carriers(
         )
         .explode("drugs")
     )
-    _assert_carrier_warning(spec, expected, caplog)
 
 
 @pytest.mark.parametrize("recorded", [True, False])

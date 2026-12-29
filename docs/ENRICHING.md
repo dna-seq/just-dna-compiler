@@ -27,7 +27,9 @@ rows: 0  fully_resolved: True (nothing needed resolving: no subject lacked an au
 
 For an animal rsID, check the warnings even when it resolves. From 0.16 the species pass tests
 the full reference span of a substitution. Another locus can survive a disagreement or a failed
-read. On GRCh38, a warning about off-primary rows in `resolution.csv` means those loci were
+read. In Python inspect `result.withheld_rsids` for mappings that left no new row and
+`result.partially_withheld_rsids` for those with a fresh placement elsewhere. Both group
+rsIDs by reason. On GRCh38, a warning about off-primary rows in `resolution.csv` means those loci were
 skipped. Review older sidecars before publishing because a merge retains their earlier answers.
 
 Since 0.15 a module that states no species while its `genome_build` is a known non-human assembly is refused by
@@ -146,6 +148,11 @@ as two different events is withheld: that locus gets no row, and `--strict` refu
 unresolved. `resolution.csv`'s `placement_witness` and `placement_verdict` record who was asked and
 what they said. ClinVar-GKM is read from `--clinvar-gkm-cache`, `$JUST_DNA_CLINVAR_GKM_CACHE` or the lane under the cache
 base, and never downloaded by `enrich`.
+
+From 0.16 a checked insertion and its reverse deletion get separate verdicts even when
+one shares a row with another ALT. Run `enrich --rederive` to revisit earlier placements.
+At rs746071566 both events are witnessed. Review any previously drafted ClinPGx carriers
+and state the intended coordinate and REF if the call is ambiguous.
 
 ### After the 0.8 snapshot switch
 
@@ -544,8 +551,11 @@ you want to bind a particular PGS accession and retain the base against which to
 
 ### From a paper’s supplement
 
-The supplement route drafts an additive score or a [wide class model](ENRICHER.md#drafting-a-papers-supplementary-model-terms-012)
-such as HIrisPlex’s, with one coefficient column per non-reference class. Start with a local copy of the paper’s table. The example used the operator's own transcription of Table S3 (not shipped; a 40-row
+The supplement route drafts an additive score or a [wide or long class model](ENRICHER.md#drafting-a-papers-supplementary-model-terms-012)
+such as HIrisPlex’s. For one estimate per row, use `--long-class-column outcome`, repeat
+`--long-class` for each equation, bind `--column rsid=variant_id --column coefficient=estimate`
+and mark the constant with `--intercept-row offset`. Name the reference class and sign as for
+one coefficient column per class. Start with a local copy of the paper’s table. The example used the operator's own transcription of Table S3 (not shipped; a 40-row
 slice of it is the test fixture `enricher/tests/fixtures/prs_supplement/metaprs_weights.tsv`) with a coefficient
 header named `metaprs_weight`. This command appends the terms, their identity outcome and the paper’s licence row.
 Add `--dry-run` to preview or `--offline` to use only local placements.

@@ -592,6 +592,19 @@ with only length-changing ALTs keeps the existing one-sided indel anchor check a
 Warnings group the counts by reason even if another locus survives. With no surviving locus, an
 unreadable or contradicted reference leaves the rsID unanswered, even beside a non-nucleotide mapping.
 
+Since 0.16 (RM731), `EnrichmentResult.withheld_rsids` groups rsIDs with no new row by the reason
+Ensembl mappings were set aside. `EnrichmentResult.partially_withheld_rsids` does the same for
+rsIDs with a new resolved sibling. A carried row under `--rederive` does not count as a new placement.
+Both dictionaries default to empty. Each present key has a sorted list of distinct rsIDs, even
+when the warning counts several failed mappings for one rsID. An rsID can have several reasons.
+
+`enrich.outcome.VALID_SPECIES_WITHHELD_REASONS` contains `other_assembly`, `off_contig`,
+`other_strand`, `ref_mismatch`, `ref_unreadable`, `unanchored`, `non_nucleotide` and `no_mapping`.
+An unreadable anchor can appear in both `unanchored_rsids` and `withheld_rsids`. A solely
+non-nucleotide answer gives a `not_found` row and stays in `non_nucleotide_rsids` alone.
+A non-nucleotide mapping beside another cause or placement contributes its own reason.
+Outages and genotype mismatches keep their separate reports. These fields are local to the result.
+
 The client's surface, for a host asking directly: `EnsemblSpeciesClient.served_assembly()` (a
 `ServedAssembly`), `EnsemblSpeciesClient.variation(rsid)` (the record, or `None` for the answered
 absence), `EnsemblSpeciesClient.variations(rsids)` (what one batch settles),
@@ -767,7 +780,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `strchive` | RM165: the STRchive repeat-locus catalogue — the `repeat_alleles.csv` band cross-check (offline, reports only) | format `binning`, compiler `load_csv_rows` |
 | `strchive_validity` | Records locus assertions for the module’s genes (RM498) | `strchive`, `gene_validity` |
 | `strchive_build` | RM165 builder: download `STRchive-loci.json` + `release.json`. Core `httpx` only, no parquet and no `[dev]` extra | `httpx` |
-| `prs_supplement_draft` | Drafts a paper’s local additive model, or a wide class (multinomial) model, from a supplementary table. | Ensembl resolver, compiler `draft` |
+| `prs_supplement_draft` | Drafts a paper’s local additive model, or a wide or long class (multinomial) model, from a supplementary table. | Ensembl resolver, compiler `draft` |
 | `strchive_draft` | RM165: STRchive → `repeat_alleles.csv` **partial** rows — identity only, bands left to a human | `strchive`, compiler `draft` |
 | `ensembl` | live Ensembl REST (the beta GraphQL leg was retired on 2026-11-04), tenacity | `httpx`, `tenacity` |
 | `key_compare` | **0.9** (the RM430 follow-up): how each keyed function compares a key with a cell on every route, `KeyCompare` (`fold` by `gene_key`, `separator` for a joined cell) and `EXACT`, and `KEY_COMPARES`, the one registry by lane, table and column that the keyed functions' local SQL and the remote holder both read (`lane_compare`). A leaf | format (`keys`, `spelling`, `vrs`) |
@@ -1904,6 +1917,13 @@ are identical, when both are substitutions with the same trimmed spelling, when 
 (exact, no tolerance), or when both left-align to one spelling against the reference. Otherwise it is
 **undecided** and counted, which is what a run without reference bases gets for an indel respelling. ClinVar-GKM's own
 ids are VRS 2.1.1 and ours 2.0, so its VCF spelling is minted here rather than its id compared.
+
+Since 0.16 (RM674), when an insertion and deletion exchange REF and ALT at one position,
+`compare_placements` splits each checked multi-ALT locus containing that exchange before
+assigning verdicts. Call `PlacementCheck.pieces(rsid, locus)` and pass each returned piece to
+`PlacementCheck.keeps` and `PlacementCheck.row_columns`. The original locus still answers for the
+whole group. With no witness asked, or away from a mirror, the tuple contains the original locus.
+The complete set of alleles still accounts for each witness's evidence before the split.
 
 - **A disagreement withholds the locus.** The locus holding the disputed allele is not written; a locus
   of the same rsID nobody disputes still is. When every locus is withheld, an rsID-only subject stays
@@ -6985,11 +7005,12 @@ It reads one header line, strips a leading `#` from its first cell and matches n
 Use a repeatable `--column FIELD=HEADER` to select one of two matching headers or name a paper-specific column.
 An empty or whitespace-only header in `--column FIELD=` leaves that field unread, even when a default
 header matches. Each field can appear only once. Bind `effect_allele` to the allele the paper counts. For an
-additive score, bind one `coefficient` column. For a class model, bind each class column instead.
+additive score or a long class table, bind one `coefficient` column. For a wide class model, bind
+one coefficient column per equation.
 
 **Wide class models (0.14).** Use this mode only when the paper gives one coefficient per copy of
 the counted allele, with one column per non-reference class. The drafter cannot infer that a weight
-is per allele or convert a genotype effect. It does not read long tables with a class on each row.
+is per allele or convert a genotype effect. For a class on each row use long input below.
 
 For example, suppose the variant id column is `variant_id`, the two coefficient headers are `I` and
 `B`, and the intercepts appear together on the row labelled `offset`. For the eye model in
@@ -7012,6 +7033,22 @@ In Python, pass `class_column=["intermediate=I", "brown=B"]`, `reference_class="
   that reference in `versus`. All use `link=multinomial_logit` and leave `conclusion` empty.
   The reference has no terms. Equations follow the order of the flags, with terms in input order
   within each equation. An incompatible link or reference for that model stops the append.
+
+**Long class models (0.16, RM660).** For the same eye equations printed one estimate per row,
+use `--long-class-column outcome --long-class intermediate --long-class brown`,
+`--column rsid=variant_id --column coefficient=estimate` and `--intercept-row offset`.
+Keep `--reference-class blue --class-sign class-vs-reference`. The Python equivalents are
+`long_class_column="outcome"`, `long_class=["intermediate", "brown"]`,
+`column=["rsid=variant_id", "coefficient=estimate"]` and the same `intercept_row`,
+`reference_class` and `class_sign`. Bind both columns explicitly even for familiar headers.
+
+Declare each non-reference class once in output order. Case and runs of whitespace compare
+through `key_text`, so a row headed `BROWN` joins `brown` and the declared spelling is written.
+Declaring both spellings, naming the reference as an equation, mixing in `--class-column`,
+supplying an undeclared class or declaring one with no rows stops the draft before any append.
+Each equation needs exactly one matching intercept row. A repeated rsID within one class
+also stops the draft, even if one coefficient is zero. Rows within a class retain input order.
+Both shapes share packed estimates, sign, frequency, placement, strand and append checks.
 
 When the paper gives rsIDs alongside coordinates on another build, use `--column chrom= --column start=`
 to draft by rsID alone. For example, `Position` normally supplies `start` even when `Chromosome` does
@@ -8648,10 +8685,10 @@ If Ensembl also lists the reverse change at the same position, `draft-clinpgx` u
 the same placement check as offline `enrich` (RM536). Select local snapshots with
 `--clinvar-cache PATH` and `--clinvar-gkm-cache PATH`, or pass `clinvar_cache` and
 `clinvar_gkm_cache` to `draft_pharm_variants`. Omitted paths use the usual cache lookup.
-The drafter keeps carrier rows only when the deletion's locus is `same_event` and the
-mirrored insertion's locus is not. Every ALT counts. At rs746071566 both witnesses
-hold the deletion and its mirror, but neither holds the second insertion ALT, so the
-insertion locus is `unplaced`. A shift needing reference sequence stays `undecided`
+The drafter keeps carriers only when the deletion is `same_event` and the swapped insertion
+is not. At rs746071566 both witnesses hold `AGGAGTC>A` and `A>AGGAGTC`. Both read
+`same_event`, so the drafter refuses the carriers. The longer insertion `A>AGGAGTCGGAGTC`
+alone reads `unplaced`. A shift needing reference sequence stays `undecided`
 in the drafter. The warning names the verdict and witnesses, distinguishes agreement
 on both loci and gives the cache options when no witness could be asked.
 Witnesses supply no cell in `pharm_variants.csv`. Only `enrich` credits them, at the
@@ -8660,9 +8697,9 @@ Witnesses supply no cell in `pharm_variants.csv`. Only `enrich` credits them, at
 On `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, 114 candidate
 carrier rows at 27 rsIDs have a matching deletion. Without witnesses the drafter adds
 52 carrier rows at 14 rsIDs. With `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`,
-four of the 13 mirrored sites pass and nine have an `unplaced` deletion locus.
-That brings the total to 82 carrier rows at 18 rsIDs. The warning counts 28 skipped
-annotations, which would yield 32 rows because one annotation can name several drugs.
+three of the 13 mirrored sites pass, nine have an `unplaced` deletion and one has both
+events witnessed. That brings the total to 76 carrier rows at 17 rsIDs. The 32 skipped
+annotations would yield 38 rows because one annotation can name several drugs.
 Re-drafting changes `content_signature` when it appends rows.
 
 At CFTR F508del (`rs113993960`), ClinPGx's `CTT` rotates to `TCT` in `7:117559590 ATCT>A`.

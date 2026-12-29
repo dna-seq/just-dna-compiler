@@ -70,6 +70,19 @@ Two other changes matter to readers outside that field-bound vocabulary check.
 
 ### New public names and fields
 
+**RM731.** The enricher adds `EnrichmentResult.withheld_rsids` and
+`EnrichmentResult.partially_withheld_rsids`, each a dictionary of sorted rsID lists keyed by
+`enrich.outcome.VALID_SPECIES_WITHHELD_REASONS`. This new local vocabulary has no format
+or manifest binding. Check the second dictionary even when all subjects resolved.
+
+**RM660.** `draft_model_terms` accepts `long_class_column` and `long_class`.
+In `draft-model-terms` use `--long-class-column HEADER`, repeat `--long-class CLASS` in equation
+order and bind both `--column rsid=HEADER` and `--column coefficient=HEADER`. Supply
+`--reference-class`, `--class-sign` and `--intercept-row`. Keep `--class-column` for wide input.
+
+**RM674.** Read `PlacementCheck.pieces(rsid, locus)` before asking which pieces to keep
+and what verdict to write. Asking about the original locus still returns the group verdict.
+
 `just_dna_format.trait_facts.HeritabilityRow` and `ConditionFactRow` model the optional authored
 `heritability.csv` and `condition_facts.csv` (RM648 and RM763). Their new `vocab` sets appear
 above. Neither CSV can form a module alone. Each adds its own parquet and contributes to
@@ -98,6 +111,11 @@ The compiler accepts `ancestry_markers.csv` with `ancestry_groups.csv` and optio
 See the [compiler refusal catalogue](COMPILER.md#error-codes-014-rm378) for the new `ancestry_` codes.
 
 ### Behaviour changes
+
+- **RM674.** A checked multi-ALT mirror can produce several resolution rows. The ClinPGx
+  drafter skips carriers when both swapped alleles are witnessed, including rs746071566.
+  An append leaves existing carriers in place. Review their event and spell out its
+  chromosome, start and REF when the rsID and genotype alone leave the event ambiguous.
 
 - **RM744.** Coordinate queries from `resolution.csv` now skip and count GRCh38 loci off the primary
   assembly. Check previously generated sidecars for retained off-primary rows before publishing.
@@ -148,7 +166,10 @@ image decodes. A mismatch becomes a refusal at 1.0.
 
 ### Corrected derivations
 
-None yet.
+**RM674.** Run `enrich --rederive` with the witness snapshots and recompile to replace
+old whole-locus verdicts at mirrored indels. Ordinary enrichment keeps recorded rows.
+A previously unique positional fill can become ambiguous. Check the
+`unplaced_mirrored_genotype` finding before publishing.
 
 ## 2. Per-consumer check / change lists
 

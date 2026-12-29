@@ -13,7 +13,7 @@ from just_dna_compiler.draft import DraftError, DraftReport, PartialRow, append_
 from just_dna_compiler.resolution import LocusSpelling
 from just_dna_format.alleles import reverse_complement
 from just_dna_format.base import authored_field_names
-from just_dna_format.keys import RowKey, cell_key, key_of, key_text
+from just_dna_format.keys import RowKey, cell_key, key_of, key_rsid, key_text
 from just_dna_format.meta import MODEL_TERMS_MEMBER_TABLE, MetaRow, MetaSelectorError, parse_members
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER, VALID_DECLARED_USE, check_vocab
@@ -186,7 +186,9 @@ class SupplementDraftResult:
 
 @dataclass(frozen=True)
 class _ClassModel:
-    columns: tuple[tuple[str, str], ...]
+    labels: tuple[str, ...]
+    headers: tuple[str, ...]
+    long_header: str | None
     reference: str
     sign: str
     intercept: str | None
@@ -198,33 +200,54 @@ def _class_model(
     class_sign: str | None,
     intercept_row: str | None,
     phenotype: str | None,
+    *,
+    long_class_column: str | None,
+    long_class: Sequence[str],
 ) -> _ClassModel | None:
-    if not class_column:
+    if long_class_column is not None or long_class:
+        if class_column:
+            raise DraftError("cannot mix --class-column with long class options")
+        if not long_class or not long_class_column or not long_class_column.strip():
+            raise DraftError("long input requires --long-class-column and one --long-class per equation")
+        if not intercept_row or not intercept_row.strip():
+            raise DraftError("long input requires --intercept-row marking the constant in each class")
+    if not class_column and not long_class:
         if any(x is not None for x in (reference_class, class_sign, intercept_row)):
-            raise DraftError("a class declaration requires --class-column CLASS=HEADER")
+            raise DraftError("a class declaration requires --class-column CLASS=HEADER or long class options")
         return None
     if not reference_class or not reference_class.strip():
-        raise DraftError("--reference-class is required with --class-column")
+        raise DraftError("--reference-class is required with --class-column or long input")
     if class_sign is None:
-        raise DraftError("--class-sign is required with --class-column")
+        raise DraftError("--class-sign is required with --class-column or long input")
     if phenotype is not None:
-        raise DraftError("cannot use --phenotype with --class-column: each class names its own outcome")
+        raise DraftError(
+            "cannot use --phenotype with --class-column or long input: each class names its own outcome"
+        )
     try:
         sign = check_vocab(class_sign, _CLASS_SIGNS, "--class-sign")
     except ValueError as exc:
         raise DraftError(str(exc)) from exc
-    columns = []
+    labels: list[str] = []
+    headers: list[str] = []
     seen = {key_text(reference_class)}
-    for option in class_column:
-        label, _, header = option.partition("=")
-        if not label.strip() or not header.strip():
-            raise DraftError(f"expected --class-column CLASS=HEADER, got {option!r}")
-        if key_text(label) in seen:
-            raise DraftError(f"duplicate class {label!r}: name each class once, including the reference")
+    for option in class_column or long_class:
+        if long_class:
+            label = option
+        else:
+            label, _, header = option.partition("=")
+            if not label.strip() or not header.strip():
+                raise DraftError(f"expected --class-column CLASS=HEADER, got {option!r}")
+            headers.append(header.strip())
+        if not label.strip() or key_text(label) in seen:
+            raise DraftError(
+                f"empty or duplicate class {label!r}: name each class once, including the reference"
+            )
         seen.add(key_text(label))
-        columns.append((label.strip(), header.strip()))
+        labels.append(label.strip())
     return _ClassModel(
-        tuple(columns),
+        tuple(labels),
+        tuple(headers),
+        long_class_column.strip() if long_class_column is not None else None,
         reference_class.strip(),
         sign,
         intercept_row.strip() if intercept_row is not None else None,
@@ -235,8 +258,9 @@ def _columns(
     headers: list[str], overrides: Sequence[str], *, classes: _ClassModel | None
 ) -> tuple[dict[str, int], dict[str, int]]:
     coefficients: dict[str, int] = {}
-    if classes:
-        for label, header in classes.columns:
+    wide = classes is not None and classes.long_header is None
+    if classes and wide:
+        for label, header in zip(classes.labels, classes.headers, strict=True):
             hits = [i for i, h in enumerate(headers) if h.casefold() == header.casefold()]
             if not hits:
                 raise DraftError(f"missing --class-column header {header!r} for {label!r}")
@@ -250,14 +274,21 @@ def _columns(
         name, sep, value = option.partition("=")
         if not sep or name not in _ALIASES or name in explicit:
             raise DraftError(f"expected one --column FIELD=HEADER per field, got {option!r}")
-        if classes and name == "coefficient":
+        if wide and name == "coefficient":
             raise DraftError("cannot use --column coefficient with --class-column")
         explicit[name] = value.strip().casefold()
         if not explicit[name] and name in _REQUIRED_COLUMNS:
             raise DraftError(f"{name} is required. Use --column {name}=HEADER")
     selected: dict[str, int] = {}
+    if classes and classes.long_header is not None:
+        if not explicit.get("rsid") or not explicit.get("coefficient"):
+            raise DraftError("long input needs explicit --column rsid=HEADER and --column coefficient=HEADER")
+        hits = [i for i, h in enumerate(headers) if h.casefold() == classes.long_header.casefold()]
+        if len(hits) != 1:
+            raise DraftError(f"ambiguous or missing --long-class-column header {classes.long_header!r}")
+        selected["class"] = hits[0]
     for name, aliases in _ALIASES.items():
-        if explicit.get(name) == "" or (classes and name == "coefficient"):
+        if explicit.get(name) == "" or (wide and name == "coefficient"):
             continue
         allowed = (explicit[name],) if name in explicit else aliases
         hits = [i for i, header in enumerate(headers) if header.casefold() in allowed]
@@ -417,6 +448,11 @@ def _read(
     seen_rsids: dict[str | None, set[str]] = defaultdict(set)
     seen_positions: dict[str | None, set[LocusSpelling]] = defaultdict(set)
     intercepts = 0
+    long_labels = (
+        {key_text(label): label for label in classes.labels} if classes and classes.long_header else {}
+    )
+    seen_variants: dict[str, set[str]] = defaultdict(set)
+    constants: set[str] = set()
     with (
         gzip.open(path, "rt", encoding="utf-8-sig", newline="")
         if path.suffix.lower() == ".gz"
@@ -461,7 +497,22 @@ def _read(
             )
             intercepts += intercept
             weights = [(label, values[i].strip()) for label, i in coefficients.items()]
-            for term in _parse(
+            if long_labels:
+                raw_class = cells.pop("class")
+                label = long_labels.get(key_text(raw_class))
+                if label is None:
+                    raise DraftError(f"undeclared class {raw_class!r} on line {reader.line_num + 1}")
+                # Compare declarations before parsing. A bad estimate or a zero cannot hide a repeat.
+                variant = key_rsid(cells["rsid"])
+                if intercept:
+                    if label in constants:
+                        raise DraftError(f"expected one intercept per class, found another for {label!r}")
+                    constants.add(label)
+                elif variant and variant in seen_variants[label]:
+                    raise DraftError(f"duplicate variant {variant!r} in class {label!r}")
+                seen_variants[label].add(variant)
+                weights = [(label, cells.pop("coefficient"))]
+            parsed = _parse(
                 cells,
                 model,
                 copy_frequency,
@@ -471,7 +522,10 @@ def _read(
                 coefficients=weights,
                 intercept=intercept,
                 negate=classes is not None and classes.sign == "reference-vs-class",
-            ):
+            )
+            if long_labels and intercept and not parsed:
+                raise DraftError(f"invalid intercept on line {reader.line_num + 1}")
+            for term in parsed:
                 row = term.row
                 name = row.phenotype
                 example = f"{name} {term.label}" if name else term.label
@@ -487,10 +541,16 @@ def _read(
                     result._group("zero coefficients dropped", example, kind="dropped")
                     continue
                 terms[name].append(term)
-    if classes and classes.intercept is not None and intercepts != 1:
+    if long_labels:
+        for label in long_labels.values():
+            if label not in seen_variants:
+                raise DraftError(f"no rows for class {label!r}")
+            if label not in constants:
+                raise DraftError(f"expected one intercept per class, missing for {label!r}")
+    elif classes and classes.intercept is not None and intercepts != 1:
         raise DraftError(f"expected exactly one --intercept-row {classes.intercept!r}, found {intercepts}")
     if classes:
-        return [term for name, _ in classes.columns for term in terms[name]]
+        return [term for name in classes.labels for term in terms[name]]
     return terms[None]
 
 
@@ -754,6 +814,8 @@ def draft_model_terms(
     citation: str | None = None,
     column: Sequence[str] = (),
     class_column: Sequence[str] = (),
+    long_class_column: str | None = None,
+    long_class: Sequence[str] = (),
     reference_class: str | None = None,
     class_sign: str | None = None,
     intercept_row: str | None = None,
@@ -766,7 +828,8 @@ def draft_model_terms(
     """Append reviewed-strand candidates and identity or multinomial outcomes for a local supplement.
 
     Each class_column binds CLASS=HEADER for one non-reference class. Declare reference_class
-    and class_sign together. Only the id named by intercept_row supplies constants.
+    and class_sign together. For long input name long_class_column, the ordered long_class labels,
+    and the rsid and coefficient headers in column. Only the id named by intercept_row supplies constants.
 
     `file` is a UTF-8 tab- or comma-delimited text table, optionally gzipped. A spreadsheet workbook
     (`.xlsx`, `.ods`, `.xls`), the form publishers usually serve, is refused by its leading bytes before any
@@ -794,13 +857,21 @@ def draft_model_terms(
         with binding.open(encoding="utf-8", newline="") as handle:
             if any(key_text(row.get("model") or "") == key_text(model) for row in csv.DictReader(handle)):
                 raise DraftError(f"model {model!r} is bound to a Catalog score; choose a local model handle")
-    classes = _class_model(class_column, reference_class, class_sign, intercept_row, phenotype)
+    classes = _class_model(
+        class_column,
+        reference_class,
+        class_sign,
+        intercept_row,
+        phenotype,
+        long_class_column=long_class_column,
+        long_class=long_class,
+    )
     if classes:
         outcomes = [_outcome(model, classes.reference, citation, reference=classes.reference)]
         outcomes.extend(
-            _outcome(model, label, citation, reference=classes.reference) for label, _ in classes.columns
+            _outcome(model, label, citation, reference=classes.reference) for label in classes.labels
         )
-        result.class_counts = {label: {} for label, _ in classes.columns}
+        result.class_counts = {label: {} for label in classes.labels}
         if classes.intercept is None:
             result._group("no intercept drafted", "name the id with --intercept-row", kind="note")
     else:

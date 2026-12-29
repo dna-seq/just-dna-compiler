@@ -229,6 +229,18 @@ class SpellableDeletion:
     alt: str
 
 
+_SPECIES_REASON_LABELS = {
+    "off_contig": "mapping(s) on a contig the assembly table does not name",
+    "other_strand": "mapping(s) on the reverse strand",
+    "ref_mismatch": "substitution(s) whose reference base disagrees with the assembly",
+    "ref_unreadable": "substitution(s) whose reference base could not be read",
+    "non_nucleotide": "mapping(s) with no nucleotide allele",
+    "unanchored": "indel(s) whose anchor base could not be read",
+    "no_mapping": "rsID(s) with no mapping",
+}
+VALID_SPECIES_WITHHELD_REASONS: frozenset[str] = frozenset(_SPECIES_REASON_LABELS) | {"other_assembly"}
+
+
 @dataclass
 class EnrichmentResult:
     rows: list[ResolutionRow]
@@ -421,6 +433,17 @@ class EnrichmentResult:
 
     subjects: int | None = None
     """Distinct variant keys considered, including those already placed. None means the count was not supplied."""
+
+    withheld_rsids: dict[str, list[str]] = field(default_factory=dict)
+    """Species mapping causes for rsIDs with no new row, even if a recorded row was carried."""
+
+    partially_withheld_rsids: dict[str, list[str]] = field(default_factory=dict)
+    """The same causes where a sibling placement produced a new resolved row."""
+
+    def __post_init__(self) -> None:
+        for reason in self.withheld_rsids.keys() | self.partially_withheld_rsids.keys():
+            if reason not in VALID_SPECIES_WITHHELD_REASONS:
+                raise ValueError(f"unknown species withholding reason {reason!r}")
 
     @property
     def fully_resolved(self) -> bool:
