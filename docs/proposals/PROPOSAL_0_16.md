@@ -277,8 +277,8 @@ One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`,
 | `statistic` | with either age kind, and only then | closed: `median`, `mean` |
 | `sex` | no | `male` or `female`; empty means the figure is not split by sex |
 | `age_min`, `age_max` | no | as in `studies.csv`. For `cumulative_incidence`, the ages between which people get it |
-| `value`, `unit` | with a figure | `unit` closed: `percent`, `per_100000`, `years`; `years` for an age and never otherwise |
-| `value_low`, `value_high`, `interval` | together or not at all | `interval` closed: `middle_half` (half the people lie inside), `confidence_95` |
+| `value`, `unit` | with a figure | `unit` closed: `percent`, `per_1000`, `per_10000`, `per_100000`, `years`; `years` for an age and never otherwise. `value` may be empty only beside a `reported_range` |
+| `value_low`, `value_high`, `interval` | together or not at all | `interval` closed: `middle_half` (half the people lie inside), `confidence_95`, `reported_range` (the source gives two ends and says no more) |
 | `source` | see below | a dataset, by its name in `sources.csv` |
 | `dataset` | no | the release of that `source` this figure is from (`R14`); refused without `source` |
 | `endpoint` | no | the source's own name or code for what it counted (`M13_ARTHROSIS`), verbatim |
@@ -338,6 +338,17 @@ above already carry the changes:
   that prints a third unit gets a new member of `unit`.
 - **The explicit flag for a suppressed figure is `status` `withheld`**, with an empty `value`. A measured zero is `estimated` with 0,
   and a missing observation has no row.
+
+**Revised 2026-12-29 for RM771**, what the build could not convert from the curators' index. In 0.16, both in the tables above:
+
+- **`per_1000` and `per_10000`** join `unit`, each with its own ceiling: four conditions are published on those scales.
+- **`reported_range` joins `interval`, and `value` may be empty beside it alone.** Making `value` optional is not enough: a row must
+  then say what its two ends are, and "4 to 5 in 100" for melanoma in women is neither a middle half nor a confidence interval. `middle_half` and
+  `confidence_95` still need their central figure. `unit` and the citation are needed with either a value or a range.
+- **Two of the listed rows fit already.** "Over 5 in 100" is `at_least` 5, with the word in `note`. Back pain's "4 to 20 in 100" is not a range: its
+  source (PMID 26487293) gives 4.2 % at ages 24 to 39 and 19.6 % at 20 to 59, so it is two rows with their ages.
+- **The rest is parked**, until a reader wants to draw one or the curators ask for it: an approximate age limit, the average age of the
+  people who have a condition, a peak age, a ratio between the sexes. A `note` carries them, and each can be added later.
 
 **Refused:** one table for both, since most columns of the second mean nothing in the first; a wide row per condition, where
 a new kind of figure needs a new column; a boolean `suppressed`, which has no unknown.

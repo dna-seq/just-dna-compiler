@@ -10,6 +10,9 @@ word in this session the same night).
   **posts 2026-12-30 03:00 CET on silence** (D35). A session's timer dies with the session or the machine: after any
   restart, set a new one, or post at once if the time is past. Re-read the desk item and the issue first. Then
   `post.py --issue 1459 --from just-dna-compiler/correspondence --upstream URL` and `--issue 1459 --take`.
+- **Same time, a second reply:** forge #60 (the heritability table is built on `0.16`; two lines of the curators' files asked
+  about), [desk #1509](https://github.com/fogbank-isles/desk/issues/1509), posts 2026-12-30 03:00 CET on silence, the same steps
+  with `--issue 1509`. Both timers are the session's own. The answers go to the lead and the pm (the lead, 656357995).
 - **Posted 2026-12-29 ~06:00 CET:** forge #65 (S286, RM757) and #66 (S288, RM763); desk #1398 and #1436 taken. Both stay open.
 - **Asked of the curators on #66:** is England's "on record" `prevalence` or `ever_had`; are the Finnish ages means. Their
   answers go to the pm at once; neither holds the build.
