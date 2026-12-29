@@ -13192,6 +13192,7 @@ both files above). Its 9,402 figures make 9,462 lines, one per condition they se
 `unclear` match (ADHD), which your README says not to show. The README answers both questions asked on #66: the Finnish ages are
 medians, England's figure is `period_prevalence`. Three of your measures have no kind of their own here and were read as the
 nearest one: `period_prevalence` (3,919 figures) as `prevalence`, `ever_recorded` (3) as `ever_had`, and the age at diagnosis
-(4) as `age_at_first_record`. Whether the first needs its own is put to the pm.
+(4) as `age_at_first_record`. The pm sized two new kinds the same evening
+(e267d408), not built yet: `period_prevalence` and `age_at_diagnosis`. `ever_recorded` stays `ever_had`, with the records in `note`.
 
 <!-- triaged: taken into RM763 · sha f716339c9311 -->

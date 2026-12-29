@@ -16,7 +16,7 @@ word in this session the same night).
 - **Posted 2026-12-29 ~06:00 CET:** forge #65 (S286, RM757) and #66 (S288, RM763); desk #1398 and #1436 taken. Both stay open.
 - **The curators' new set answers both #66 questions** (just-dna-curation `scout/condition_facts/`, 7a922106: Finnish ages are medians,
   England is `period_prevalence`), and back pain is two rows there. #1459's draft was revised for it on 2026-12-29 ~21:00 CET: post the
-  revised text. Asked of the pm: does `period_prevalence` need its own kind before 0.16 is published (S289's Update).
+  latest text there. The pm sized `period_prevalence` and `age_at_diagnosis` as kinds of their own in 0.16 (e267d408, 656380981).
 - **Inbox empty** (last answered S289). All planned for 0.16: S286 → RM757 (just-prs 0.12.9 reads the constant; the 0.16 note
   names it), S287 → RM764 (logo bytes: warn, refuse at 1.0), S288 and S289 → RM763 (designed with RM648, PROPOSAL_0_16 § 8).
   Owed when 0.16 ships: each reporter told, and an Update line on each item; for S286 just-prs, lite and curation.
