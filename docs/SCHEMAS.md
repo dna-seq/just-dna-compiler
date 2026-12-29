@@ -328,7 +328,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 11 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 117 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 118 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
   | `VALID_ERROR_CODES` | 70 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
@@ -3544,6 +3544,10 @@ a hashed `FileEntry` naming a file the compiler copies into the module dir from 
 it is why the alternative of listing `README.md` in `artifact.files` was rejected: on an immutable
 registry a fixed typo would cost a version number and the corrected module would then collide with its
 own predecessor under a name-independent content-dedup check.
+
+`just_dna_format.manifest.IMAGE_MAGIC` maps each lowercase extension in `LOGO_EXTENSIONS` (without
+the dot) to its required leading bytes. The two JPEG spellings share a prefix. Since 0.16 a mismatch
+draws `logo_magic_mismatch` (RM764). A match says nothing about whether the rest of the file decodes.
 
 The field exists because *attestation is what makes a file usable downstream* (S25). A registry that
 declines to serve files whose hash nothing records — the right policy — cannot serve a readme the

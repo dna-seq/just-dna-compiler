@@ -1746,6 +1746,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "panel_unmatched_not_requested",  # a `panel_provenance` unmatched gene that was never requested (RM265)
         "panel_unmatched_has_rows",  # a `panel_provenance` unmatched gene that has rows in variants.csv (RM265)
         "log_file_not_shipped",  # a file under `logs/` that discovery leaves behind, with why (RM337)
+        "logo_magic_mismatch",  # the logo lacks the leading bytes its extension requires (RM764)
         # ── coordinates and the genome build ──
         "missing_species",
         "missing_genome_build",

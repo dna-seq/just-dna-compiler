@@ -2872,7 +2872,12 @@ holds its keys equal to `LOGO_EXTENSIONS`.
 **Tests.** Text, an empty file and a JPEG each named `logo.png` warn in both modes; a real image of each extension does not;
 the warning reaches `validate` and `compile` once; digests unchanged.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** The shared pre-flight warns once with `logo_magic_mismatch` in
+both modes. The compiler still ships and hashes the selected logo. The format tier publishes `IMAGE_MAGIC` and
+the compiler keeps `LOG_IMAGE_MAGIC` as its alias. The check reads only the prefix and makes no claim about
+decoding. The refusal is recorded for 1.0 in [the upgrade ledger](ROADMAP_1_0.md#the-ledger).
+
+**Residuals** to file: refuse a mismatched logo in both modes at 1.0 (RM764's warning is the notice) · report an unreadable logo before copying (today validation is silent and copying can raise `PermissionError`) · supply real PNG and JPEG logos in the reference examples (the tests currently fall back to a complete one-pixel PNG and the JPEG prefix).
 
 ## RM766 — a `LICENSE.txt` edited while a snapshot publish runs goes out under a `license_sha256` that no longer matches it
 

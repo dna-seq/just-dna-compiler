@@ -49,6 +49,7 @@ from just_dna_format.ld_pairs import LdPairRow
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import (
+    IMAGE_MAGIC,
     LOGO_EXTENSIONS,
     README_CANDIDATES,
     README_EXTENSIONS,
@@ -142,11 +143,7 @@ def _now_iso() -> str:
 # purpose: it is XML that can carry script, so it never ships by discovery. `_log_left_behind_reason`
 # decides and explains in one place.
 LOG_TEXT_EXTENSIONS: frozenset[str] = frozenset({"log", "txt", "md", "json", "jsonl"})
-LOG_IMAGE_MAGIC: dict[str, bytes] = {
-    "png": b"\x89PNG\r\n\x1a\n",
-    "jpg": b"\xff\xd8\xff",
-    "jpeg": b"\xff\xd8\xff",
-}
+LOG_IMAGE_MAGIC: dict[str, bytes] = IMAGE_MAGIC
 # 5 MiB: the line this repository already draws for anything that travels (a larger asset goes
 # through Git LFS), and far above a figure, a screenshot or a session's transcript, so a file over it is
 # not a log. One ceiling for every file discovery ships, `*.log` included (RM348; RM338 drew it for
@@ -419,12 +416,35 @@ def _extension_error(what: str, src: Path, allowed: frozenset[str]) -> str | Non
     )
 
 
+def _check_logo_magic(logo: Path, *, warnings_out: list[str]) -> None:
+    """Check only the prefix of a logo whose extension the manifest accepts (RM764)."""
+    ext = logo.suffix.lower().lstrip(".")
+    magic = IMAGE_MAGIC[ext]
+    try:
+        with logo.open("rb") as handle:
+            prefix = handle.read(len(magic))
+    except OSError:
+        # An unreadable file gives no evidence about its format. Leave the copy failure to the collector.
+        return
+    if prefix != magic:
+        image = "JPEG" if ext == "jpg" else ext.upper()
+        name = logo.name if logo.name.isprintable() else repr(logo.name)
+        warnings_out.append(
+            CodedWarning(
+                "logo_magic_mismatch",
+                f"{name} is not a {image} according to its leading bytes. Even matching leading bytes "
+                "do not show that the rest of the file decodes. Replace the logo. Version 1.0 will refuse this mismatch.",
+            )
+        )
+
+
 def ancillary_errors(
     spec_dir: Path,
     *,
     provenance_file: Path | None = None,
     logo_file: Path | None = None,
     readme_file: Path | None = None,
+    warnings_out: list[str] | None = None,
 ) -> list[str]:
     """Every refusal the ancillary files can draw, read-only, before anything is written (RM367).
 
@@ -433,6 +453,9 @@ def ancillary_errors(
     output directory, and `validate_spec` never read them at all. A `provenance.json` that is not UTF-8
     escaped as an exception. Both commands ask this now, the compile before `output_dir.mkdir()`, with
     the same discovery the collectors use and the compile's own wording.
+
+    Only the shared pre-flight collects warnings. The compile inherits them and repeats just the
+    refusal checks before writing, so it never reads the logo header a second time for this check.
     """
     errors: list[str] = []
     provenance = _provenance_source(spec_dir, provenance_file)
@@ -445,7 +468,11 @@ def ancillary_errors(
             errors.append(CodedError("provenance_unreadable", f"{_PROVENANCE_FILE} could not be read: {exc}"))
     logo = _logo_source(spec_dir, logo_file)
     if logo is not None:
-        errors.extend(e for e in [_extension_error("logo", logo, LOGO_EXTENSIONS)] if e is not None)
+        error = _extension_error("logo", logo, LOGO_EXTENSIONS)
+        if error is not None:
+            errors.append(error)
+        elif warnings_out is not None:
+            _check_logo_magic(logo, warnings_out=warnings_out)
     readme = _readme_source(spec_dir, readme_file)
     if readme is not None:
         errors.extend(e for e in [_extension_error("readme", readme, README_EXTENSIONS)] if e is not None)

@@ -94,6 +94,16 @@ Feature: The spec directory and the cells inside it
     # and coded at the point where it becomes a warning, which is the only place that knows it is one.
 
   # source: compiler/src/just_dna_compiler/compiler/manifest.py
+  # anchor: _check_logo_magic
+  @code:logo_magic_mismatch @actionable @both_modes
+  Scenario: a JPEG named logo.png
+    Given a spec directory with a JPEG saved as logo.png
+    When the module is validated and compiled
+    Then each command warns once that the logo lacks the PNG signature
+    And the warning says that matching leading bytes "do not show that the rest of the file decodes"
+    And the same warning fires under strict and the compiler ships the logo unchanged
+
+  # source: compiler/src/just_dna_compiler/compiler/manifest.py
   # anchor: discover_logs
   @code:log_file_not_shipped @actionable @both_modes
   Scenario: a file under logs/ that discovery leaves behind
