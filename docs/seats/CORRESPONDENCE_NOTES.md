@@ -18,7 +18,9 @@ word in this session the same night).
 - **The curators' new set answers both #66 questions** (just-dna-curation `scout/condition_facts/`, 7a922106: Finnish ages are medians,
   England is `period_prevalence`), and back pain is two rows there. #1459's draft was revised for it on 2026-12-29 ~21:00 CET: post the
   latest text there. The pm sized `period_prevalence` and `age_at_diagnosis` as kinds of their own in 0.16 (e267d408), built as RM773.
-- **Inbox empty** (last answered S289). All planned for 0.16: S286 → RM757 (just-prs 0.12.9 reads the constant; the 0.16 note
+- **S290** (just-dna-registry, 2026-12-29): packed supplements → RM774, with the pm to size (656413073). Owed: the size back to the registry's
+  correspondence and an Update line on S290. The survey's scripts: `/data/just-dna-repro/s290/`.
+- **Inbox empty** (last answered S290). All planned for 0.16: S286 → RM757 (just-prs 0.12.9 reads the constant; the 0.16 note
   names it), S287 → RM764 (logo bytes: warn, refuse at 1.0), S288 and S289 → RM763 (designed with RM648, PROPOSAL_0_16 § 8).
   Owed when 0.16 ships: each reporter told, and an Update line on each item; for S286 just-prs, lite and curation.
 - **Releases:** 0.15.2 (2026-12-28) and 0.15.3 (2026-12-29 ~02:00 CET) relayed to every subscriber. The lead opens the 0.16
