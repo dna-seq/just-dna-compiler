@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM762: a PCA panel can carry published reference people (a minor, for 0.16)
+
+A module can carry site loadings, numbered axes and reference people's singular vector entries,
+alone or alongside marker frequencies. The compiler checks that the two halves agree on shared
+alleles and that every list fits its index. Groups can keep the source’s broader label even when
+none of the five superpopulations fits. Both site tables stay out of resolution.
+A panel with people whose axes are not unit vectors is refused, since a lost row or another scale would place people wrongly without an error.
+
 ## 2026-12-29 — RM748: `spec_tables` refuses a spec that will not load (a minor, for 0.16)
 
 `content_signature` has raised `SpecError` on a missing, unreadable or invalid `module_spec.yaml` since 0.15. `spec_tables`, which returns the

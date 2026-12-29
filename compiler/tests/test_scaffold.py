@@ -62,6 +62,8 @@ _FILL_BY_KIND = {
     "condition_facts.csv": {"status": "unknown", "kind": "prevalence"},
     "sv_extents.csv": {"allele": "<DEL:926>"},
     "ancestry_markers.csv": {"ref": "AC", "alt": "A"},
+    "ancestry_loadings.csv": {"ref": "AC", "alt": "A"},
+    "ancestry_people.csv": {"person_id": "MadeUp"},  # Invented reference person.
 }
 
 
@@ -576,6 +578,9 @@ def test_the_companion_mapping_states_both_pairs() -> None:
         "ancestry_markers.csv": ("ancestry_groups.csv",),
         "ancestry_groups.csv": ("ancestry_markers.csv",),
         "ancestry_parameters.csv": ("ancestry_markers.csv", "ancestry_groups.csv"),
+        "ancestry_loadings.csv": ("ancestry_axes.csv", "ancestry_people.csv", "ancestry_groups.csv"),
+        "ancestry_axes.csv": ("ancestry_loadings.csv", "ancestry_people.csv", "ancestry_groups.csv"),
+        "ancestry_people.csv": ("ancestry_groups.csv", "ancestry_loadings.csv", "ancestry_axes.csv"),
     }
 
 
@@ -650,3 +655,21 @@ def test_no_kind_scaffolded_alone_fails_for_a_table_it_was_not_given(kind: str, 
     _fill_module(spec_dir)
     errors = validate_spec(spec_dir).errors
     assert [e for e in errors if not e.startswith("module has no recognized table")] == []
+
+
+def test_loadings_offer_either_partner_and_only_require_a_scale_with_people(tmp_path: Path) -> None:
+    # All rows are placeholders, including those for the invented reference people.
+    axes = "ancestry_axes.csv"
+    loadings = "ancestry_loadings.csv"
+    markers = "ancestry_markers.csv"
+    people = "ancestry_people.csv"
+    pca = tmp_path / "pca"
+    plan = scaffold_module(pca, kinds=[loadings], rows=2)
+    assert any(f"{loadings} needs {people} or {markers}" in message for message in plan.warnings)
+    with (pca / axes).open() as stream:
+        assert {row["singular_value"] for row in csv.DictReader(stream)} == {TEMPLATE_PLACEHOLDER}
+    combined = tmp_path / "combined"
+    scaffold_module(combined, kinds=[loadings, markers])
+    assert not (combined / people).exists()
+    with (combined / axes).open() as stream:
+        assert {row["singular_value"] for row in csv.DictReader(stream)} == {""}

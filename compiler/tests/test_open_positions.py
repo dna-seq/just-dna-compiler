@@ -102,9 +102,10 @@ def test_a_row_needs_an_rsid_or_a_whole_coordinate() -> None:
 
 
 def test_open_positions_still_precede_the_new_panel_in_listing_order() -> None:
-    assert [entry[:2] for entry in TABLE_KINDS[-2:]] == [
+    assert [entry[:2] for entry in TABLE_KINDS[-3:]] == [
         (_OPEN, "haplotype_open_positions.parquet"),
         ("ancestry_markers.csv", "ancestry_markers.parquet"),
+        ("ancestry_loadings.csv", "ancestry_loadings.parquet"),
     ]
     assert "haplotype_open_positions.parquet" in ARTIFACT_PARQUETS
     assert "haplotype_open_positions.parquet" in LEAD_PARQUETS

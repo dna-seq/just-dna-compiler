@@ -1094,13 +1094,23 @@ def test_live_the_index_still_tiers_apoe_and_still_holds_nothing_for_the_civic_i
         )
 
 
-def test_panel_has_no_resolution_or_literature_subjects(tmp_path: Path) -> None:
-    spec = _spec(
-        tmp_path,
-        ancestry_markers__csv="rsid,chrom,start,ref,alt,allele_frequencies\nrs429358,19,44908684,T,C,0.5\n",
-        ancestry_groups__csv="population_index,population,source_label\n1,afr,African\n",
-    )
+@pytest.mark.parametrize("markers,loadings", [(True, False), (False, True), (True, True)])
+def test_panel_has_no_resolution_or_literature_subjects(
+    tmp_path: Path, markers: bool, loadings: bool
+) -> None:
+    spec = _spec(tmp_path, ancestry_groups__csv="population_index,population,source_label\n1,afr,African\n")
+    if markers:
+        (spec / "ancestry_markers.csv").write_text(
+            "rsid,chrom,start,ref,alt,allele_frequencies\nrs429358,19,44908684,T,C,0.5\n"
+        )
+    if loadings:
+        (spec / "ancestry_loadings.csv").write_text(
+            "rsid,chrom,start,ref,alt,mean,std,loadings\nrs429358,19,44908684,T,C,1,1,1\n"
+        )
+        (spec / "ancestry_axes.csv").write_text("axis_index,singular_value\n1,2\n")
+        # Made-up reference person.
+        (spec / "ancestry_people.csv").write_text("person_id,population,axis_values\nInvented,afr,1\n")
     assert validate_spec(spec).valid
     assert collect_subjects(spec, []) == []
     assert module_loci(spec).rsids == []
-    assert "ancestry_markers.csv" not in rsid_bearing_tables()
+    assert not {"ancestry_markers.csv", "ancestry_loadings.csv"} & set(rsid_bearing_tables())

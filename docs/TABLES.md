@@ -543,13 +543,31 @@ observations onto other populations. Check the reference against the assembly be
 
 One row identifies the population at a particular offset in every marker list. Reordering rows is safe.
 Reassigning indices without moving the values in the marker lists relabels the evidence. Keep a source's
-label even when the group fits none of the broad ancestry categories.
+label even when the group fits none of the broad ancestry categories. Reference people join by the
+population token. Keep the source’s broader grouping separately so that a reader can recover it.
 
 ## ancestry_parameters.csv
 
 Record each number fitted or chosen for this panel together with the method that uses it. A temperature
 fitted on another panel can give a different answer even when both panels have the same populations.
 Settings intrinsic to the method stay in the reader.
+
+## ancestry_loadings.csv
+
+Each site contributes one loading per principal component. Check which allele the source counted
+before copying the centring and scaling values. Reversing that choice can change the projection
+even when the position matches a marker.
+
+## ancestry_axes.csv
+
+An axis gives the same list position its meaning across all sites and reference people. Keep the
+published order in the index. A reader needs the singular value to recover a person's position.
+
+## ancestry_people.csv
+
+Each row describes one published reference person. Keep the singular vector entries so a reader
+can recompute the axes on the sites available to it. Storing only the final coordinates would
+lose that information. Check the source's terms for this use before publishing.
 
 ## licensing.csv
 

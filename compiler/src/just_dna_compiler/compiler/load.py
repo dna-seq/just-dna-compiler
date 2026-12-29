@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 import yaml
-from just_dna_format.ancestry_panel import AncestryMarkerRow
 from just_dna_format.base import DEFAULT_GENOME_BUILD, AuthoredModel
 from just_dna_format.binning import MeasureBinRow
 from just_dna_format.findings import CodedError, CodedRefusal, error_code, restate_error
@@ -24,6 +23,7 @@ from just_dna_compiler.compiler.binning_checks import _BINNING_TABLE_KINDS, _CIT
 from just_dna_compiler.compiler.table_checks import _examples, _validate_table_kind
 from just_dna_compiler.compiler.tables import (
     _PANEL_COMPANIONS,
+    _PANEL_MODELS,
     AUTHORED_NON_KIND_TABLES,
     TABLE_KINDS,
     _Tables,
@@ -244,7 +244,7 @@ def load_csv_rows[T: BaseModel](
     """
     errors: list[str] = []
     grouped: dict[tuple[str | None, str, str], tuple[str, list[str]]] = {}
-    panel = row_model is AncestryMarkerRow or any(row_model is t.model for t in _PANEL_COMPANIONS)
+    panel = row_model in _PANEL_MODELS
     rows: list[T] = []
     if not path.exists():
         return [], [CodedError("table_file_missing", f"{file_label} not found at {path}")], []
