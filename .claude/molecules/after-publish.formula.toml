@@ -87,7 +87,7 @@ required = true
 
 [[steps]]
 id = "tag"
-title = "03 Tag v{{version}} on the commit that brought the cut into main"
+title = "03 Tag v{{version}} on COMMIT, where the gates and CI passed"
 description = """
 First: git diff --quiet {{built}} {{commit}} -- schema compiler enricher ':(exclude)*/tests/*'
 Exit 0: the packages at the tag are the ones that were built (tests are in no built file). Exit 1: they differ; stop, tag nothing, tell the maintainer.
@@ -118,7 +118,8 @@ Nobody holds a push for this: a newer push cancels a run, and a later green run 
 Run: gh run list --branch main --workflow ci.yml --status success --limit 5 --json headSha,databaseId,createdAt
 Then, with PUSHED the commit from the step before and HEADSHA the newest one listed (git fetch first):
   git merge-base --is-ancestor PUSHED HEADSHA
-Done when: that exits 0; the close reason gives the run's id and HEADSHA. Exit 1: no green run holds the refresh yet, wait for
+Done when: that exits 0 and gh run view RUN --json conclusion,headSha prints success and HEADSHA; the close reason quotes both. A
+watcher's exit code is not the check. Exit 1: no green run holds the refresh yet, wait for
 the next. Any other exit is unknown, never green. A cancelled run is not green. (ran on 0.11.0's tag commit)
 Source: the page, step 10, "Around them".
 """

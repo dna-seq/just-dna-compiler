@@ -65,6 +65,7 @@ Done when: the two gates-line tests pass and the commit is pushed to cut/{{versi
 - 10 The pm and the correspondence seat hold their pushes to main:
 Ask both in the repository's channel to hold pushes to main until the publish, with the expected wait (CI took about 35 minutes on 0.13.1).
 A push to main while CI runs cancels the run. Your own notes commits stay local until the publish.
+Before step 11's merge commit, never after it: at 0.15.3 a seat's [skip ci] push from the shared checkout carried the unpushed merge up.
 Done when: both acknowledged; the close reason quotes their message ids. At 0.13.1 no acknowledgement was seen; at 0.12.1 both came in 3 minutes. (not run as a check)
 - 12 Dists built at COMMIT, checked, with SHA256SUMS:
 Run, for each package that moved (format, compiler, enricher): uv build --package just-dna-PKG --out-dir data/interim/dist-{{version}}
@@ -72,9 +73,7 @@ Then, in that folder: sha256sum *.whl *.tar.gz > SHA256SUMS
 "Checked" (the page, "Minors" step 9): uvx twine@latest check data/interim/dist-{{version}}/*, and install them in a clean environment and
 compile real modules (0.12.1 did both; 0.13.1 did neither).
 Done when: twine check passes and the clean install compiles. (twine and the install as run on 0.12.1)
-- 14 main pushed; CI starts:
-Run: git push origin main
-Done when: gh run list --workflow ci.yml --commit COMMIT --limit 1 shows a run. (as run on 0.13.1)
+- 14 is part of step 11 since 0.15.3: the push follows the merge at once.
 - 15 The release notes, while CI runs:
 python3 .claude/cut-release.py notes {{version}} makes the skeleton at data/interim/release/v{{version}}-notes.md; fill it.
 Done when: python3 .claude/cut-release.py check --notes data/interim/release/v{{version}}-notes.md exits 0. (as run on 0.13.1)
@@ -118,7 +117,9 @@ needs = ["acceptance"]
 description = """
 Run, in the clone on main: git merge --no-ff --no-commit cut/{{version}}; then coverage {{version}}, check, and the roadmap tests on the
 merged tree; then commit. A CHANGELOG conflict: .claude/keep-both.py, then remove any duplicated heading by hand (0.12.1).
-Done when: git log -1 --format=%H main is the merge commit, called COMMIT below, and those checks exit 0. (as run on 0.13.1)
+Push at once: git push origin main. COMMIT, below, is the tip of origin/main that holds the merge.
+Done when: those checks exit 0 and gh run list --commit COMMIT --workflow ci.yml lists a run. Where the tip says [skip ci] it lists none:
+start one with gh workflow run ci.yml --ref main and check its headSha is COMMIT. (as run on 0.15.3)
 """
 
 [[steps]]
@@ -137,7 +138,8 @@ title = "16 CI green on COMMIT"
 needs = ["lane-gates"]
 description = """
 Run, in the background: gh run watch RUN --exit-status --interval 60
-Done when: it exits 0. A red is a fix on a new commit, and steps 11 to 16 again for it. (as run on 0.13.1)
+Done when: gh run view RUN --json conclusion,headSha prints success and COMMIT; the close reason quotes both. A watcher's exit code is
+not the check (0.15.2's rows were closed on one, over a cancelled run). A red is a fix on a new commit, and steps 11 to 16 again for it. (as run on 0.13.1)
 """
 
 [[steps]]
