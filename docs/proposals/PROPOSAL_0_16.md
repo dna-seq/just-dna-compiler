@@ -76,7 +76,7 @@ that order explicit. This is an authored table at full price (Principle 9), but 
 | `population` | yes, unique | the token (`africa_west`), the same column as in `frequencies.csv` |
 | `source_label` | yes | the source's own spelling (`Africa (West)`), verbatim |
 | `ancestry` | no | one of the five in `VALID_SUPERPOPULATIONS`; empty where none fits |
-| `source_group` | no | the source's own broader label, verbatim (`MID`); § 5 says why |
+| `source_group` | on all rows or none | the source's own broader label, verbatim (`MID`); § 5 says why |
 | `n_people` | no | people the group's numbers were counted on; empty where the source does not say |
 
 - **`population_index` is a column, not the row order, and that is a correctness point.** `content_signature` sorts rows before
@@ -160,6 +160,11 @@ optional tables, read against just-vcf's layout and its two real panels, `1000g`
 
 - **A person's position on an axis is `axis_values` times that axis's `singular_value`.** The table holds the vector, not the product, because
   just-vcf recomputes the axes on the sites a genome was read at and needs the vector for it.
+- **With people present, both lists are unit vectors, and the compile checks it** (asked by just-vcf, 2026-12-29). `loadings` and `axis_values` are
+  then the two factors of one decomposition, so on each axis the squares sum to 1 over all sites, and to 1 over all people. A module where either
+  sum is off by more than 1e-6 on any axis is refused: a table that lost rows, or was scaled otherwise, would place people wrongly with no
+  error. just-vcf measured 1 within 4e-15 on all 40 axes of both real panels; the tolerance is chosen, not measured. An average site carries
+  about 2e-5 of the sum in `1000g`, so losing one shows, though a site with almost no loading can go unseen. Loadings without people are not held to it.
 - **What each table needs.** Loadings and axes need each other. People need loadings, a groups table and a `singular_value` on every axis.
   Loadings need people or `ancestry_markers.csv`: with neither, no known method can use them. `ancestry_groups.csv` now needs markers or
   people, and `ancestry_parameters.csv` needs markers or loadings (§ 3 said markers for both).
@@ -172,6 +177,7 @@ optional tables, read against just-vcf's layout and its two real panels, `1000g`
 **One column added to `ancestry_groups.csv` (§ 3): `source_group`**, optional: the source's own broader label, verbatim (`MID`, `CSA`). just-vcf votes
 on the broad label by default, and `hgdp_1kg` has six of them. Four of its populations, 157 people, are `MID`, which `ancestry` cannot hold: empty
 there says only "none of the five", so a reader could no longer name the group those people form. `ancestry` stays the fold onto our five.
+It is stated for every group of a panel or for none, else the module is refused: a vote over a half-filled column has no meaning.
 
 **Size.** *Measured* with the real `1000g` panel: 53,526 sites and 40 axes take 19 s of CPU, 0.6 GB at the peak, CSV 50 MB, parquet 22 MB
 (the lists stored as text). The people are small beside it: just-prs's own file for them is 0.8 MB.
@@ -190,8 +196,11 @@ use, person rows included, and stand in `sources.csv`. The tests use made-up peo
   No licence is named and commercial use is not mentioned: attribution, and unknown terms that warn.
 - **The PGS Catalog's processed panels, read 2026-12-29.** The [README beside them](http://ftp.ebi.ac.uk/pub/databases/spot/pgs/resources/README) states no terms, so
   EMBL-EBI's apply.
-- **So both real panels may be published as modules** with those rows in `sources.csv`. AADR's present-day people, just-vcf's third panel,
-  are not read; a module of them waits for that.
+- **So both real panels may be published as modules** with those rows in `sources.csv`.
+- **AADR, read 2026-12-29** (just-vcf's third panel takes its present-day people). The [DOI's record](https://api.datacite.org/dois/10.7910/DVN/FFIDCW) for version 14.0, its v66.p1, says
+  CC0 1.0 and open access, so commercial use is allowed. It asks for two citations, the release and its paper (PMID 38341426), and for the papers that first
+  reported the people used, listed in its `anno` file. Read from the DOI's record and the paper, neither of which names a limit on the present-day
+  people; the Dataverse page itself did not answer that day, so whoever builds the module reads its terms tab and `anno` file first.
 
 ## 6. Size, and what stays a file
 
@@ -220,7 +229,7 @@ groups, or 50,000 by 40 axes. Nothing larger was run, so nothing larger is promi
 **Tests.** Compile, reverse and recompile with the lists, their empty members and row order kept; both shapes; a wrong
 list length, both shapes at once, a half-known count, a count above its number, a number above twice `n_people`, a second `alt` at a
 position, a parameter stated twice, a gap in `population_index` and a missing groups table each refused; two groups swapped
-moves the signature; for § 5, each missing partner table, a wrong list length, an empty or non-finite member, a `std` of 0, a person listed twice, a
+moves the signature; for § 5, each missing partner table, a wrong list length, an empty or non-finite member, a `std` of 0, a squared sum that is not 1 (a lost site, a lost person, a rescaled axis), a `source_group` on some groups only, a person listed twice, a
 population not in the groups table and a position whose alleles differ between the two site tables each refused; the enricher's subject list of a panel module is empty; every existing example compiles to the same
 bytes.
 
