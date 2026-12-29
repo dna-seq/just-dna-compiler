@@ -2981,7 +2981,7 @@ measure live coverage or the number of newly settled quotes.
 
 ## RM768 — a logo that cannot be read passes `validate` in silence and stops the compile with a bare `PermissionError`
 
-**Severity** low · **Status** open — **a patch, proposed** (a residual of RM764, the lead, 2026-12-29) · **Owner** compiler (`compiler/manifest.ancillary_errors`, the logo's copy) · *related* RM764, RM367, `@validate-refuses-all`
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm, 2026-12-29: a logo has no code for an unreadable file, so the refusal adds one, `logo_unreadable`, in `ancillary_errors` beside RM764's check; a residual of RM764) · **Owner** compiler (`compiler/manifest.ancillary_errors`, the logo's copy) · *related* RM764, RM367, `@validate-refuses-all`
 
 **What happens.** `ancillary_errors` reads the logo's name and, since RM764, its first bytes. A file it cannot open is left to
 the copy, which raises `PermissionError` out of `compile_module`. `validate` says nothing about it, so the two commands disagree.
@@ -2997,7 +2997,7 @@ the copy, which raises `PermissionError` out of `compile_module`. `validate` say
 
 ## RM769 — a module that changes species keeps the human-only checks recorded in `verification.json`, and nothing says so
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM741, the lead, 2026-12-29) · **Owner** compiler (the species check beside `_check_derived_species`), format (what a check covers) · *related* RM741, RM706, RM667
+**Severity** low · **Status** open — **a minor, parked** (the pm, 2026-12-29), until a module that states another species carries a verification record made while it read as human (a residual of RM741; no published module is of another species; when it unparks, RM741's warning code is reused if it can name a check) · **Owner** compiler (the species check beside `_check_derived_species`), format (what a check covers) · *related* RM741, RM706, RM667
 
 **What happens.** RM741 warns on derived tables whose source does not cover the module's species. `verification.json` is not a
 table: records written by `check-acmg`, `litvar coverage` or `alphagenome check` while the spec still read as human stay after the
@@ -3014,7 +3014,7 @@ and warn once naming them. RM741's code may cover it; a second remedy would need
 
 ## RM770 — the `.xlsx` supplement reader accepts a document type or entity declaration that the `.docx` reader refuses
 
-**Severity** low · **Status** open — **a patch, proposed** (a residual of RM670, the lead, 2026-12-29) · **Owner** enricher (`literature._supplement_text`) · *related* RM670, RM496
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm, 2026-12-29: RM767 makes far more downloaded files reach this reader; a residual of RM670) · **Owner** enricher (`literature._supplement_text`) · *related* RM670, RM496
 
 **What happens.** RM670's Word reader parses every part with a parser that stops at a DTD. A workbook goes to openpyxl, whose
 protection depends on whether `defusedxml` is installed. Downloaded files are untrusted, and the size allowance counts a part's inflated bytes, not
@@ -3572,6 +3572,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM650** — the gene symbol in `content_signature` is hashed as spelled (parked 2026-12-23) | an HGNC symbol table readable offline in the compile path, or a consumer reporting two modules that differ only by a gene's case | **Sound.** Either can happen first. |
 | **RM311** — a `gene_validity.csv` correction whose target the source has since replaced (parked 2026-12-25) | a module carries an `overrides.csv` row for `gene_validity.csv` | **Sound.** The table is overridable today; no shipped example does it. |
 | **RM766** — a licence edited while a publish runs (parked 2026-12-29) | a real publish goes out with a licence its record does not describe, or the publish function is changed for another reason | **Sound.** Both can happen with the fix unbuilt. |
+| **RM769** — human-only checks kept in `verification.json` after a change of species (parked 2026-12-29) | a module that states another species carries a verification record made while it read as human | **Sound.** An author can do this today, with the fix unbuilt. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel
