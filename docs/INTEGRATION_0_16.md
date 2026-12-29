@@ -8,8 +8,9 @@ still change. It is written in the shape of [INTEGRATION_0_15.md](INTEGRATION_0_
 [ROADMAP_0_16.md](ROADMAP_0_16.md). Everything 0.15 changed, its patches included, is in
 [INTEGRATION_0_15.md](INTEGRATION_0_15.md) and is not repeated here.
 
-**Versions on the branch.** All three packages stay at 0.15.3 until one needs a surface of another's that no published
-version carries; the cut moves all three by one number.
+**Versions on the branch.** `just-dna-format` and `just-dna-compiler` are 0.16.0 on the branch, and the floors on them are `>=0.16.0`: the compiler imports
+`just_dna_format.ancestry_panel` and `trait_facts`, and the enricher imports `subjects.names_module_sites` from the compiler, none of which a published version carries.
+The enricher stays at 0.15.3 until the cut, which moves all three by one number.
 
 ## 1. The surface delta
 
