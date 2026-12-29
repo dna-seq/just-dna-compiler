@@ -72,6 +72,11 @@ together in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 8 and may be built. W
 - **RM769 parked**, until a module that states another species carries a verification record made while it read as human. An author can
   do that today, and no published module is of another species. When it unparks, RM741's warning code is reused if it can name a check.
 
+**RM772, parked (the pm, 2026-12-29)**, until a non-human deletion is found placed with a REF that differs from the assembly past its anchor base, or that
+reader is changed for another reason. Measured the same day on Ensembl's own data: 1,467 deletions from 12 regions of mouse, dog, cow, pig, rat and chicken,
+each one's reference allele compared with the assembly over its whole length, and none differs (`/data/just-dna-repro/rm772/compare.py`). The check would
+cost one more request per locus to find what did not occur once.
+
 **RM653's two open parts (the pm, 2026-12-29)**, on the lead's question:
 
 - **Part 1, a one-versus-rest link, leaves 0.16: parked** until somebody wants to carry a published model that is fitted one-versus-rest and
