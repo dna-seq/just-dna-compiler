@@ -2107,15 +2107,15 @@ on `(rsid, chrom, start, allele)` through `_TABLE_DUPE_KEYS` with every cell can
 
 ## Ancestry panels (0.16, RM761)
 
-`ancestry_markers.csv` is a table kind. Scaffolding it adds `ancestry_groups.csv`. Asking for the
-groups or the optional `ancestry_parameters.csv` adds any missing companion needed to compile.
-All three are authored inputs. Validation checks the panel before writing any files, including
-the marker coordinates against the module build. The writer must check the reference bases against
+Both `ancestry_markers.csv` and `ancestry_loadings.csv` are lead tables. All six panel files are
+authored inputs. Validation checks the panel before writing any files, including coordinates
+in both site tables against the module build. A shared position must have the same pair of
+alleles after case folding. The writer must check the reference bases against
 the assembly. The compiler has no sequence to do that comparison.
 
 `subjects.names_module_sites(model)` tells callers whether sites on a model can be module subjects.
-For markers it returns false. The authoring hints explain why a source will not check these cells.
-The declaration keeps markers out of `MODULE_LOCUS_TABLES`, resolution, positional
+For markers and loadings it returns false. The authoring hints explain why a source will not check these cells.
+The declaration keeps both out of `MODULE_LOCUS_TABLES`, resolution, positional
 coverage, VRS identifiers, variant statistics and the enricher's subject lists. They cannot supply
 population evidence for a variant claim in the same module.
 
@@ -2124,6 +2124,18 @@ lists of Int64 and frequencies are lists of Float64. Null members preserve unkno
 is null. Reverse writes the lists with pipes and restores empty members. Numeric spelling is normalized.
 `content_signature` ignores row order but includes list order, the group indices and the parameters.
 Changing which population an index denotes changes the signature.
+
+For PCA (RM762), `ancestry_axes.csv` and loadings require each other. Loadings need markers or
+`ancestry_people.csv`. People need loadings, groups and a singular value on every axis.
+Groups need markers or people. Parameters need markers or loadings. The pre-flight reports each
+unsatisfied requirement once, naming the alternatives. `companions_for` fills the fewest missing
+files for the requested combination. For loadings alone it chooses axes, people and groups.
+Request markers alongside loadings to scaffold the panel without people.
+
+The two PCA vectors are lists of Float64 in parquet. The centring mean, scale, singular value and
+correction are Float64, and the axis index is Int64. Reverse restores pipe-separated lists.
+Reordering axes leaves the signature intact. Exchanging indices on axes with different values
+changes the signature even if the lists stay put.
 
 ## The authored tables that are not table kinds (0.8, RM357) — one registry, one loader
 
@@ -2318,7 +2330,7 @@ A bare parquet directory, an older manifest or an explicit change of build suppl
 weights  annotations  studies                                    ← the SNP core
 activity_phenotype  copynumbers  repeat_alleles  heteroplasmy
 haplotypes  allele_function  diplotypes  pgs  pharm_variants  model_terms
-haplotype_open_positions  ancestry_markers                        ← the table kinds (open positions: 0.14)
+haplotype_open_positions  ancestry_markers  ancestry_loadings     ← the table kinds (open positions: 0.14)
 frequencies  gene_metrics  literature  gene_validity
 clinical_assertions  gwas_effects  gwas_summary_stats
 clin_sig_concordance  clin_sig_authority_calls  expression_effects
@@ -2332,7 +2344,7 @@ model_organisms                                                   ← the model-
 score_references  authored_score_references                       ← usable distributions and the authored copy when withholding
 sv_extents                                                        ← the structural-variant extent table (0.15, RM688); not a lead table
 heritability  condition_facts                                    ← cited section facts (0.16, RM648 and RM763)
-ancestry_groups  ancestry_parameters                              ← panel companions (0.16, RM761)
+ancestry_groups  ancestry_parameters  ancestry_axes  ancestry_people  ← panel companions (0.16, RM761 and RM762)
 ```
 
 **It is not digest order, and this section said it was.** `artifact_digest` sorts the listing by name
@@ -2343,7 +2355,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Forty-four names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Forty-seven names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2363,9 +2375,9 @@ including which columns the compiler stamps rather than reads, is in
   `LEAD_PARQUETS` beside it names the parquets that carry a module's own annotation rows, including
   `model_terms.parquet` since 0.12 and `haplotype_open_positions.parquet` since 0.14 (RM669). Discovery and the publisher use this roster to identify a module.
 - **`_INPUT_FILES`** (feed `manifest.inputs`, raw-bytes hashed): `module_spec.yaml` + `variants.csv` +
-  `studies.csv` + the 12 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
+  `studies.csv` + the 13 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
   human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) + `score_references.csv` (0.12) + `sv_extents.csv` (0.15) +
-  `heritability.csv`, `condition_facts.csv`, `ancestry_groups.csv` and `ancestry_parameters.csv` (0.16) — the authored
+  `heritability.csv`, `condition_facts.csv`, `ancestry_groups.csv`, `ancestry_parameters.csv`, `ancestry_axes.csv` and `ancestry_people.csv` (0.16) — the authored
   surface, and the reason only the *other* files gained a second legal name and location in 0.6. **`resolution.csv` is deliberately NOT here** (nor in
   `ARTIFACT_PARQUETS`) — it is a multi-producer artifact hashed only by the normalized `resolution_signature`
   (a raw-bytes hash would be unstable across enricher/human/reverse producers). Every derived-fact
@@ -3359,17 +3371,24 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `coordinate_beyond_contig` | a position past the end of its contig on the build | Correct the position (often an un-lifted coordinate from another build), or declare the build the rows are on. | `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `table_emptied_by_drop` | dropping unusable symbolic alleles would leave a table with no rows | Give the symbolic alleles their lengths, or remove the table. | `allele_checks.py:_emptied_table_errors` |
 | `condition_source_missing` | a condition source lacks an annotation licence row | Add its annotation row to `licensing.csv`, leaving unknown permissions empty. | `trait_fact_checks.py:_check_trait_facts` |
-| `ancestry_markers_missing` | a companion has no marker table | Supply `ancestry_markers.csv` or remove the panel companions. | `ancestry_checks.py:_check_ancestry_panel` |
-| `ancestry_groups_missing` | markers have no group index | Supply `ancestry_groups.csv`. | `ancestry_checks.py:_check_ancestry_panel` |
-| `ancestry_index_gap` | group indices skip a position | Number the groups consecutively from one. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_markers_missing` | neither markers nor the alternative named in the message are present | Supply markers, or supply people for groups and loadings, or loadings for parameters. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_groups_missing` | markers or people have no group index | Supply `ancestry_groups.csv`. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_axes_missing` | loadings lack an axis index | Supply `ancestry_axes.csv`. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_loadings_missing` | axes or people lack loadings | Supply `ancestry_loadings.csv`. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_population_missing` | a person names an unknown population | Match the token to a row of `ancestry_groups.csv`. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_singular_value_missing` | a panel with people lacks a singular value | Supply the value on each axis. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_axis_not_unit` | with people present, an axis's squares do not sum to 1 within 1e-6 over all sites, or over all people | Restore the missing rows, or write both singular vectors as the decomposition gave them, unscaled. | `ancestry_checks.py:_unit_errors` |
+| `ancestry_source_group_partial` | some groups state `source_group` and others do not | State it for every group or for none. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_alleles_disagree` | markers and loadings disagree at a shared site | Check the build and both alleles. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_index_gap` | group or axis indices skip a position | Number each index consecutively from one. | `ancestry_checks.py:_check_ancestry_panel` |
 | `ancestry_population_repeated` | two groups share a population token | Give each group a distinct token. | `ancestry_checks.py:_check_ancestry_panel` |
-| `ancestry_repeated_position` | a position occurs more than once | Keep one alternate per position so an absence counts once. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_repeated_position` | a position occurs more than once | Keep one alternate per position so an absence counts once. | `ancestry_checks.py:_site_errors` |
 | `ancestry_marker_shape` | a marker has neither complete shape or has both | Give both count lists or only the frequency list. | `ancestry_panel.py:AncestryMarkerRow._shape` |
 | `ancestry_mixed_shapes` | some sites give counts and others give frequencies | Use one shape throughout. | `ancestry_checks.py:_check_ancestry_panel` |
-| `ancestry_list_length` | a list does not match the group index or its paired list | Keep a member for every group, including unknowns. | `ancestry_panel.py:AncestryMarkerRow._shape`, `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_list_length` | a list does not match its index or its paired list | Keep a member for every group, including unknowns, or a number for every axis. | `ancestry_panel.py:AncestryMarkerRow._shape`, `ancestry_checks.py:_length_errors` |
 | `ancestry_half_known_count` | only one member of a count pair is known | Supply both or leave both empty. | `ancestry_panel.py:AncestryMarkerRow._shape` |
 | `ancestry_count_above_number` | alternate copies exceed called alleles | Correct the count or the number called. | `ancestry_panel.py:AncestryMarkerRow._shape` |
-| `ancestry_number_above_sample` | calls exceed twice the sample size | Check the group size and list order. | `ancestry_checks.py:_check_ancestry_panel` |
+| `ancestry_number_above_people` | calls exceed twice the group size | Check the group size and list order. | `ancestry_checks.py:_check_ancestry_panel` |
 | `sv_extent_start_outside_range` | an `sv_extents.csv` row matched by rsID (it does not state both `chrom` and `start`) whose `start_min`–`start_max` holds no start its `variants.csv` row has (from `resolution.csv` when the variant row is rsID-only). A row stating its own `start` outside its range is the row model's refusal, `row_rejected` (0.15, RM688) | Correct `start_min`/`start_max` so the range holds the variant row's start, or the extent row's `rsid`. | `sv_extent_checks.py:check_sv_extents` |
 | `sv_extent_start_contradicts_variant` | an `sv_extents.csv` row matched by rsID that states `start` without `chrom`, and that `start` is no start its `variants.csv` row has (from `resolution.csv` when the variant row is rsID-only). A lone `start` places nothing, so the row is still matched by rsID, but the cell contradicts the variant. A `start` that agrees stays valid; with no described start nothing is held (0.15, RM688) | Correct `start` to the variant row's start, or leave it empty: the rsID already names the variant. | `sv_extent_checks.py:check_sv_extents` |
 | `sv_extent_chrom_contradicts_variant` | an `sv_extents.csv` row matched by rsID that states `chrom` without `start`, and that `chrom` is no chromosome its `variants.csv` row sits on (from `resolution.csv` when the variant row is rsID-only), compared folded (`chr2` is `2`). A lone `chrom` places nothing, so the row is still matched by rsID, but the cell contradicts the variant. Any locus of an rsID resolved to several agrees; with no described chromosome nothing is held (0.15, RM688) | Correct `chrom` to the variant row's chromosome, or leave it empty: the rsID already names the variant. | `sv_extent_checks.py:check_sv_extents` |

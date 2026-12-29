@@ -93,9 +93,11 @@ replays, so a consumer no longer clears a filled `ref` by hand (RM746).
 
 `just_dna_compiler.compiler.table_checks.SILENT_PAIR_PHRASE` is the sentence RM750 adds to two warnings.
 
-**RM761.** Format adds `ancestry_panel.AncestryMarkerRow`, `AncestryGroupRow` and `AncestryParameterRow`.
-The compiler accepts `ancestry_markers.csv` with `ancestry_groups.csv` and optional
-`ancestry_parameters.csv`. Each yields a parquet of the same stem. The compiler's
+**RM761 and RM762.** Format adds `ancestry_panel.AncestryMarkerRow`, `AncestryGroupRow` (including
+optional `source_group`), `AncestryParameterRow`, `AncestryLoadingRow`, `AncestryAxisRow` and
+`AncestryPersonRow`. The compiler accepts `ancestry_markers.csv` with `ancestry_groups.csv`,
+or `ancestry_loadings.csv` with `ancestry_axes.csv`, `ancestry_people.csv` and groups.
+A combined panel can omit people. Both halves can use `ancestry_parameters.csv`. Each yields a parquet of the same stem. The compiler's
 `subjects.names_module_sites(model)` excludes reference sites from subject discovery.
 See the [compiler refusal catalogue](COMPILER.md#error-codes-014-rm378) for the new `ancestry_` codes.
 
@@ -158,8 +160,9 @@ None yet.
   Respect the source unit and show numbers only for `estimated`, including zero. A `condition_facts` row whose `interval` is
   `reported_range` can have no `value`: draw its two ends, never a midpoint.
 
-- **Discovery and registry readers (RM761)** should accept `ancestry_markers.parquet` as a lead table
-  even when the module has nothing to report about a person's variants. Join lists by population index.
+- **Discovery and registry readers (RM761 and RM762)** should accept either `ancestry_markers.parquet` or
+  `ancestry_loadings.parquet` as a lead table even when the module has nothing to report about a
+  person's variants. Join marker lists by population index and PCA lists by axis index.
 - Manifest readers should upgrade format before reading the new warning code (RM741).
   Publishers should check the species and remove stale human rows before distributing an animal module.
 - Enricher callers should handle `SpeciesDeclarationError` for contradictory declarations (RM742)

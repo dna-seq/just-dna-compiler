@@ -2871,7 +2871,15 @@ people's table.
 **Decided 2026-12-29 ([D43](DECISIONS.md)).** A module may carry rows about published reference people, in a table of its own, so
 the three tables are one item. Each panel's terms are read for that use before it is published.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** Loadings can lead a module with axes, reference people
+and groups, or accompany markers without people. The compiler checks the dependencies, list lengths,
+population membership and shared alleles. The six tables round-trip, including the optional
+`source_group`. Tests use invented people. No reader, method, real panel or reference example was added.
+
+**Added at review (the lead, 2026-12-29), on just-vcf's request (PROPOSAL_0_16 § 5).** With people present, each axis must be a unit vector over all sites and over all
+people within 1e-6, and `source_group` is on every group or on none. Each has a code of its own. The unit check runs only on a panel read whole with nothing else wrong.
+
+**Residuals** none
 
 ## RM763 — a module can say how much a variant changes the odds of a condition and nothing about the condition itself: how common it is, at what age, in whom
 

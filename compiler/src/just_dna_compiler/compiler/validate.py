@@ -4,7 +4,13 @@ import csv
 from collections.abc import Iterable
 from pathlib import Path
 
-from just_dna_format.ancestry_panel import AncestryGroupRow, AncestryMarkerRow
+from just_dna_format.ancestry_panel import (
+    AncestryAxisRow,
+    AncestryGroupRow,
+    AncestryLoadingRow,
+    AncestryMarkerRow,
+    AncestryPersonRow,
+)
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.base import DEFAULT_GENOME_BUILD, Companion, half_stated
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
@@ -147,11 +153,15 @@ from just_dna_compiler.compiler.table_checks import (
     _validate_table_kind,
 )
 from just_dna_compiler.compiler.tables import (
+    _AXES_CSV,
     _DERIVED_FILES,
     _FACT_TABLES,
     _GROUPS_CSV,
+    _LOADINGS_CSV,
     _MARKERS_CSV,
     _PANEL_COMPANIONS,
+    _PANEL_SITE_MODELS,
+    _PEOPLE_CSV,
     _PROVENANCE_FILE,
     AUTHORED_NON_KIND_TABLES,
     BA1_ALLELE_FREQUENCY_THRESHOLD,
@@ -709,7 +719,7 @@ def _validate_spec(
         if not rows:
             if not kind_errors:
                 all_errors.append(CodedError("table_empty", f"{csv_name} is present but has no rows."))
-        elif not kind_errors and model is not AncestryMarkerRow:
+        elif not kind_errors and model not in _PANEL_SITE_MODELS:
             # Panels aggregate duplicate sites with the reason a second alt is unsafe.
             # Table-level coherence (bin overlap/gap, single sentinel, duplicate keys) — only when
             # every row validated, so the checks run on a complete, trustworthy set.
@@ -775,10 +785,24 @@ def _validate_spec(
         all_errors.extend(companion_errors)
         all_warnings.extend(companion_warnings)
     group_rows, group_errors, _ = non_kind[_GROUPS_CSV]
+    axis_rows, axis_errors, _ = non_kind[_AXES_CSV]
+    people_rows, people_errors, _ = non_kind[_PEOPLE_CSV]
     markers = _model_rows(loaded_kinds.get(_MARKERS_CSV, []), AncestryMarkerRow)
     groups = _model_rows(group_rows, AncestryGroupRow) if not group_errors else []
+    loadings = _model_rows(loaded_kinds.get(_LOADINGS_CSV, []), AncestryLoadingRow)
+    axes = _model_rows(axis_rows, AncestryAxisRow) if not axis_errors else []
+    people = _model_rows(people_rows, AncestryPersonRow)
     all_errors.extend(
-        _check_ancestry_panel(markers, groups, present=panel_files, genome_build=declared_build)
+        _check_ancestry_panel(
+            markers=markers,
+            groups=groups,
+            loadings=loadings,
+            axes=axes,
+            people=people,
+            present=panel_files,
+            pca_read_whole=_LOADINGS_CSV not in not_fully_read and not axis_errors and not people_errors,
+            genome_build=declared_build,
+        )
     )
     loaded_overrides, overlay_errors, overlay_warnings = non_kind[OVERRIDES_CSV]
     overrides = _model_rows(loaded_overrides, OverrideRow)

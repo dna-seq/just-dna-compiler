@@ -80,11 +80,16 @@ haplotypes = pl.read_parquet(module / "haplotypes.parquet")
 
 ### Reading an ancestry panel (0.16)
 
-Discovery can return a module led by `ancestry_markers.parquet` with no personal variant findings.
-Join its list members to `ancestry_groups.parquet` by the one-based `population_index`, regardless of
+Discovery can return a module led by `ancestry_markers.parquet` or `ancestry_loadings.parquet`
+with no personal variant findings. Join marker list members to `ancestry_groups.parquet` by the one-based `population_index`, regardless of
 file order. Withhold a frequency for a null member or zero called alleles. A reader needing counts
 cannot recover them from the frequency-only shape. Check `ref` against the declared build when you
 have its sequence. Read any fitted numbers from `ancestry_parameters.parquet` by method and parameter.
+
+Read both PCA lists in `axis_index` order from `ancestry_axes.parquet`. The mean and scale apply
+to the count of `alt`. When `ancestry_people.parquet` is present, multiply each `axis_values` member
+by that axis's `singular_value` for the reference person's position. Join people to groups by
+`population`. A source's `source_group` may still identify a broader group when `ancestry` is null; it is on every group or on none.
 
 ### Identity
 

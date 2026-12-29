@@ -1,6 +1,7 @@
-"""RM761 through the public authoring and compilation paths."""
+"""RM761 and RM762 through the public authoring and compilation paths."""
 
 import csv
+from itertools import combinations
 from pathlib import Path
 
 import polars as pl
@@ -69,7 +70,14 @@ def test_panel_only_round_trip(tmp_path: Path, counts: bool) -> None:
     reverse_module(out, back)
     assert not list(back.rglob("resolution.csv"))
     for table in (_MARKERS, _GROUPS, _PARAMS):
-        assert (back / table).read_text() == (spec / table).read_text()
+        if table == _GROUPS:
+            # Reverse writes every optional column, including an unstated source_group.
+            with (spec / table).open() as original, (back / table).open() as restored:
+                assert list(csv.DictReader(restored)) == [
+                    {**row, "source_group": ""} for row in csv.DictReader(original)
+                ]
+        else:
+            assert (back / table).read_text() == (spec / table).read_text()
     again = compile_module(back, tmp_path / "again")
     assert again.success, again.errors
     assert result.manifest.artifact.digest == again.manifest.artifact.digest
@@ -108,7 +116,7 @@ def test_content_tracks_group_indices_and_values(tmp_path: Path) -> None:
         (_SITE + "0|,2|2,", "ancestry_half_known_count"),
         (_SITE + "|1,|0,", "ancestry_count_above_number"),
         (_SITE + "3|0,2|2,", "ancestry_count_above_number"),
-        (_SITE + _TOO_MANY, "ancestry_number_above_sample"),
+        (_SITE + _TOO_MANY, "ancestry_number_above_people"),
         (_SITE + ",,0|1\n,chr16,23603657,AC,C,,,0|1", "ancestry_repeated_position"),
         (_SITE.replace("23603657", "999999999") + ",,0|1", "coordinate_beyond_contig"),
         *[
@@ -215,7 +223,7 @@ def test_a_companion_without_markers_is_refused_even_beside_another_kind(
     _refused(spec, "no_recognized_table")
 
 
-def test_build_contig_and_unknown_sample_size(tmp_path: Path) -> None:
+def test_build_contig_and_unknown_group_size(tmp_path: Path) -> None:
     spec = _panel(tmp_path / "spec", _SITE + _TOO_MANY + "\n", _GROUP_ROWS.replace(str(_AMI_N), ""))
     assert validate_spec(spec).valid
     (spec / _MARKERS).write_text(_HEADER + _SITE.replace(",16,", ",32,") + _TOO_MANY + "\n")
@@ -230,3 +238,235 @@ def test_distinct_numeric_reasons_are_not_combined(tmp_path: Path) -> None:
         reason for reason in ("non-negative", "between 0 and 1", "finite") if any(reason in e for e in errors)
     } == {"non-negative", "between 0 and 1", "finite"}
     assert len(errors) == 3
+
+
+# Every reference person and every PCA value below is made up. Each axis is a unit vector over the two sites,
+# and over the two people, as the two factors of a decomposition are.
+_LOADINGS = "ancestry_loadings.csv"
+_AXES = "ancestry_axes.csv"
+_PEOPLE = "ancestry_people.csv"
+_PCA = {
+    _LOADINGS: "rsid,chrom,start,ref,alt,mean,std,loadings\n"
+    + _SITE.replace("16,", "chr16,").replace("AC,A,", "ac,a,")
+    + "0,0.25,-0.6|0.8\n"
+    + _OTHER
+    + "2,1,0.8|0.6\n",
+    _AXES: "axis_index,singular_value,correction\n2,3,\n1,2,0.75\n",
+    _PEOPLE: "person_id,population,axis_values\n Made Up B , AFR ,0.28|-0.6\nMade Up A,ami,0.96|0.8\n",
+}
+_FILES = (_MARKERS, _GROUPS, _PARAMS, *_PCA)
+_SUBSETS = [set(c) for n in range(len(_FILES) + 1) for c in combinations(_FILES, n)]
+
+
+def _both(tmp_path: Path) -> Path:
+    spec = _panel(tmp_path / "spec", _SITE + ",,0.5|\n")
+    for name, contents in _PCA.items():
+        (spec / name).write_text(contents)
+    (spec / _GROUPS).write_text(
+        "population_index,population,source_label,ancestry,source_group,n_people\n"
+        + _GROUP_ROWS.replace("Amish,,", "Amish,,MID,").replace("African,AFR,", "African,AFR,AFRICA,")
+    )
+    return spec
+
+
+def _missing(files: set[str]) -> set[frozenset[str]]:
+    required = []
+    if files & {_MARKERS, _PEOPLE}:
+        required.append({_GROUPS})
+    if files & {_PEOPLE, _AXES}:
+        required.append({_LOADINGS})
+    if _LOADINGS in files:
+        required.extend([{_AXES}, {_PEOPLE, _MARKERS}])
+    if _GROUPS in files:
+        required.append({_MARKERS, _PEOPLE})
+    if _PARAMS in files:
+        required.append({_MARKERS, _LOADINGS})
+    return {frozenset(options) for options in required if not files & options}
+
+
+@pytest.mark.parametrize("files", _SUBSETS, ids=lambda files: "+".join(sorted(files)) or "none")
+def test_panel_dependencies(tmp_path: Path, files: set[str]) -> None:
+    spec = _both(tmp_path)
+    # Keep module composition independent even when there are no lead tables from this panel.
+    (spec / "haplotypes.csv").write_text("gene,haplotype_name,rsid,allele\nAPOE,e4,rs7412,C\n")
+    for name in set(_FILES) - files:
+        (spec / name).unlink()
+    missing = _missing(files)
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert len(result.errors) == len(missing), result.errors
+        assert {frozenset(t for t in set(_FILES) - files if t in e) for e in result.errors} == missing
+    extra = companions_for(sorted(files))
+    assert extra == companions_for(sorted(files, reverse=True))
+    assert not _missing(files | set(extra))
+    assert len(extra) == min(len(c) for c in _SUBSETS if not _missing(files | c))
+
+
+@pytest.mark.parametrize("markers,people", [(False, True), (True, True), (True, False)])
+def test_pca_round_trip(tmp_path: Path, markers: bool, people: bool) -> None:
+    spec = _both(tmp_path)
+    if not markers:
+        (spec / _MARKERS).unlink()
+    if not people:
+        (spec / _PEOPLE).unlink()
+        (spec / _AXES).write_text("axis_index\n2\n1\n")
+    out = tmp_path / "out"
+    result = compile_module(spec, out)
+    assert result.success, result.errors
+    assert _LOADINGS not in MODULE_LOCUS_TABLES
+    assert result.manifest.stats.variant_count == 0
+    sites = pl.read_parquet(out / "ancestry_loadings.parquet")
+    assert sites.schema["loadings"] == pl.List(pl.Float64)
+    assert sites.schema["std"] == sites.schema["mean"] == pl.Float64
+    assert sites.schema["start"] == pl.Int64
+    assert sites["loadings"].to_list() == [[-0.6, 0.8], [0.8, 0.6]]
+    axes = pl.read_parquet(out / "ancestry_axes.parquet")
+    assert axes.schema["axis_index"] == pl.Int64
+    assert axes.schema["singular_value"] == axes.schema["correction"] == pl.Float64
+    assert axes["axis_index"].to_list() == [2, 1]
+    assert axes["correction"].to_list() == ([None, 0.75] if people else [None, None])
+    assert pl.read_parquet(out / "ancestry_groups.parquet")["source_group"].to_list() == ["MID", "AFRICA"]
+    if people:
+        rows = pl.read_parquet(out / "ancestry_people.parquet")
+        assert rows.schema == {
+            "module": pl.String,
+            "person_id": pl.String,
+            "population": pl.String,
+            "axis_values": pl.List(pl.Float64),
+        }
+        assert rows["person_id"].to_list() == ["Made Up B", "Made Up A"]
+        assert rows["population"].to_list() == ["afr", "ami"]
+        assert rows["axis_values"].to_list() == [[0.28, -0.6], [0.96, 0.8]]
+    back = reverse_module(out, tmp_path / "back")
+    assert {p.name for p in back.glob("*.csv")} == {p.name for p in spec.glob("*.csv")}
+    again = compile_module(back, tmp_path / "again")
+    assert again.success, again.errors
+    assert result.manifest.artifact.digest == again.manifest.artifact.digest
+    assert result.manifest.content_signature == again.manifest.content_signature == content_signature(spec)
+
+
+@pytest.mark.parametrize(
+    "name,old,new,code",
+    [
+        (_AXES, "2,3,", "3,3,", "ancestry_index_gap"),
+        (_AXES, "2,3,", "1,3,", "duplicate_row_key"),
+        (_AXES, "2,3,", "2,,", "ancestry_singular_value_missing"),
+        (_LOADINGS, "-0.6|0.8", "1", "ancestry_list_length"),
+        (_LOADINGS, "19,44908684", "16,23603657", "ancestry_repeated_position"),
+        (_LOADINGS, "19,44908684", "19,999999999", "coordinate_beyond_contig"),
+        (_LOADINGS, "19,44908684", "32,44908684", "contig_not_in_build"),
+        (_LOADINGS, "ac,a", "a,ac", "ancestry_alleles_disagree"),
+        (_LOADINGS, "ac,a", "ac,c", "ancestry_alleles_disagree"),
+        (_LOADINGS, "ac,a", "gc,a", "ancestry_alleles_disagree"),
+        (_PEOPLE, "0.28|-0.6", "0|1|2", "ancestry_list_length"),
+        (_PEOPLE, "Made Up A", "made   up b", "duplicate_row_key"),
+        (_PEOPLE, "Made Up A", "Made Up B", "duplicate_row_key"),
+        (_PEOPLE, "ami", "unknown", "ancestry_population_missing"),
+        (_PEOPLE, "Made Up A", " ", "row_rejected"),
+        (_PEOPLE, "axis_values", "axis_values,sex", "row_rejected"),
+        *[(_LOADINGS, ",0,0.25,", f",{m},0.25,", "row_rejected") for m in ("", "-0.1", "2.1", "inf", "nan")],
+        *[
+            (name, old, replacement, "row_rejected")
+            for name, old in ((_PEOPLE, "0.28|-0.6"), (_LOADINGS, "-0.6|0.8"))
+            for replacement in ("0|", "|1", "0| |1", "nan|0", "-inf|0", "")
+        ],
+        *[
+            (name, old, f",{value}{suffix}", "row_rejected")
+            for name, old, suffix in ((_LOADINGS, ",0.25,", ","), (_AXES, ",3,", ","), (_AXES, ",0.75", ""))
+            for value in ("0", "-1", "nan", "inf")
+        ],
+    ],
+)
+def test_pca_refusal(tmp_path: Path, name: str, old: str, new: str, code: str) -> None:
+    spec = _both(tmp_path)
+    (spec / name).write_text(_PCA[name].replace(old, new))
+    (spec / _GROUPS).write_text("population_index,population,source_label,ancestry,n_people\n" + _GROUP_ROWS)
+    _refused(spec, code)
+
+
+@pytest.mark.parametrize(
+    "name,old,new,axis",
+    [
+        (_LOADINGS, _OTHER + "2,1,0.8|0.6\n", "", "axis 1: 0.36"),
+        (_PEOPLE, "Made Up A,ami,0.96|0.8\n", "", "axis 1: 0.0784"),
+        (_LOADINGS, "0.6\n", "0.60001\n", "axis 2: 1.00001"),
+        (_PEOPLE, "|0.8", "|8", "axis 2: 64.36"),
+    ],
+    ids=["a lost site", "a lost person", "a rescaled loading", "a rescaled person"],
+)
+def test_a_panel_with_people_whose_axes_are_not_unit_vectors_is_refused(
+    tmp_path: Path, name: str, old: str, new: str, axis: str
+) -> None:
+    """Nothing else is wrong with such a table, and a genome would be placed wrongly by it without an error."""
+    spec = _both(tmp_path)
+    assert validate_spec(spec).valid
+    assert old in _PCA[name]
+    (spec / name).write_text(_PCA[name].replace(old, new))
+    result = validate_spec(spec)
+    assert result.errors_summary == {"ancestry_axis_not_unit": 1}
+    assert name in result.errors[0] and axis in result.errors[0]
+    _refused(spec, "ancestry_axis_not_unit")
+    # Without people the loadings are not held to it: they are one factor of nothing the module carries.
+    if name == _LOADINGS:
+        (spec / _PEOPLE).unlink()
+        assert validate_spec(spec).valid
+
+
+def test_a_source_group_is_stated_for_every_group_or_for_none(tmp_path: Path) -> None:
+    spec = _both(tmp_path)
+    groups = (spec / _GROUPS).read_text()
+    (spec / _GROUPS).write_text(groups.replace("MID", "").replace("AFRICA", ""))
+    assert validate_spec(spec).valid
+    (spec / _GROUPS).write_text(groups.replace("AFRICA", ""))
+    assert validate_spec(spec).errors_summary == {"ancestry_source_group_partial": 1}
+    assert "1 of 2 groups" in validate_spec(spec).errors[0]
+    _refused(spec, "ancestry_source_group_partial")
+
+
+def test_pca_content(tmp_path: Path) -> None:
+    spec = _both(tmp_path)
+    initial = content_signature(spec)
+    for name, contents in _PCA.items():
+        header, *rows = contents.splitlines(keepends=True)
+        (spec / name).write_text(header + "".join(reversed(rows)).replace(",0,0.25,", ",-0.0,0.250,"))
+        assert content_signature(spec) == initial
+    for name, old, new in (
+        (_PEOPLE, "0.28", "0.29"),
+        (_LOADINGS, "-0.6", "0.6"),
+        (_GROUPS, "MID", "CSA"),
+        (_AXES, "2,3,\n", "1,3,\n"),
+    ):
+        path = spec / name
+        saved = path.read_text()
+        path.write_text(saved.replace("1,2,0.75", "2,2,0.75").replace(old, new))
+        assert content_signature(spec) != initial
+        path.write_text(saved)
+
+
+@pytest.mark.parametrize(
+    "population,values,code",
+    [
+        ("absent", "1|2", "ancestry_population_missing"),
+        ("afr", "1", "ancestry_list_length"),
+        ("afr", "inf|nan", "row_rejected"),
+    ],
+)
+def test_people_findings_are_bounded(tmp_path: Path, population: str, values: str, code: str) -> None:
+    spec = _both(tmp_path)
+    ids = [f"invented-{i:03d}" for i in range(20)]
+    (spec / _PEOPLE).write_text(
+        "person_id,population,axis_values\n" + "".join(f"{person},{population},{values}\n" for person in ids)
+    )
+    result = validate_spec(spec)
+    assert result.errors_summary == {code: 1}
+    assert str(len(ids)) in result.errors[0]
+    assert sum(person in result.errors[0] for person in ids) <= 3
+
+
+def test_draft_pca(tmp_path: Path) -> None:
+    for name, contents in _PCA.items():
+        cells = next(csv.DictReader(contents.splitlines()))
+        row = model_for(name).model_validate({k: v.strip() or None for k, v in cells.items()})
+        assert append_rows(tmp_path, name, [row]).added
+        assert append_rows(tmp_path, name, [row]).already_present
+    assert "0.28|-0.6" in (tmp_path / _PEOPLE).read_text()
+    assert "-0.6|0.8" in (tmp_path / _LOADINGS).read_text()

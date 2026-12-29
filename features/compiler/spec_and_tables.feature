@@ -392,3 +392,21 @@ Feature: The spec directory and the cells inside it
     Given two markers with different alternate alleles at the same position
     When the panel is validated
     Then the compiler refuses the repeated position
+
+  # source: compiler/src/just_dna_compiler/compiler/ancestry_checks.py
+  # anchor: _check_ancestry_panel
+  @both_modes @parity
+  Scenario: a PCA panel of invented reference people can stand alone
+    Given ancestry_loadings.csv and ancestry_people.csv with one value per axis in ancestry_axes.csv
+    And every axis has a singular value and every invented person belongs to a group in ancestry_groups.csv
+    When the panel is compiled and reversed
+    Then both lists retain their members in axis index order
+    And the sites supply no subjects for resolution
+
+  # source: compiler/src/just_dna_compiler/compiler/ancestry_checks.py
+  # anchor: _check_ancestry_panel
+  @both_modes @parity
+  Scenario: the two halves of a panel must count the same allele
+    Given a marker and a loading at the same position with different alternate alleles
+    When the author validates or compiles the panel
+    Then the compiler refuses the disagreement

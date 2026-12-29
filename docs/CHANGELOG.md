@@ -59,6 +59,14 @@ The enricher uses the compiler's `usable_loci` when asking a source about a reco
 It counts off-primary exclusions separately. Earlier answers remain in the merged tables, since the
 source gave no new answer about those loci.
 
+## 2026-12-29 — RM762: a PCA panel can carry published reference people (a minor, for 0.16)
+
+A module can carry site loadings, numbered axes and reference people's singular vector entries,
+alone or alongside marker frequencies. The compiler checks that the two halves agree on shared
+alleles and that every list fits its index. Groups can keep the source’s broader label even when
+none of the five superpopulations fits. Both site tables stay out of resolution.
+A panel with people whose axes are not unit vectors is refused, since a lost row or another scale would place people wrongly without an error.
+
 ## 2026-12-29 — RM748: `spec_tables` refuses a spec that will not load (a minor, for 0.16)
 
 `content_signature` has raised `SpecError` on a missing, unreadable or invalid `module_spec.yaml` since 0.15. `spec_tables`, which returns the

@@ -981,6 +981,29 @@ def _panel_codes(tmp: Path, cells: str | None = ",,0.5", groups: str | None = "1
     return _validated(tmp)
 
 
+def _pca_codes(
+    tmp: Path, *, loading: str | None = "A", scale: str | None = "2", population: str = "afr"
+) -> set[str]:
+    """The reference person is invented."""
+    tmp.mkdir(parents=True, exist_ok=True)
+    if loading is not None:
+        (tmp / "ancestry_loadings.csv").write_text(
+            f"chrom,start,ref,alt,mean,std,loadings\n16,23603657,AC,{loading},1,1,0.5\n"
+        )
+    if scale is not None:
+        (tmp / "ancestry_axes.csv").write_text(f"axis_index,singular_value\n1,{scale}\n")
+    (tmp / "ancestry_people.csv").write_text(f"person_id,population,axis_values\nInvented,{population},1\n")
+    return _panel_codes(tmp)
+
+
+def _reach_partial_source_group(tmp: Path) -> set[str]:
+    _panel_codes(tmp, ",,0.5", "1,afr,A,1\n2,ami,B,1")
+    (tmp / "ancestry_groups.csv").write_text(
+        "population_index,population,source_label,source_group\n1,afr,A,AFRICA\n2,ami,B,\n"
+    )
+    return _validated(tmp)
+
+
 #: One way to reach each published error code. The equality test below holds this to the vocabulary,
 #: so a new code needs a way here before the suite passes.
 _REACHES: dict[str, Callable[[Path], set[str]]] = {
@@ -1050,6 +1073,13 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
         )
     ),
     "condition_source_missing": _reach_missing_condition_source,
+    "ancestry_axes_missing": lambda tmp: _pca_codes(tmp, scale=None),
+    "ancestry_axis_not_unit": lambda tmp: _pca_codes(tmp),
+    "ancestry_source_group_partial": _reach_partial_source_group,
+    "ancestry_loadings_missing": lambda tmp: _pca_codes(tmp, loading=None),
+    "ancestry_singular_value_missing": lambda tmp: _pca_codes(tmp, scale=""),
+    "ancestry_population_missing": lambda tmp: _pca_codes(tmp, population="absent"),
+    "ancestry_alleles_disagree": lambda tmp: _pca_codes(tmp, loading="C"),
     "ancestry_markers_missing": lambda tmp: _panel_codes(tmp, None),
     "ancestry_groups_missing": lambda tmp: _panel_codes(tmp, groups=None),
     "ancestry_index_gap": lambda tmp: _panel_codes(tmp, groups="2,afr,African,1"),
@@ -1060,7 +1090,7 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
     "ancestry_list_length": lambda tmp: _panel_codes(tmp, ",,0|1"),
     "ancestry_half_known_count": lambda tmp: _panel_codes(tmp, "1|,2|2,"),
     "ancestry_count_above_number": lambda tmp: _panel_codes(tmp, "3,2,"),
-    "ancestry_number_above_sample": lambda tmp: _panel_codes(tmp, "0,3,"),
+    "ancestry_number_above_people": lambda tmp: _panel_codes(tmp, "0,3,"),
     "sv_extent_start_outside_range": _reach_sv_extent_start,
     "sv_extent_chrom_contradicts_variant": _reach_sv_extent_lone_chrom,
     "sv_extent_start_contradicts_variant": _reach_sv_extent_lone_start,

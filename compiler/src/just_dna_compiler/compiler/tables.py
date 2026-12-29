@@ -14,7 +14,14 @@ from typing import ClassVar, Protocol, Union, get_args, get_origin, runtime_chec
 
 import polars as pl
 from just_dna_format.alleles import split_genotype
-from just_dna_format.ancestry_panel import AncestryGroupRow, AncestryMarkerRow, AncestryParameterRow
+from just_dna_format.ancestry_panel import (
+    AncestryAxisRow,
+    AncestryGroupRow,
+    AncestryLoadingRow,
+    AncestryMarkerRow,
+    AncestryParameterRow,
+    AncestryPersonRow,
+)
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.base import (
     IDENTITY_FIELDS,
@@ -81,6 +88,35 @@ BA1_ALLELE_FREQUENCY_THRESHOLD: float = 0.05
 _MARKERS_CSV = "ancestry_markers.csv"
 _GROUPS_CSV = "ancestry_groups.csv"
 _PARAMETERS_CSV = "ancestry_parameters.csv"
+_LOADINGS_CSV = "ancestry_loadings.csv"
+_AXES_CSV = "ancestry_axes.csv"
+_PEOPLE_CSV = "ancestry_people.csv"
+
+# Each file on the left needs at least one on the right. Group equal requirements so
+# that two tables needing the same missing partner give one finding.
+_PANEL_NEEDS = (
+    ((_MARKERS_CSV, _PEOPLE_CSV), (_GROUPS_CSV,)),
+    ((_AXES_CSV, _PEOPLE_CSV), (_LOADINGS_CSV,)),
+    ((_LOADINGS_CSV,), (_AXES_CSV,)),
+    ((_GROUPS_CSV, _LOADINGS_CSV), (_PEOPLE_CSV, _MARKERS_CSV)),
+    ((_PARAMETERS_CSV,), (_MARKERS_CSV, _LOADINGS_CSV)),
+)
+
+
+_PANEL_FILES = tuple(dict.fromkeys(name for users, _ in _PANEL_NEEDS for name in users))
+
+
+def _partner_message(users: tuple[str, ...], options: tuple[str, ...]) -> str:
+    verb = "needs" if len(users) == 1 else "need"
+    return f"{' and '.join(users)} {verb} {' or '.join(options)}."
+
+
+def _missing_partners(present: set[str]) -> list[tuple[tuple[str, ...], tuple[str, ...]]]:
+    return [
+        (tuple(name for name in users if name in present), options)
+        for users, options in _PANEL_NEEDS
+        if not present.isdisjoint(users) and present.isdisjoint(options)
+    ]
 
 
 #: The 0.4 table kinds (RM1): (authored CSV, compiled parquet, row model). Each is optional — a module
@@ -102,6 +138,7 @@ TABLE_KINDS: tuple[tuple[str, str, type[AuthoredModel]], ...] = (
     # by position and reversed like them. Last, so the listing order of every older module is unchanged.
     ("haplotype_open_positions.csv", "haplotype_open_positions.parquet", HaplotypeOpenPositionRow),
     (_MARKERS_CSV, "ancestry_markers.parquet", AncestryMarkerRow),
+    (_LOADINGS_CSV, "ancestry_loadings.parquet", AncestryLoadingRow),
 )
 
 # The published just-dna-enricher 0.12.x imports this old private spelling from this module, and its floors carry no
@@ -288,6 +325,8 @@ class NonKindTable[T: AuthoredModel]:
 _PANEL_COMPANIONS = (
     NonKindTable(_GROUPS_CSV, ("ancestry_groups.parquet",), AncestryGroupRow),
     NonKindTable(_PARAMETERS_CSV, ("ancestry_parameters.parquet",), AncestryParameterRow),
+    NonKindTable(_AXES_CSV, ("ancestry_axes.parquet",), AncestryAxisRow),
+    NonKindTable(_PEOPLE_CSV, ("ancestry_people.parquet",), AncestryPersonRow),
 )
 
 
@@ -319,6 +358,9 @@ AUTHORED_NON_KIND_TABLES = (
     NonKindTable("condition_facts.csv", ("condition_facts.parquet",), ConditionFactRow),
     *_PANEL_COMPANIONS,
 )
+
+_PANEL_SITE_MODELS = tuple(model for name, _, model in TABLE_KINDS if name in _PANEL_FILES)
+_PANEL_MODELS = frozenset((*_PANEL_SITE_MODELS, *(table.model for table in _PANEL_COMPANIONS)))
 
 
 # Natural identity key per table kind, for duplicate-row detection (the 0.4 analog of the SNP core's
@@ -487,7 +529,7 @@ _TABLE_DUPE_KEYS: dict[type[BaseModel], Callable[[BaseModel], _RowKey]] = dict.f
         ModelTermRow,
         CatalogScoreTermRow,
         SourceRow,
-        AncestryMarkerRow,
+        *_PANEL_SITE_MODELS,
         # The concordance record and its paired detail table (RM130). The parent keys on
         # `(variant_key, genotype)` and the detail on `(variant_key, genotype, authority)`, and both
         # are registered for the reason `SourceRow` was: a duplicate under the key is two answers to

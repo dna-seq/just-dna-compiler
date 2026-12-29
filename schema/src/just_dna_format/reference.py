@@ -17,7 +17,14 @@ from typing import NotRequired, TypedDict
 from pydantic import BaseModel
 from pydantic.config import JsonDict
 
-from just_dna_format.ancestry_panel import AncestryGroupRow, AncestryMarkerRow, AncestryParameterRow
+from just_dna_format.ancestry_panel import (
+    AncestryAxisRow,
+    AncestryGroupRow,
+    AncestryLoadingRow,
+    AncestryMarkerRow,
+    AncestryParameterRow,
+    AncestryPersonRow,
+)
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.base import AuthoredModel, authored_field_names, field_category, field_vocabularies
 from just_dna_format.binning import (
@@ -215,6 +222,8 @@ _AUTHORED_NON_KIND_MODELS: dict[str, type[BaseModel]] = {
     "ConditionFactRow": ConditionFactRow,
     "AncestryGroupRow": AncestryGroupRow,
     "AncestryParameterRow": AncestryParameterRow,
+    "AncestryAxisRow": AncestryAxisRow,
+    "AncestryPersonRow": AncestryPersonRow,
 }
 
 _ALL_MODELS: dict[str, type[BaseModel]] = {
@@ -226,6 +235,7 @@ _ALL_MODELS: dict[str, type[BaseModel]] = {
     **_SCORING_MODELS,
     **_FACT_MODELS,
     "AncestryMarkerRow": AncestryMarkerRow,
+    "AncestryLoadingRow": AncestryLoadingRow,
     **_AUTHORED_NON_KIND_MODELS,
     "DraftRow": DraftRow,  # Local to drafting, outside the compiler’s fact tables.
 }
