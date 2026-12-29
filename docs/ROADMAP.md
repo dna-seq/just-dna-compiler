@@ -2008,6 +2008,16 @@ an interval and a limit as three claims, and RM648's validator owes all three ar
 **Designed 2026-12-28 with RM763: [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 8 wins over this entry.** What it changes here: the
 section key is the existing `category`, a `trait` joins the key, the kinds are four, and the absences are four.
 
+**Built (2026-12-29, on the `0.16` branch).** `heritability.csv` carries a cited point, range or
+limit, or an explicit absence. It joins by section, keeps separate traits apart, and travels through
+content identity, parquet and reverse. All three curator files made the round trip in a local
+conversion. The compiler neither estimates heritability nor uses it to calculate risk.
+
+**Reviewed and merged (the lead, 2026-12-29).** Free text loads as on every other table: the build had kept outer spaces on five columns, by a special case in the
+shared loader, and that is gone.
+
+**Residuals** won't fix — two rows of the curators' own files need their word, asked through correspondence
+
 ## RM650 — `content_signature` hashes a gene symbol as spelled, so two modules differing only by a gene's case differ in identity
 
 **Severity** low · **Status** open — **a minor, parked** (RM545's parked residual, filed as its own item at the 0.13.0 cut, 2026-12-23, on the pm's word) · **Owner** format, compiler · *related* RM545, RM543, D5, `@anything-keyed-is-normalized`
@@ -2863,7 +2873,17 @@ not new cases in a year, and come from Kuan 2019 (PMID 31650125, CC BY 4.0) and 
 recompile; one row per kind; a withheld band that never reads as zero; a module without the table compiling to the same
 bytes.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** `condition_facts.csv` carries one figure or absence
+per group, including suppressed bands, separate endpoints and releases, and a source or paper
+for each figure. The compiler checks the annotation licence row and reports unused sections.
+The parquet preserves units, intervals and nulls through reverse. No risk calculation or unit
+conversion was added. The local probe used the wide index. The full age series remains the lead's
+acceptance run.
+
+**Accepted (the lead, 2026-12-29).** The curators' whole age series, 1,128 rows at 69e3ee21b, goes through compile, reverse and recompile with every
+condition, sex, age, endpoint, release and value kept, and the same digest and signature.
+
+**Residuals** RMFACTS · won't fix — the English kind and the Finnish statistic are the curators' to confirm
 
 ## RM764 — a logo is checked by its extension alone, so any bytes named `logo.png` compile under `strict` and ship as the module's picture
 

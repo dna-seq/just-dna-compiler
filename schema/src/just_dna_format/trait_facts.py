@@ -1,0 +1,304 @@
+"""Cited facts about a report section (0.16). Neither table describes a sample."""
+
+from typing import ClassVar, Self
+
+from pydantic import Field, field_validator, model_validator
+
+from just_dna_format.base import AuthoredModel, Companion, both_or_neither, since, vocabulary
+from just_dna_format.meta import VALID_SEXES
+from just_dna_format.spec import CitationPair, validate_pmid_cell
+from just_dna_format.vocab import (
+    VALID_CONDITION_INTERVALS,
+    VALID_CONDITION_KINDS,
+    VALID_CONDITION_STATISTICS,
+    VALID_CONDITION_UNITS,
+    VALID_HERITABILITY_KINDS,
+    VALID_TRAIT_BOUNDS,
+    VALID_TRAIT_MATCHES,
+    VALID_TRAIT_STATUSES,
+    check_vocab,
+)
+
+
+class _TraitFact(CitationPair, AuthoredModel):
+    category: str = Field(
+        min_length=1,
+        json_schema_extra=since("0.16.0"),
+        description="Report section as named on the annotation rows.",
+    )
+    trait: str | None = Field(
+        None,
+        json_schema_extra=since("0.16.0"),
+        description="What the source measured. Empty means the section itself.",
+    )
+    population: str | None = Field(
+        None, json_schema_extra=since("0.16.0"), description="Whom the source measured, in its own words."
+    )
+    status: str = Field(
+        json_schema_extra={**since("0.16.0"), **vocabulary("trait_status", VALID_TRAIT_STATUSES)},
+        description="Estimated for a reported figure, including zero. Otherwise why it is absent.",
+    )
+    bound: str | None = Field(
+        None,
+        json_schema_extra={**since("0.16.0"), **vocabulary("trait_bound", VALID_TRAIT_BOUNDS)},
+        description="A limit on a single figure. Empty for a point or range.",
+    )
+    pmid: str | None = Field(
+        None, json_schema_extra=since("0.16.0"), description="PubMed citation, or NONE with a DOI."
+    )
+    doi: str | None = Field(
+        None, json_schema_extra=since("0.16.0"), description="DOI of the cited work. Required for pmid NONE."
+    )
+    caption: str | None = Field(
+        None, json_schema_extra=since("0.16.0"), description="Short label beside the figure."
+    )
+    note: str | None = Field(
+        None,
+        json_schema_extra=since("0.16.0"),
+        description="The curator's description or qualification of the claim.",
+    )
+
+    @field_validator("pmid")
+    @classmethod
+    def _pmid(cls, v: str | None) -> str | None:
+        return validate_pmid_cell(v, "pmid", required=False)
+
+    @field_validator("status")
+    @classmethod
+    def _status(cls, v: str) -> str:
+        return check_vocab(v, VALID_TRAIT_STATUSES, "status")
+
+    @field_validator("bound")
+    @classmethod
+    def _bound(cls, v: str | None) -> str | None:
+        return check_vocab(v, VALID_TRAIT_BOUNDS, "bound")
+
+    def _check_figure(self, present: bool, cells: str) -> None:
+        if not present and self.bound is not None:
+            raise ValueError("a bound needs a single figure to limit")
+        if not present and self.status == "estimated":
+            raise ValueError(f"status estimated requires {cells}, including for a measured zero")
+        if present and self.status != "estimated":
+            raise ValueError(f"only status estimated can carry {cells}")
+
+
+class HeritabilityRow(_TraitFact):
+    """One reported share or absence in heritability.csv."""
+
+    _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("category", "trait", "population", "kind", "pmid", "doi")
+    _PAIRED_FIELDS: ClassVar[tuple[Companion, ...]] = both_or_neither(
+        "low", "high", "a point or limit repeats the same share in both cells, a range gives both ends"
+    )
+
+    kind: str | None = Field(
+        None,
+        json_schema_extra={**since("0.16.0"), **vocabulary("heritability_kind", VALID_HERITABILITY_KINDS)},
+        description="Which share the source estimated. Required with a figure.",
+    )
+    low: float | None = Field(
+        None,
+        ge=0,
+        le=1,
+        allow_inf_nan=False,
+        json_schema_extra=since("0.16.0"),
+        description="Lower end of the share, or the single reported share.",
+    )
+    high: float | None = Field(
+        None,
+        ge=0,
+        le=1,
+        allow_inf_nan=False,
+        json_schema_extra=since("0.16.0"),
+        description="Upper end. Repeat low for a point or a limit.",
+    )
+
+    @field_validator("kind")
+    @classmethod
+    def _kind(cls, v: str | None) -> str | None:
+        return check_vocab(v, VALID_HERITABILITY_KINDS, "kind")
+
+    @model_validator(mode="after")
+    def _share(self) -> Self:
+        if self.status == "withheld":
+            raise ValueError("withheld means a source hid a small count, which a heritability share is not")
+        self._check_figure(self.low is not None, "low and high")
+        if self.low is not None and self.high is not None:
+            if self.low > self.high:
+                raise ValueError("low must not exceed high")
+            if self.bound is not None and self.low != self.high:
+                raise ValueError("a bound cannot describe a range, repeat the limit in low and high")
+            if self.kind is None:
+                raise ValueError("a heritability figure needs its kind")
+            if self.pmid is None:
+                raise ValueError("a heritability figure needs pmid or pmid NONE with doi")
+        return self
+
+
+class ConditionFactRow(_TraitFact):
+    """One population figure or stated absence in condition_facts.csv."""
+
+    _KEY_FIELDS: ClassVar[tuple[str, ...]] = (
+        "category",
+        "trait",
+        "population",
+        "kind",
+        "statistic",
+        "sex",
+        "age_min",
+        "age_max",
+        "source",
+        "dataset",
+        "endpoint",
+        "pmid",
+        "doi",
+    )
+    _PAIRED_FIELDS: ClassVar[tuple[Companion, ...]] = (
+        Companion("trait", ("trait_match",), "say how the source condition compares with the section"),
+        Companion("dataset", ("source",), "name the source that issued this release"),
+        *both_or_neither("value", "unit", "a condition figure needs both magnitude and scale"),
+    )
+
+    trait_efo_id: str | None = Field(
+        None,
+        json_schema_extra=since("0.16.0"),
+        description="Ontology CURIEs of the section's condition, even for a broader source trait.",
+    )
+    trait_match: str | None = Field(
+        None,
+        json_schema_extra={**since("0.16.0"), **vocabulary("trait_match", VALID_TRAIT_MATCHES)},
+        description="How the source trait compares with the section. Required with trait.",
+    )
+    kind: str = Field(
+        json_schema_extra={**since("0.16.0"), **vocabulary("condition_kind", VALID_CONDITION_KINDS)},
+        description="What the figure measures. First record and onset differ.",
+    )
+    statistic: str | None = Field(
+        None,
+        json_schema_extra={
+            **since("0.16.0"),
+            **vocabulary("condition_statistic", VALID_CONDITION_STATISTICS),
+        },
+        description="Required exactly for an age kind.",
+    )
+    sex: str | None = Field(
+        None,
+        json_schema_extra={**since("0.16.0"), **vocabulary("sex", VALID_SEXES)},
+        description="Empty for a figure not split by sex.",
+    )
+    age_min: float | None = Field(
+        None,
+        ge=0,
+        allow_inf_nan=False,
+        json_schema_extra=since("0.16.0"),
+        description="Lower age in years. Empty for an open start.",
+    )
+    age_max: float | None = Field(
+        None,
+        ge=0,
+        allow_inf_nan=False,
+        json_schema_extra=since("0.16.0"),
+        description="Upper age in years. Empty for an open end.",
+    )
+    value: float | None = Field(
+        None,
+        ge=0,
+        allow_inf_nan=False,
+        json_schema_extra=since("0.16.0"),
+        description="The reported figure, or the limit when bound is stated.",
+    )
+    unit: str | None = Field(
+        None,
+        json_schema_extra={**since("0.16.0"), **vocabulary("condition_unit", VALID_CONDITION_UNITS)},
+        description="Source unit, years for ages. No conversion.",
+    )
+    value_low: float | None = Field(
+        None,
+        ge=0,
+        allow_inf_nan=False,
+        json_schema_extra=since("0.16.0"),
+        description="Lower end in the same unit as value.",
+    )
+    value_high: float | None = Field(
+        None,
+        ge=0,
+        allow_inf_nan=False,
+        json_schema_extra=since("0.16.0"),
+        description="Upper end in the same unit as value.",
+    )
+    interval: str | None = Field(
+        None,
+        json_schema_extra={**since("0.16.0"), **vocabulary("condition_interval", VALID_CONDITION_INTERVALS)},
+        description="Meaning of the two ends. Give all three cells together.",
+    )
+    source: str | None = Field(
+        None,
+        min_length=1,
+        json_schema_extra=since("0.16.0"),
+        description="Name in the licence table. A figure needs this or a citation.",
+    )
+    dataset: str | None = Field(
+        None, json_schema_extra=since("0.16.0"), description="Release of the named source."
+    )
+    endpoint: str | None = Field(
+        None, json_schema_extra=since("0.16.0"), description="Source name or code for what was counted."
+    )
+
+    @field_validator("kind")
+    @classmethod
+    def _kind(cls, v: str) -> str:
+        return check_vocab(v, VALID_CONDITION_KINDS, "kind")
+
+    @field_validator("trait_match")
+    @classmethod
+    def _match(cls, v: str | None) -> str | None:
+        return check_vocab(v, VALID_TRAIT_MATCHES, "trait_match")
+
+    @field_validator("statistic")
+    @classmethod
+    def _statistic(cls, v: str | None) -> str | None:
+        return check_vocab(v, VALID_CONDITION_STATISTICS, "statistic")
+
+    @field_validator("sex")
+    @classmethod
+    def _sex(cls, v: str | None) -> str | None:
+        return check_vocab(v, VALID_SEXES, "sex")
+
+    @field_validator("unit")
+    @classmethod
+    def _unit(cls, v: str | None) -> str | None:
+        return check_vocab(v, VALID_CONDITION_UNITS, "unit")
+
+    @field_validator("interval")
+    @classmethod
+    def _interval(cls, v: str | None) -> str | None:
+        return check_vocab(v, VALID_CONDITION_INTERVALS, "interval")
+
+    @model_validator(mode="after")
+    def _figure(self) -> Self:
+        self._check_figure(self.value is not None, "value")
+        age = self.kind in {"age_at_first_record", "age_at_onset"}
+        if age != (self.statistic is not None):
+            raise ValueError("statistic is required for an age kind and forbidden for other kinds")
+        if self.age_min is not None and self.age_max is not None and self.age_min > self.age_max:
+            raise ValueError("age_min must not exceed age_max")
+        if self.interval is not None or self.value_low is not None or self.value_high is not None:
+            if self.bound is not None:
+                raise ValueError("a bound limits one value and cannot have an interval")
+            if self.interval is None or self.value_low is None or self.value_high is None:
+                raise ValueError("value_low, value_high and interval must be stated together")
+            if self.value is None:
+                raise ValueError("an interval needs an estimated value")
+            if not self.value_low <= self.value <= self.value_high:
+                raise ValueError("an interval must satisfy value_low <= value <= value_high")
+        if self.value is not None:
+            if self.source is None and self.pmid is None:
+                raise ValueError(
+                    "a condition figure needs a source or a citation (pmid or pmid NONE with doi)"
+                )
+            if age != (self.unit == "years"):
+                raise ValueError("years is required for an age figure and forbidden for other kinds")
+            ceiling = {"percent": 100, "per_100000": 100000}.get(self.unit or "")
+            upper = self.value_high if self.value_high is not None else self.value
+            if ceiling is not None and upper > ceiling:
+                raise ValueError(f"the value and interval in {self.unit} cannot exceed {ceiling}")
+        return self

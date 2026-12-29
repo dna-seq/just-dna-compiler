@@ -685,6 +685,14 @@ def _reach_studies_missing(tmp: Path) -> set[str]:
     return _validated(spec)
 
 
+def _reach_missing_condition_source(tmp: Path) -> set[str]:
+    spec = _palb2(tmp)
+    (spec / "condition_facts.csv").write_text(
+        "category,status,kind,source\nBreast cancer,unknown,prevalence,Synthetic\n"
+    )
+    return _validated(spec)
+
+
 def _reach_table_empty(tmp: Path) -> set[str]:
     tmp.mkdir()
     (tmp / "meta.csv").write_text("members\n", encoding="utf-8")
@@ -1017,6 +1025,7 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
             [_CoordinateTable("variants.csv", "GRCh38", True, [_variant(chrom="1", start="999999999")])]
         )
     ),
+    "condition_source_missing": _reach_missing_condition_source,
     "sv_extent_start_outside_range": _reach_sv_extent_start,
     "sv_extent_chrom_contradicts_variant": _reach_sv_extent_lone_chrom,
     "sv_extent_start_contradicts_variant": _reach_sv_extent_lone_start,

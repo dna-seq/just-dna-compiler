@@ -12,10 +12,11 @@ from typing import Protocol, runtime_checkable
 import yaml
 from just_dna_format.base import DEFAULT_GENOME_BUILD, AuthoredModel
 from just_dna_format.binning import MeasureBinRow
-from just_dna_format.findings import CodedError, CodedRefusal, error_code
+from just_dna_format.findings import CodedError, CodedRefusal, error_code, restate_error
 from just_dna_format.integrity import content_signature as _content_signature
 from just_dna_format.normalize import strip_authority_keys
 from just_dna_format.spec import Defaults, ModuleSpecConfig, StudyRow, VariantRow, extract_pmids
+from just_dna_format.trait_facts import ConditionFactRow
 from pydantic import BaseModel, ValidationError
 
 from just_dna_compiler.compiler.binning_checks import _BINNING_TABLE_KINDS, _CITING_TABLE_KINDS
@@ -334,6 +335,15 @@ def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[AuthoredMod
     if not rows:
         return [], [CodedError("table_empty", f"{table.csv} is present but has no rows.")], warnings
     key_errors, key_warnings = _validate_table_kind(table.csv, table.model, rows)
+    if table.model is ConditionFactRow:
+        key_errors = [
+            restate_error(
+                e, f"{e}. Unit does not split a group. Keep one figure, whether percent or per_100000."
+            )
+            if error_code(e) == "duplicate_row_key"
+            else e
+            for e in key_errors
+        ]
     errors.extend(key_errors)
     warnings.extend(key_warnings)
     errors.extend(table._check_rows(rows))

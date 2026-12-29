@@ -66,6 +66,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `key_fields_of` (a model's declared `_KEY_FIELDS`, the one reader of them; a model declaring none raises `AttributeError`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug in lower case, a DOI through `spelling.doi_key` and every column in `CURIE_COLUMNS` through `key_curie`). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
+| `trait_facts` | `HeritabilityRow` and `ConditionFactRow`, cited claims about a report section (0.16) |
 | `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature; `term_locus` is the key an override addresses a term by (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
@@ -171,7 +172,35 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `model_terms.csv` | `scoring.ModelTermRow` | per-allele coefficients and class constants for a scored outcome |
 | `score_references.csv` | `scoring.ScoreReferenceRow` | published reference statistics for an identity score |
 | `model_organisms.csv` | `model_organisms.ModelOrganismRow` | model-organism lifespan evidence about a human gene (0.8, RM335) — annotation only, never a lead table |
+| `heritability.csv` | `trait_facts.HeritabilityRow` | a share, range, limit or stated absence for a trait (0.16, RM648) |
+| `condition_facts.csv` | `trait_facts.ConditionFactRow` | one population figure or stated absence for a condition (0.16, RM763) |
 | `sv_extents.csv` | `sv_extents.SvExtentRow` | how exactly a paper placed one structural allele of a `variants.csv` row, and whether a larger call covering it counts (0.15, RM688) — never a lead table |
+
+### Cited facts about a section (0.16, RM648 and RM763)
+
+Both tables are optional companions to a module. A row needs a `category` and a `status`.
+Leave `trait` empty when the section itself names what was measured. A missing row says nothing.
+Only `estimated` carries a figure, including a measured zero. A row without a figure may still cite
+a paper. Both use `CitationPair`, including `pmid=NONE` with a DOI for work outside PubMed.
+
+**Heritability** has key `(category, trait, population, kind, pmid, doi)`. A figure needs its
+kind and citation. Give both ends of a share between zero and one, in ascending order.
+Repeat a single figure in both cells and set `bound` only if the paper gives a limit.
+A share of the heritable part has a different denominator from a share of total variation.
+Keep the one-region estimate separate too. Suppression of small counts (`withheld`) has no
+meaning here.
+
+**Condition facts** have key `(category, trait, population, kind, statistic, sex, age_min, age_max,
+source, dataset, endpoint, pmid, doi)`. Each row needs a kind. State `trait_match` whenever
+you name a source trait. The optional ontology IDs describe the section even when the source
+counts a broader condition. An empty sex means no split by sex. The optional age limits are in
+years and may be open at either end. Lifetime incidence uses `cumulative_incidence` with an open end.
+
+A figure needs a citation or a named source. Give a statistic exactly for ages at first record
+or onset, and report those figures in years. Shares retain their scale, up to 100 percent or
+100,000 per 100,000. A limit takes just `value`. An interval needs both ends and its meaning,
+with `value_low <= value <= value_high`. The middle half of a population describes spread,
+whereas a confidence interval describes uncertainty in an estimate.
 
 ## Conventions (the idioms every model obeys)
 
@@ -328,8 +357,16 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 11 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 119 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 70 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_CONDITION_INTERVALS` | 2 (closed) | meaning of the two interval ends |
+  | `VALID_CONDITION_KINDS` | 5 (closed) | which condition measure the source reports |
+  | `VALID_CONDITION_STATISTICS` | 2 (closed) | summary of an age distribution |
+  | `VALID_CONDITION_UNITS` | 3 (closed) | reported scale of a condition figure |
+  | `VALID_HERITABILITY_KINDS` | 4 (closed) | what the share measures |
+  | `VALID_TRAIT_BOUNDS` | 2 (closed) | which way a single figure limits the estimate |
+  | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
+  | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
+  | `VALID_WARNING_CODES` | 121 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_ERROR_CODES` | 71 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet

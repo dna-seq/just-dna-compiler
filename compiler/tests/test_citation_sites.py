@@ -532,6 +532,8 @@ def test_the_citing_kinds_are_exactly_the_table_kinds_declaring_a_pmid() -> None
         # The model-organism table (0.8, RM335), on the meta-table's terms.
         "model_organisms.csv",
         "score_references.csv",
+        "heritability.csv",
+        "condition_facts.csv",
     }
     assert binning < citing
     assert citing - binning == {
@@ -539,6 +541,8 @@ def test_the_citing_kinds_are_exactly_the_table_kinds_declaring_a_pmid() -> None
         "meta.csv",
         "model_organisms.csv",
         "score_references.csv",
+        "heritability.csv",
+        "condition_facts.csv",
     }
 
     # And the rule that decides membership, per model: a kind cites exactly when it declares the

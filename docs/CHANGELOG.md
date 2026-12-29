@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM763: a report can carry cited population figures for a condition (a minor, for 0.16)
+
+`condition_facts.csv` carries prevalence, past diagnoses, cumulative incidence and ages at first
+record or onset. Each figure keeps its source unit, population, endpoint and release. A suppressed
+count stays empty through compile and reverse. A named source needs its annotation licence row.
+
+## 2026-12-29 — RM648: a report can carry a cited heritability estimate (a minor, for 0.16)
+
+`heritability.csv` lets a curator distinguish a point, a range and a limit, and say why a figure
+is absent. Both new tables contribute to content identity, round-trip through their own parquets
+and warn once per table about sections the module does not use.
+
 ## 2026-12-29 — RM764: validate and compile warn when a logo's bytes contradict its extension (a minor, for 0.16)
 
 A JPEG named `logo.png` now draws `logo_magic_mismatch` once from each command, even under

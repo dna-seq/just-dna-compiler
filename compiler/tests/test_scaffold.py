@@ -58,6 +58,8 @@ _FILL_BY_KIND = {
     # A member is grammar, not a free string: one locus member is the smallest legal cell.
     "meta.csv": {"members": "variants[variant_key=rs1]"},
     # A structural allele with its length; the stub's other cell, `contained_counts`, takes "1" (true).
+    "heritability.csv": {"status": "unknown"},
+    "condition_facts.csv": {"status": "unknown", "kind": "prevalence"},
     "sv_extents.csv": {"allele": "<DEL:926>"},
 }
 

@@ -112,12 +112,32 @@ _BASE_ROWS: dict[str, dict[str, object]] = {
         "authority": "clinvar",
         "status": "no_record",
     },
+    "HeritabilityRow": {
+        "category": "LDL",
+        "status": "estimated",
+        "kind": "twin_or_family",
+        "pmid": "30498476",
+    },
+    "ConditionFactRow": {
+        "category": "Osteoarthritis",
+        "status": "estimated",
+        "kind": "prevalence",
+        "pmid": "31650125",
+    },
     "SvExtentRow": {"rsid": "rs1667266283", "allele": "<DEL:926>", "contained_counts": True},
 }
 
 #: A legal value for every column any companion rule names, keyed by column. Equality again: a rule
 #: naming a column with no value here fails, so the walk cannot skip a pair it has no value for.
 _SAMPLE: dict[str, object] = {
+    "low": 0.655,
+    "high": 0.655,
+    "trait": "Osteoarthritis",
+    "trait_match": "same",
+    "dataset": "R14",
+    "source": "Synthetic",
+    "value": 12720,
+    "unit": "per_100000",
     "quality_from": "FORMAT/GQ",
     "min_quality": 20.0,
     "effect_size": 1.3,
@@ -192,6 +212,8 @@ def test_a_half_stated_pair_is_refused_or_reported_and_the_whole_pair_loads(
     model = _PAIRED_MODELS[name]
     half = {**_BASE_ROWS[name], rule.field: _SAMPLE[rule.field]}
     whole = {**half, rule.needs[0]: _SAMPLE[rule.needs[0]]}
+    if name == "ConditionFactRow" and rule.field not in {"value", "unit"}:
+        half["status"] = whole["status"] = "unknown"
     if rule.refuse:
         with pytest.raises(ValidationError) as caught:
             model(**half)
@@ -235,7 +257,7 @@ def test_no_new_refusal_lands_on_a_published_authored_column() -> None:
         and issubclass(_PAIRED_MODELS[name], AuthoredModel)
         # Both columns may be introduced together. A pair mixing releases still needs review.
         and {field_first_seen(_PAIRED_MODELS[name]).get(col) for col in (rule.field, *rule.needs)}
-        not in ({"0.8.0"}, {"0.12.0"}, {"0.15.0"})
+        not in ({"0.8.0"}, {"0.12.0"}, {"0.15.0"}, {"0.16.0"})
     }
     assert published == _REFUSING_SINCE_BEFORE_0_8
 

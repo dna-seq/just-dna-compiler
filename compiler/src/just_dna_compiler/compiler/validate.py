@@ -163,6 +163,7 @@ from just_dna_compiler.compiler.tables import (
     _model_rows,
     _Tables,
 )
+from just_dna_compiler.compiler.trait_fact_checks import _TRAIT_TABLES, _check_trait_facts
 from just_dna_compiler.compiler.variant_checks import (
     _check_build_coordinates,
     _check_conclusion_genotypes,
@@ -1279,6 +1280,18 @@ def _validate_spec(
     extent_rows = _model_rows(loaded_extent_rows, SvExtentRow)
     all_errors.extend(extent_errors)
     all_warnings.extend(extent_warnings)
+    for trait_table in _TRAIT_TABLES:
+        _, load_errors, load_warnings = non_kind[trait_table.csv]
+        all_errors.extend(load_errors)
+        all_warnings.extend(load_warnings)
+    trait_errors, trait_warnings = _check_trait_facts(
+        {trait_table.csv: non_kind[trait_table.csv][0] for trait_table in _TRAIT_TABLES},
+        annotations={"variants.csv": authored_survivors, **survivors},
+        sources=source_rows,
+        unreadable=not_fully_read,
+    )
+    all_errors.extend(trait_errors)
+    all_warnings.extend(trait_warnings)
     # The citing view: the table kinds plus every authored non-kind table that cites, read off the
     # registry (RM357), refused or not (`load_authored_table` keeps a refused table's rows for this).
     not_fully_read |= {

@@ -346,3 +346,21 @@ Feature: The spec directory and the cells inside it
     And it asks the author to "Check the allele's spelling"
     And the extent row is still compiled, with an empty variant_key in sv_extents.parquet
     # Never a refusal: an extent describes a claim, and one that matches no row changes no answer.
+
+  # source: compiler/src/just_dna_compiler/compiler/trait_fact_checks.py
+  # anchor: _check_trait_facts
+  @code:trait_category_unused @actionable @both_modes @parity
+  Scenario: section facts name no section in the module
+    Given heritability.csv and condition_facts.csv each name several sections absent from the annotation rows
+    When the author validates or compiles the module
+    Then each table draws one warning saying "unused category"
+    And all the rows remain in the artifact
+
+  # source: compiler/src/just_dna_compiler/compiler/trait_fact_checks.py
+  # anchor: _check_trait_facts
+  @code:condition_source_terms_unknown @actionable @both_modes @parity
+  Scenario: an authored condition source with unknown commercial terms
+    Given a registry named by condition_facts.csv with commercial_use empty on its annotation licence row
+    When the author validates or compiles the module
+    Then one warning says "commercial terms are unknown"
+    And the source stays in the manifest with its permission undecided
