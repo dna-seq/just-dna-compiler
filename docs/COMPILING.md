@@ -457,6 +457,12 @@ the rule a consumer applies to a sample's call in
 [SCHEMAS § When a sample's structural call is the row's allele](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688),
 and the consumer's side in [Use a compiled module](CONSUMING.md#matching-a-structural-call-015).
 
+## Compiling an ancestry panel in 0.16
+
+A panel needs `ancestry_markers.csv` and `ancestry_groups.csv` beside the module spec. Add
+`ancestry_parameters.csv` only for panel-specific settings. An older compiler can ignore files
+it does not recognize, so use 0.16 or later even when the directory also contains a familiar table.
+
 ## Author a prediction model by hand
 
 Give the model a local name. In `model_terms.csv`, copy one term per counted allele from the paper. Identify

@@ -74,6 +74,7 @@ from typing import TypedDict
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, restamp_for_build
+from just_dna_compiler.compiler.subjects import names_module_sites
 from just_dna_compiler.draft import DRAFTABLE
 from just_dna_compiler.resolution import usable_loci
 from just_dna_format.alleles import split_genotype
@@ -570,16 +571,19 @@ def _as_dict(body: str) -> JsonDict:
 
 
 def rsid_bearing_tables() -> dict[str, type[AuthoredModel]]:
-    """`{filename: model}` for every authored table whose model declares `rsid`.
+    """`{filename: model}` for every authored table declaring `rsid` on module subjects.
 
     Derived from `DRAFTABLE` rather than restated (`@registry-completeness`), the same walk
     `identifiers._id_bearing_tables` does for its own columns — a table kind added later joins this
-    roster by existing, not by somebody remembering it.
+    roster by existing, not by somebody remembering it. Reference sites opt out on their model.
     """
     return {
         name: model
         for name, model in DRAFTABLE.items()
-        if isinstance(model, type) and issubclass(model, AuthoredModel) and "rsid" in model.model_fields
+        if isinstance(model, type)
+        and issubclass(model, AuthoredModel)
+        and "rsid" in model.model_fields
+        and names_module_sites(model)
     }
 
 

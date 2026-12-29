@@ -2008,6 +2008,18 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "contig_not_in_build",  # a contig the module's build lacks and another build names, authored or filled
         "coordinate_beyond_contig",  # a position past the end of its contig on the build
         "table_emptied_by_drop",  # dropping unusable symbolic alleles would leave a table with no rows
+        # Ancestry panels (0.16, RM761)
+        "ancestry_marker_shape",
+        "ancestry_mixed_shapes",
+        "ancestry_list_length",
+        "ancestry_half_known_count",
+        "ancestry_count_above_number",
+        "ancestry_number_above_sample",
+        "ancestry_repeated_position",
+        "ancestry_markers_missing",
+        "ancestry_groups_missing",
+        "ancestry_index_gap",
+        "ancestry_population_repeated",
         # ── structural-variant extents (sv_extents.csv, 0.15, RM688) ──
         "sv_extent_start_outside_range",  # an rsID-named extent's start range holds no start of its variant row
         "sv_extent_start_contradicts_variant",  # an rsID-named extent's lone start is no start of its variant row

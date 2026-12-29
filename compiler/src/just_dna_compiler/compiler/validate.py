@@ -4,6 +4,7 @@ import csv
 from collections.abc import Iterable
 from pathlib import Path
 
+from just_dna_format.ancestry_panel import AncestryGroupRow, AncestryMarkerRow
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.base import DEFAULT_GENOME_BUILD, Companion, half_stated
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
@@ -54,6 +55,7 @@ from just_dna_compiler.compiler.allele_checks import (
     _check_symbolic_alleles,
     _symbolic_findings,
 )
+from just_dna_compiler.compiler.ancestry_checks import _check_ancestry_panel
 from just_dna_compiler.compiler.binning_checks import (
     _check_binning_deprecations,
     _check_binning_grounding,
@@ -107,7 +109,6 @@ from just_dna_compiler.compiler.meta import build_meta, member_tables
 from just_dna_compiler.compiler.parquets import _study_units
 from just_dna_compiler.compiler.positional import (
     _GENE_BEARING_TABLE_KINDS,
-    _POSITIONAL_TABLE_KINDS,
     _apply_positional_resolution,
     _check_positional_joinability,
 )
@@ -148,6 +149,9 @@ from just_dna_compiler.compiler.table_checks import (
 from just_dna_compiler.compiler.tables import (
     _DERIVED_FILES,
     _FACT_TABLES,
+    _GROUPS_CSV,
+    _MARKERS_CSV,
+    _PANEL_COMPANIONS,
     _PROVENANCE_FILE,
     AUTHORED_NON_KIND_TABLES,
     BA1_ALLELE_FREQUENCY_THRESHOLD,
@@ -705,7 +709,8 @@ def _validate_spec(
         if not rows:
             if not kind_errors:
                 all_errors.append(CodedError("table_empty", f"{csv_name} is present but has no rows."))
-        elif not kind_errors:
+        elif not kind_errors and model is not AncestryMarkerRow:
+            # Panels aggregate duplicate sites with the reason a second alt is unsafe.
             # Table-level coherence (bin overlap/gap, single sentinel, duplicate keys) — only when
             # every row validated, so the checks run on a complete, trustworthy set.
             tbl_errors, tbl_warnings = _validate_table_kind(
@@ -762,6 +767,19 @@ def _validate_spec(
     # table's findings are reported where its own checks run, the overlay's here and the meta-table's and
     # model-organism table's further down, once `studies` is in hand.
     non_kind = {table.csv: load_authored_table(spec_dir, table.csv) for table in AUTHORED_NON_KIND_TABLES}
+    panel_files = set(loaded_kinds)
+    for companion in _PANEL_COMPANIONS:
+        if (spec_dir / companion.csv).is_file():
+            panel_files.add(companion.csv)
+        _, companion_errors, companion_warnings = non_kind[companion.csv]
+        all_errors.extend(companion_errors)
+        all_warnings.extend(companion_warnings)
+    group_rows, group_errors, _ = non_kind[_GROUPS_CSV]
+    markers = _model_rows(loaded_kinds.get(_MARKERS_CSV, []), AncestryMarkerRow)
+    groups = _model_rows(group_rows, AncestryGroupRow) if not group_errors else []
+    all_errors.extend(
+        _check_ancestry_panel(markers, groups, present=panel_files, genome_build=declared_build)
+    )
     loaded_overrides, overlay_errors, overlay_warnings = non_kind[OVERRIDES_CSV]
     overrides = _model_rows(loaded_overrides, OverrideRow)
     all_errors.extend(overlay_errors)
@@ -1363,7 +1381,8 @@ def _validate_spec(
                 _CoordinateTable("studies.csv", declared_build, True, studies),
                 *(
                     _CoordinateTable(csv_name, declared_build, True, loaded_kinds.get(csv_name) or [])
-                    for csv_name, _model in _POSITIONAL_TABLE_KINDS
+                    for csv_name, _, model in kinds
+                    if {"chrom", "start"} <= model.model_fields.keys()
                 ),
                 *(
                     _CoordinateTable("resolution.csv", build, False, rows)

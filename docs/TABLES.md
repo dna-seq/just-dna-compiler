@@ -528,6 +528,25 @@ from a measured zero and from a band the source never reported.
 When a dataset supplies a figure, record its terms on the annotation layer in
 [the licence table](#licensingcsv). Cite a paper directly on the row.
 
+## ancestry_markers.csv
+
+A site contributes one observation per group. Keep counts when the source has them. Reconstructing
+counts from a rounded frequency invents evidence about how many alleles were called. A missing group
+still occupies its place in the list, even at either end. Dropping that place would shift the remaining
+observations onto other populations. Check the reference against the assembly before publication.
+
+## ancestry_groups.csv
+
+One row identifies the population at a particular offset in every marker list. Reordering rows is safe.
+Reassigning indices without moving the values in the marker lists relabels the evidence. Keep a source's
+label even when the group fits none of the broad ancestry categories.
+
+## ancestry_parameters.csv
+
+Record each number fitted or chosen for this panel together with the method that uses it. A temperature
+fitted on another panel can give a different answer even when both panels have the same populations.
+Settings intrinsic to the method stay in the reader.
+
 ## licensing.csv
 
 **One row is one data source, at one layer of the module, with the terms it was used under** — keyed

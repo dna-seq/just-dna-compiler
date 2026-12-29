@@ -534,6 +534,7 @@ _FILL_BY_KIND = {
     "heritability.csv": {"status": "unknown"},
     "condition_facts.csv": {"status": "unknown", "kind": "prevalence"},
     "sv_extents.csv": {"allele": "<DEL:926>"},
+    "ancestry_markers.csv": {"ref": "AC", "alt": "A"},
 }
 
 

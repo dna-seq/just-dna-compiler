@@ -25,8 +25,11 @@ from pathlib import Path
 import httpx
 import pytest
 import yaml
+from just_dna_compiler.compiler import validate_spec
+from just_dna_compiler.compiler.subjects import names_module_sites
 from just_dna_enricher.cli import app
 from just_dna_enricher.clingen_allele import ClingenAlleleClient
+from just_dna_enricher.enrich.subjects import collect_subjects
 from just_dna_enricher.litvar import (
     COVERAGE_REASON_TIER,
     VALID_COVERAGE_REASON,
@@ -720,7 +723,10 @@ def test_the_locus_roster_is_every_rsid_bearing_authored_table(tmp_path: Path) -
     walked = {
         name
         for name, model in DRAFTABLE.items()
-        if isinstance(model, type) and issubclass(model, AuthoredModel) and "rsid" in model.model_fields
+        if isinstance(model, type)
+        and issubclass(model, AuthoredModel)
+        and "rsid" in model.model_fields
+        and names_module_sites(model)
     }
     assert set(rsid_bearing_tables()) == walked
 
@@ -1086,3 +1092,15 @@ def test_live_the_index_still_tiers_apoe_and_still_holds_nothing_for_the_civic_i
         assert index.allele_node(caid) is None, (
             f"{caid} now has a LitVar node — the bound in this lane's documentation has moved"
         )
+
+
+def test_panel_has_no_resolution_or_literature_subjects(tmp_path: Path) -> None:
+    spec = _spec(
+        tmp_path,
+        ancestry_markers__csv="rsid,chrom,start,ref,alt,allele_frequencies\nrs429358,19,44908684,T,C,0.5\n",
+        ancestry_groups__csv="population_index,population,source_label\n1,afr,African\n",
+    )
+    assert validate_spec(spec).valid
+    assert collect_subjects(spec, []) == []
+    assert module_loci(spec).rsids == []
+    assert "ancestry_markers.csv" not in rsid_bearing_tables()

@@ -31,7 +31,13 @@ from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler import _TABLE_KIND_CSVS
-from just_dna_compiler.compiler.tables import META_CSV, SCORE_REFERENCES_CSV
+from just_dna_compiler.compiler.tables import (
+    _GROUPS_CSV,
+    _MARKERS_CSV,
+    _PARAMETERS_CSV,
+    META_CSV,
+    SCORE_REFERENCES_CSV,
+)
 from just_dna_compiler.draft import field_category, model_for, stub_template
 
 logger = logging.getLogger(__name__)
@@ -69,6 +75,9 @@ COMPANION_KINDS: dict[str, tuple[str, ...]] = {
     "studies.csv": ("variants.csv",),
     "model_terms.csv": (META_CSV,),
     SCORE_REFERENCES_CSV: ("model_terms.csv", META_CSV),
+    _MARKERS_CSV: (_GROUPS_CSV,),
+    _GROUPS_CSV: (_MARKERS_CSV,),
+    _PARAMETERS_CSV: (_MARKERS_CSV, _GROUPS_CSV),
 }
 
 #: The kinds whose companions are a local model's, withheld when the requested kinds say it is bound.

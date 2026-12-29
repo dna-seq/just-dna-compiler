@@ -77,6 +77,12 @@ Shares may be printed per 100, 1,000, 10,000 or 100,000, and a range the source 
 is absent. Both new tables contribute to content identity, round-trip through their own parquets
 and warn once per table about sections the module does not use.
 
+## 2026-12-29 — RM761: an ancestry reference panel can stand alone as a module (a minor, for 0.16)
+
+A panel can now carry per-group allele counts and calls, or frequencies alone, with an explicit group
+index and optional fitted parameters. Compilation and reverse preserve unknown list members. The panel
+contributes to content identity without sending its sites to the enricher for variant lookups.
+
 ## 2026-12-29 — RM764: validate and compile warn when a logo's bytes contradict its extension (a minor, for 0.16)
 
 A JPEG named `logo.png` now draws `logo_magic_mismatch` once from each command, even under

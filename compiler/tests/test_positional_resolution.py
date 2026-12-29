@@ -39,6 +39,7 @@ from just_dna_compiler.compiler import (
     validate_spec,
 )
 from just_dna_compiler.compiler.positional import _WITHHELD_CLAUSES, _withheld_detail
+from just_dna_compiler.compiler.subjects import names_module_sites
 from just_dna_compiler.resolution import _POSITIONAL_REASONS, _positional_outcome, resolve_positional_rows
 from just_dna_format.base import authored_field_names, derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
@@ -776,7 +777,9 @@ def test_the_positional_set_includes_scoring_loci() -> None:
     a real caller VCF, not something this fill should acquire by accident."""
     positional = {csv_name for csv_name, _model in _POSITIONAL_TABLE_KINDS}
     assert positional == {
-        csv_name for csv_name, _, model in TABLE_KINDS if {"chrom", "start"} <= model.model_fields.keys()
+        csv_name
+        for csv_name, _, model in TABLE_KINDS
+        if names_module_sites(model) and {"chrom", "start"} <= model.model_fields.keys()
     }
     assert "model_terms.csv" in positional
     assert positional.isdisjoint({"repeat_alleles.csv", "copynumbers.csv"})

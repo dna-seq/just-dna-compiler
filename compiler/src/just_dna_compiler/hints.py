@@ -39,7 +39,7 @@ from collections.abc import Hashable
 from dataclasses import asdict, dataclass, field, replace
 from typing import TypedDict
 
-from just_dna_format.base import authored_field_names, field_category, field_vocabularies
+from just_dna_format.base import IDENTITY_FIELDS, authored_field_names, field_category, field_vocabularies
 from just_dna_format.binning import MeasureBinRow, deprecation_warnings, validate_bins
 from just_dna_format.layout import sidecar_spellings
 from just_dna_format.resolution import ResolutionRow
@@ -49,6 +49,7 @@ from pydantic import BaseModel
 
 from just_dna_compiler.compiler import _FACT_TABLES, _list_cell, _list_fields, _scalar_cell
 from just_dna_compiler.compiler.load import _cells_as_loaded
+from just_dna_compiler.compiler.subjects import names_module_sites
 from just_dna_compiler.compiler.tables import _model_rows
 from just_dna_compiler.conclusion import conclusion_genotype_mismatches
 from just_dna_compiler.draft import (
@@ -198,7 +199,8 @@ REDUNDANCY_BEARING: dict[str, str] = {
 #: `clin_sig` on a binning row is a separate decision nobody has taken, and quietly making it fillable
 #: as a side effect of fixing a message is exactly the shape this repo refuses.
 #:
-#: Six columns are deliberately **absent**, and each absence is a checked claim rather than a gap.
+#: Reference sites opt out of identity checks before this scope is read (RM761). Among subject rows,
+#: six columns are deliberately **absent**, and each absence is a checked claim rather than a gap.
 #: `rsid`/`chrom`/`start`/`ref`/`alts` stay unscoped because resolution reaches the positional table
 #: kinds and the PGx tables since 0.6 (RM43), so a coordinate on `haplotypes.csv` or
 #: `heteroplasmy.csv` really is cross-examined. `pmid` stays unscoped because `studies.csv` is one
@@ -233,7 +235,12 @@ def _unread_reason(column: str, tables: frozenset[str]) -> str | None:
     authored table was established, so no out-of-scope is claimed.
     """
     scope = REDUNDANCY_BEARING_TABLES.get(column)
-    if scope is None or not tables or tables & scope:
+    reference_only = (
+        column in IDENTITY_FIELDS
+        and bool(tables)
+        and all(not names_module_sites(DRAFTABLE[table]) for table in tables)
+    )
+    if not reference_only and (scope is None or not tables or tables & scope):
         return None
     return (
         f"{REDUNDANCY_BEARING[column]} does not read {' or '.join(sorted(tables))}, so nothing here "
@@ -852,6 +859,8 @@ def _flag_advisory_columns(rows: list[dict[str, str]], model: type[BaseModel], r
                 f"{column} is left to the author on purpose: {checker} compares it against a "
                 f"source, and filling it from that same source would make the check vacuous"
             )
+        elif not names_module_sites(model) and column in IDENTITY_FIELDS:
+            note = f"{column} describes a reference site. {unread}"
         else:
             note = (
                 f"{column} is left to the author on purpose, and on this table for a different "

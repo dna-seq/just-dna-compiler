@@ -54,15 +54,25 @@ MODULE_GENE_TABLES: tuple[str, ...] = (
     *(name for name, _parquet, model in TABLE_KINDS if "gene" in model.model_fields),
 )
 
+
+def names_module_sites(model: type[BaseModel]) -> bool:
+    """May the sites on this model be module subjects? Reference sites opt out even with an rsID."""
+    return getattr(model, "_REFERENCE_SITES", False) is not True
+
+
 #: The tables whose rows name a locus the module carries: `variants.csv` and every positional table kind (`chrom`
-#: and `start` both declared; `positional._POSITIONAL_TABLE_KINDS` is read off this). The same set
+#: and `start` both declared, excluding reference sites; `positional._POSITIONAL_TABLE_KINDS` is read off this). The same set
 #: `reverse.RESOLUTION_SOURCE_TABLES` rebuilds `resolution.csv` from, less a study's LD proxy, which is a locus the
 #: module asks about for an allele check and does not annotate. A `meta.csv` member reaches rows of
 #: `meta.LOCUS_TABLES` only, each on this roster, so the rows a member reaches are subjects already (a test asserts
 #: the inclusion).
 MODULE_LOCUS_TABLES: tuple[str, ...] = (
     VARIANTS_CSV,
-    *(name for name, _parquet, model in TABLE_KINDS if {"chrom", "start"} <= set(model.model_fields)),
+    *(
+        name
+        for name, _parquet, model in TABLE_KINDS
+        if names_module_sites(model) and {"chrom", "start"} <= set(model.model_fields)
+    ),
 )
 
 

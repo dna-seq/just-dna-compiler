@@ -14,6 +14,7 @@ from typing import ClassVar, Protocol, Union, get_args, get_origin, runtime_chec
 
 import polars as pl
 from just_dna_format.alleles import split_genotype
+from just_dna_format.ancestry_panel import AncestryGroupRow, AncestryMarkerRow, AncestryParameterRow
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.base import (
     IDENTITY_FIELDS,
@@ -77,6 +78,11 @@ _split_genotype = split_genotype
 BA1_ALLELE_FREQUENCY_THRESHOLD: float = 0.05
 
 
+_MARKERS_CSV = "ancestry_markers.csv"
+_GROUPS_CSV = "ancestry_groups.csv"
+_PARAMETERS_CSV = "ancestry_parameters.csv"
+
+
 #: The 0.4 table kinds (RM1): (authored CSV, compiled parquet, row model). Each is optional — a module
 #: includes only the kinds it uses (RM2 composition). `file_entries`/`build_artifact` skip absent files,
 #: so listing every kind in the file tuples below hashes exactly those a module actually has.
@@ -95,6 +101,7 @@ TABLE_KINDS: tuple[tuple[str, str, type[AuthoredModel]], ...] = (
     # is part of a haplotype's definition, matched against a genome like the junction rows, and so filled
     # by position and reversed like them. Last, so the listing order of every older module is unchanged.
     ("haplotype_open_positions.csv", "haplotype_open_positions.parquet", HaplotypeOpenPositionRow),
+    (_MARKERS_CSV, "ancestry_markers.parquet", AncestryMarkerRow),
 )
 
 # The published just-dna-enricher 0.12.x imports this old private spelling from this module, and its floors carry no
@@ -278,6 +285,12 @@ class NonKindTable[T: AuthoredModel]:
         return "pmid" in self.model.model_fields
 
 
+_PANEL_COMPANIONS = (
+    NonKindTable(_GROUPS_CSV, ("ancestry_groups.parquet",), AncestryGroupRow),
+    NonKindTable(_PARAMETERS_CSV, ("ancestry_parameters.parquet",), AncestryParameterRow),
+)
+
+
 #: The registry, in `ARTIFACT_PARQUETS` order: each entry's parquets are appended there in this order,
 #: so this order **is** the `manifest.artifact.files` listing order a reader sees (never the digest,
 #: which name-sorts). Append a new member last, where a module carrying no such file keeps its digest.
@@ -304,6 +317,7 @@ AUTHORED_NON_KIND_TABLES = (
     NonKindTable(SV_EXTENTS_CSV, (SV_EXTENTS_PARQUET,), SvExtentRow),
     NonKindTable("heritability.csv", ("heritability.parquet",), HeritabilityRow),
     NonKindTable("condition_facts.csv", ("condition_facts.parquet",), ConditionFactRow),
+    *_PANEL_COMPANIONS,
 )
 
 
@@ -473,6 +487,7 @@ _TABLE_DUPE_KEYS: dict[type[BaseModel], Callable[[BaseModel], _RowKey]] = dict.f
         ModelTermRow,
         CatalogScoreTermRow,
         SourceRow,
+        AncestryMarkerRow,
         # The concordance record and its paired detail table (RM130). The parent keys on
         # `(variant_key, genotype)` and the detail on `(variant_key, genotype, authority)`, and both
         # are registered for the reason `SourceRow` was: a duplicate under the key is two answers to
@@ -688,8 +703,9 @@ def _locate_sidecar(spec_dir: Path, csv_name: str) -> tuple[Path | None, list[st
 
 
 # ── Generic model-driven materializer (RM1) ────────────────────────────────────────────────────
-# The 0.4 tables are flat (scalars + one list[str]), so one materializer driven by the model's
-# `model_fields` covers all nine kinds — mirroring the `_build_studies`/`_write_studies_csv` shape.
+# The 0.4 tables are flat (scalars + one list[str]), and the 0.16 panel adds nullable numeric lists.
+# For both shapes one materializer driven by the model's `model_fields` covers every kind,
+# mirroring the `_build_studies`/`_write_studies_csv` shape.
 # VariantRow's genotype/phase complexity keeps its bespoke path.
 def _strip_optional(annotation: object) -> object:
     """`Optional[X]` / `X | None` → `X`; other annotations unchanged."""
@@ -711,7 +727,7 @@ def _polars_type(annotation: object) -> type[pl.DataType] | pl.DataType:
     if base is float:
         return pl.Float64
     if get_origin(base) is list:
-        return pl.List(pl.Utf8)
+        return pl.List(_polars_type(get_args(base)[0]))
     return pl.Utf8
 
 
@@ -735,7 +751,7 @@ def _build_table(rows: Sequence[BaseModel], model: type[BaseModel], module_name:
     a stamped positional column (`variant_key`, `authored_ident`, the filled `alts` — RM43) is
     declared `exclude=True` so it stays out of `content_signature`, and `model_dump()` honours that.
     The parquet is the materialized shape and wants every field, so it asks the row directly. These
-    models are flat scalars plus one `list[str]`, so this is exactly what `model_dump()` returned
+    models contain scalars and lists (text or nullable numbers), so this is exactly what `model_dump()` returned
     before, minus the exclusions."""
     schema: _Schema = {"module": pl.Utf8}
     for name, f in model.model_fields.items():
@@ -772,9 +788,9 @@ def _scalar_cell(value: object) -> str:
     return str(value)
 
 
-def _list_cell(value: list[str] | None) -> str:
+def _list_cell(value: Sequence[object] | None) -> str:
     """Render a list column to a pipe-joined CSV cell (empty/None → "")."""
-    return "|".join(value) if value else ""
+    return "|".join(_scalar_cell(item) for item in value) if value else ""
 
 
 def _write_table_csv(df: pl.DataFrame, model: type[BaseModel], path: Path) -> None:

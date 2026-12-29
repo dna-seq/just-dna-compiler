@@ -31,6 +31,7 @@ from just_dna_compiler.compiler import (
     validate_spec,
 )
 from just_dna_compiler.compiler.positional import _NAMELESS_REMEDY
+from just_dna_compiler.compiler.subjects import names_module_sites
 from just_dna_format.base import derive_variant_key
 from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
 
@@ -54,10 +55,12 @@ def _finding(warnings: list[str], csv_name: str) -> str | None:
 
 
 def test_the_positional_set_is_derived_from_the_models(tmp_path: Path) -> None:
-    """A table is positional exactly when it declares both `chrom` and `start` — never a kept list."""
+    """Derive the roster from `chrom` and `start` on subject models, never a kept list."""
     names = {csv_name for csv_name, _model in _POSITIONAL_TABLE_KINDS}
     assert names == {
-        name for name, _, model in TABLE_KINDS if {"chrom", "start"} <= model.model_fields.keys()
+        name
+        for name, _, model in TABLE_KINDS
+        if names_module_sites(model) and {"chrom", "start"} <= model.model_fields.keys()
     }
     for _csv_name, model in _POSITIONAL_TABLE_KINDS:
         assert {"chrom", "start"} <= set(model.model_fields)

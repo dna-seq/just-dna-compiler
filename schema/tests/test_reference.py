@@ -321,6 +321,7 @@ def test_required_any_of_agrees_with_each_models_own_validator() -> None:
         "MetaRow": {"members": "variants[variant_key=rs1]"},
         # An extent row must state something beyond its key (0.15, RM688).
         "SvExtentRow": {"allele": "<DEL:926>"},
+        "AncestryMarkerRow": {"chrom": "16", "start": 23603657, "ref": "AC", "alt": "A"},
     }
     identity_values = {
         "covariate": "constant",
@@ -342,6 +343,9 @@ def test_required_any_of_agrees_with_each_models_own_validator() -> None:
         "start_max": 150,
         "length_min": 900,
         "length_max": 1000,
+        "allele_counts": "1",
+        "allele_numbers": "74796",
+        "allele_frequencies": "0.5",
     }
     checked = 0
     for name, model in _ALL_MODELS.items():

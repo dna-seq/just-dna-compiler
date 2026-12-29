@@ -364,3 +364,21 @@ Feature: The spec directory and the cells inside it
     When the author validates or compiles the module
     Then one warning says "commercial terms are unknown"
     And the source stays in the manifest with its permission undecided
+
+  # source: compiler/src/just_dna_compiler/compiler/ancestry_checks.py
+  # anchor: _check_ancestry_panel
+  @both_modes @parity
+  Scenario: a panel can stand alone without naming a subject for resolution
+    Given ancestry_markers.csv with counts and calls for each group in ancestry_groups.csv
+    And ancestry_parameters.csv with one fitted number for a method
+    When the panel is compiled and reversed
+    Then the same list members are known and unknown in population index order
+    And the markers have supplied no resolution rows
+
+  # source: compiler/src/just_dna_compiler/compiler/ancestry_checks.py
+  # anchor: _check_ancestry_panel
+  @both_modes @parity
+  Scenario: a second alternate would double count an absence
+    Given two markers with different alternate alleles at the same position
+    When the panel is validated
+    Then the compiler refuses the repeated position

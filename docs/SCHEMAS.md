@@ -67,6 +67,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `trait_facts` | `HeritabilityRow` and `ConditionFactRow`, cited claims about a report section (0.16) |
+| `ancestry_panel` | One ancestry reference panel per module, including its group index and optional fitted parameters (0.16, RM761). | `base`, `findings`, `spec`, `spelling`, `vocab` |
 | `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature; `override_rows` reads them from `model_terms.parquet` (0.16, RM746); `term_locus` is the key an override addresses a term by (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
@@ -175,6 +176,29 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `heritability.csv` | `trait_facts.HeritabilityRow` | a share, range, limit or stated absence for a trait (0.16, RM648) |
 | `condition_facts.csv` | `trait_facts.ConditionFactRow` | one population figure or stated absence for a condition (0.16, RM763) |
 | `sv_extents.csv` | `sv_extents.SvExtentRow` | how exactly a paper placed one structural allele of a `variants.csv` row, and whether a larger call covering it counts (0.15, RM688) — never a lead table |
+| `ancestry_markers.csv` | `ancestry_panel.AncestryMarkerRow` | one reference site per `chrom`, `start` |
+| `ancestry_groups.csv` | `ancestry_panel.AncestryGroupRow` | group labels keyed by `population_index` |
+| `ancestry_parameters.csv` | `ancestry_panel.AncestryParameterRow` | fitted values keyed by `method`, `parameter` |
+
+## Ancestry reference panels (0.16, RM761)
+
+`ancestry_markers.csv` and `ancestry_groups.csv` travel together. A panel can constitute a module on its own. Each marker gives a
+chromosome, a VCF position, `ref` and one `alt` in the module's build. Its `rsid` is optional. A second
+alternate at that position would let a reader count one absent site twice. Use the same shape throughout
+the file, with one pipe-separated member per group in increasing `population_index` order.
+
+- Give `allele_counts` (copies of the alternate) and `allele_numbers` (alleles called) as non-negative integers.
+  Leave both members empty for an unknown pair. Counts cannot exceed calls. A pair of zeros records no calls,
+  so the frequency is unknown. A stated group size limits calls to twice `n_people`.
+- Where the source gives only frequencies, use `allele_frequencies` with finite values from zero to one.
+  An empty member is unknown. In a three-group panel, `|0.5|` has just one known member and `||` has none.
+  A row with every list cell empty states neither shape and is refused.
+
+Number the groups from one without gaps. Give each a unique `population` token as in `frequencies.csv`
+and keep the original spelling in `source_label`. Leave `ancestry` empty if no member of
+`VALID_SUPERPOPULATIONS` fits. Leave `n_people` empty if the source gives no sample size.
+A parameter row gives an open method name, a parameter name, a finite `value` and its `basis`
+(measured on what, or chosen). A refit changes the panel's content.
 
 ### Cited facts about a section (0.16, RM648 and RM763)
 
@@ -367,7 +391,7 @@ whereas a confidence interval describes uncertainty in an estimate.
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
   | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
   | `VALID_WARNING_CODES` | 121 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 71 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_ERROR_CODES` | 82 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet

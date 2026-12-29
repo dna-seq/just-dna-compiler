@@ -27,6 +27,7 @@ from pathlib import Path
 
 import just_dna_compiler.compiler as compiler
 import mkdocs_gen_files
+from just_dna_compiler.compiler.subjects import names_module_sites
 from just_dna_compiler.draft import DRAFTABLE
 from just_dna_compiler.hints import DERIVED_TABLE_MODELS
 from just_dna_enricher.drafting import DRAFT_PROVIDERS
@@ -202,6 +203,9 @@ def _identity_rows(csv_name: str, model: type) -> list[tuple[str, str]]:
     if written:
         rows.append(("Written and checked by", written))
 
+    if authored and not names_module_sites(model):
+        rows.append(("Site role", "Reference sites only. These rows supply no subjects for resolution."))
+
     natural_key = getattr(model, "_KEY_FIELDS", None)
     if natural_key:
         rows.append(("Natural key", ", ".join(f"`{k}`" for k in natural_key)))
@@ -345,6 +349,9 @@ def _check(cards: dict[str, list[tuple[str, str]]], nav: dict[str, list[str]]) -
         written = dict(cards[table]).get("Written and checked by", "")
         assert reason in written, f"{table} does not explain why it has no producer"
     models = _models_by_csv()
+    assert {name for name, card in cards.items() if "Site role" in dict(card)} == {
+        name for name, model in DRAFTABLE.items() if not names_module_sites(model)
+    }, "Every table of reference sites must say so"
     overlay_models = {target.model for target in OVERRIDABLE_TABLES.values()}
     for table, card in cards.items():
         mentions_overlay = "`overrides.csv`" in dict(card)["Authored or derived"]

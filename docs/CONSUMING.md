@@ -78,6 +78,14 @@ haplotypes = pl.read_parquet(module / "haplotypes.parquet")
 
 `start` is the **1-based VCF position**, not a 0-based offset. Do not subtract one.
 
+### Reading an ancestry panel (0.16)
+
+Discovery can return a module led by `ancestry_markers.parquet` with no personal variant findings.
+Join its list members to `ancestry_groups.parquet` by the one-based `population_index`, regardless of
+file order. Withhold a frequency for a null member or zero called alleles. A reader needing counts
+cannot recover them from the frequency-only shape. Check `ref` against the declared build when you
+have its sequence. Read any fitted numbers from `ancestry_parameters.parquet` by method and parameter.
+
 ### Identity
 
 `variant_key` is the join key, minted as rsID → VRS allele id → `chrom:start:ref[:alts]`, in that

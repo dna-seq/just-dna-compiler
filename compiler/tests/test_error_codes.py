@@ -957,6 +957,22 @@ _MULTI = [
     _meta(link="multinomial_logit", phenotype="brown"),
 ]
 
+
+def _panel_codes(tmp: Path, cells: str | None = ",,0.5", groups: str | None = "1,afr,African,1") -> set[str]:
+    _yaml_file(tmp, _YAML)
+    if groups is not None:
+        (tmp / "ancestry_groups.csv").write_text(
+            "population_index,population,source_label,n_people\n" + groups + "\n"
+        )
+    if cells is not None:
+        (tmp / "ancestry_markers.csv").write_text(
+            "chrom,start,ref,alt,allele_counts,allele_numbers,allele_frequencies\n16,23603657,AC,A,"
+            + cells
+            + "\n"
+        )
+    return _validated(tmp)
+
+
 #: One way to reach each published error code. The equality test below holds this to the vocabulary,
 #: so a new code needs a way here before the suite passes.
 _REACHES: dict[str, Callable[[Path], set[str]]] = {
@@ -1026,6 +1042,17 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
         )
     ),
     "condition_source_missing": _reach_missing_condition_source,
+    "ancestry_markers_missing": lambda tmp: _panel_codes(tmp, None),
+    "ancestry_groups_missing": lambda tmp: _panel_codes(tmp, groups=None),
+    "ancestry_index_gap": lambda tmp: _panel_codes(tmp, groups="2,afr,African,1"),
+    "ancestry_population_repeated": lambda tmp: _panel_codes(tmp, ",,0|1", "1,afr,A,1\n2,afr,B,1"),
+    "ancestry_repeated_position": lambda tmp: _panel_codes(tmp, ",,0.5\n16,23603657,AC,C,,,0.1"),
+    "ancestry_marker_shape": lambda tmp: _panel_codes(tmp, "1,2,0.5"),
+    "ancestry_mixed_shapes": lambda tmp: _panel_codes(tmp, "1,2,\n19,44908684,T,C,,,0.5"),
+    "ancestry_list_length": lambda tmp: _panel_codes(tmp, ",,0|1"),
+    "ancestry_half_known_count": lambda tmp: _panel_codes(tmp, "1|,2|2,"),
+    "ancestry_count_above_number": lambda tmp: _panel_codes(tmp, "3,2,"),
+    "ancestry_number_above_sample": lambda tmp: _panel_codes(tmp, "0,3,"),
     "sv_extent_start_outside_range": _reach_sv_extent_start,
     "sv_extent_chrom_contradicts_variant": _reach_sv_extent_lone_chrom,
     "sv_extent_start_contradicts_variant": _reach_sv_extent_lone_start,

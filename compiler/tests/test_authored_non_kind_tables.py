@@ -154,6 +154,11 @@ def _module_with_every_registry_table(spec: Path) -> Path:
     (spec / "condition_facts.csv").write_text("category,status,kind\nIron,unknown,prevalence\n")
     # HFE carries no structural allele, so this row describes nothing and is warned; the loop still meets it.
     (spec / "sv_extents.csv").write_text("rsid,allele,contained_counts\nrs1800562,<DEL:100>,true\n")
+    (spec / "ancestry_markers.csv").write_text(
+        "chrom,start,ref,alt,allele_frequencies\n16,23603657,AC,A,0.5\n"
+    )
+    (spec / "ancestry_groups.csv").write_text("population_index,population,source_label\n1,afr,African\n")
+    (spec / "ancestry_parameters.csv").write_text("method,parameter,value,basis\nvote,temperature,1,chosen\n")
     return spec
 
 
