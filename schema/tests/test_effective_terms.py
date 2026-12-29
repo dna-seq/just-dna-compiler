@@ -4,7 +4,7 @@ import csv
 from pathlib import Path
 
 import pytest
-from just_dna_format.catalog_scores import effective_terms
+from just_dna_format.catalog_scores import effective_terms, override_rows
 from just_dna_format.findings import CodedRefusal
 from just_dna_format.integrity import fact_signature
 from just_dna_format.pgs import CatalogScoreTermRow
@@ -165,3 +165,34 @@ def test_replay_requires_a_single_binding() -> None:
             effective_terms(base, [])
     with pytest.raises(ValueError, match="effective_terms requires overrides of at most one model"):
         effective_terms([first], [_edit(first), _edit(second, model="metaprs_cad_supplement")])
+
+
+def test_override_rows_keeps_authored_alleles_and_drops_a_filled_ref() -> None:
+    """RM746: the artifact's rows replay without a hand step. A position is kept, and so are the stamps."""
+    first, second = _base()[:2]
+    by_rsid = _edit(first, coefficient=0)
+    authored = _edit(second, ref="A", alts="G", effect_allele="G")
+    filled = {
+        **{name: getattr(by_rsid, name) for name in ModelTermRow.model_fields},
+        "chrom": "1",
+        "start": 7,
+    }
+    filled |= {"ref": "C", "a_parquet_only_column": 1}
+    stated = {name: getattr(authored, name) for name in ModelTermRow.model_fields}
+    with pytest.raises(ValueError, match="state ref and alts together"):
+        ModelTermRow.model_validate({k: v for k, v in filled.items() if k in ModelTermRow.model_fields})
+
+    one, two = override_rows([filled, stated])
+    assert (one.chrom, one.start, one.ref, one.alts) == ("1", 7, None, None)
+    assert (one.authored_ident, one.variant_key) == (by_rsid.authored_ident, by_rsid.variant_key)
+    assert two == authored
+
+
+def test_override_rows_refuses_a_row_that_cannot_say_what_was_authored() -> None:
+    row = {name: getattr(_edit(_base()[0]), name) for name in ModelTermRow.model_fields}
+    for unstated in (
+        {**row, "authored_ident": None},
+        {k: v for k, v in row.items() if k != "authored_ident"},
+    ):
+        with pytest.raises(ValueError, match="row 0 has no authored_ident"):
+            override_rows([unstated])

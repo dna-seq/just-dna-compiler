@@ -2535,6 +2535,11 @@ all 300, so published `effective_signature`s do not move.
 **Tests.** `rm680_e2e.py`'s replay through the helper: the artifact's rows give the same `effective_signature` as the
 authored spec and the manifest, with no hand step.
 
+**Built (2026-12-29, on the `0.16` branch).** `catalog_scores.override_rows`. It keeps the resolved position and the artifact's own stamps, and
+raises `ValueError` on a row with no `authored_ident`. The compiler's end-to-end replay test and SCHEMAS.md's recipe go through it.
+
+**Residuals** none
+
 ## RM747 — a recorded `authored_event` binds the authored contig, start and REF but not the ALT, so an ALT-only edit keeps a stale `same_event`
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15, the symbolic half; the insertion half 0.16** (sized by the pm, 2026-12-27, round 2's placement) (RM730's residual, the lead, 2026-12-27, from the RM730 build on `main`) · **Owner** format (`resolution.authored_coordinate_key`), compiler (`resolution` where it applies a verdict), enricher (`events`, where it writes `judged_coordinate`) · *related* RM730, RM375, `@a-recorded-judgement-is-a-fact`, `@symbolic-alleles`
@@ -2581,7 +2586,10 @@ build's report (`015-r1b`) reproduced it separately and left it out of the autho
 
 **Sized, the pm, 2026-12-27 (0.15's round 2):** 0.16, since a public function that begins to raise should land after the consumers' preview; a known issue in INTEGRATION_0_15 § 3 meanwhile.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** `spec_tables` loads through `load_spec` and raises the same `SpecError`, word for word, on a
+missing, non-UTF-8, malformed or invalid spec. The GRCh38 fallback is gone from `_tables_for_config`, which now takes a loaded config.
+
+**Residuals** none
 
 ## RM750 — the `phase` and `identical` ambiguity warnings say "different conclusions" and "the rows disagree" for a group joined only by a context one pair omits
 
@@ -2600,7 +2608,10 @@ silent-context groups apart. Either moves a pinned phrase, so minor-class; the p
 
 **Sized, the pm, 2026-12-27 (0.15's round 2):** 0.16, since it moves a pinned phrase; a known issue in INTEGRATION_0_15 § 3 meanwhile.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** The second of the two proposals: a separate count inside the same warning, so the established text stays
+word for word where every group conflicts. The `open` kind needed nothing, since it compares only contexts both pairs state.
+
+**Residuals** none
 
 ## RM751 — `sv_extents.csv` describes `variants.csv` rows only: CYP2D6's `*5` deletion in `haplotypes.csv` and RM65's copy-number rows have no extent
 

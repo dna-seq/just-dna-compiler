@@ -42,8 +42,19 @@ for a compiled artifact, since it also handles the legacy human default. `spelli
 `sv_extents.SV_DUPLICATION_OVERLAP_MATCH` is that type's match threshold, 0.6 (RM752). `SV_OVERLAP_MATCH` keeps its value, 0.7, and
 now speaks for deletions and inversions only: a consumer that applies it to duplications by itself should call `sv_call_verdict`.
 
+`catalog_scores.override_rows(artifact_rows)` turns `model_terms.parquet` rows into the `ModelTermRow`s that `effective_terms`
+replays, so a consumer no longer clears a filled `ref` by hand (RM746).
+
+`just_dna_compiler.compiler.table_checks.SILENT_PAIR_PHRASE` is the sentence RM750 adds to two warnings.
+
 ### Behaviour changes
 
+- **RM748.** `spec_tables` raises `SpecError` where `module_spec.yaml` is missing, unreadable or invalid, as `content_signature` has since
+  0.15. It used to return rows read under GRCh38 with no defaults folded. `SpecError` is a `ValueError`, so a caller that already
+  catches that for a bad table needs no change.
+- **RM750.** The texts of `diplotype_phase_ambiguous` and `diplotype_definitions_identical` say "different conclusions" and "the rows disagree"
+  only of groups whose rows conflict. A group where one pair is merely silent on a trait, drug or context is counted apart, under "nothing
+  conflicts". Where every group conflicts the text is unchanged. Codes, counts and `diplotype_ambiguities` do not move.
 - **RM752.** `sv_extents.sv_call_verdict` matches a duplication from a reciprocal overlap of 0.6, not 0.7. A `DUP` call whose overlap lies
   from 0.6 up to 0.7, and which was *unknown* in 0.15, is now a match. No answer becomes a no, and deletions, inversions and insertions keep
   their numbers. An app that stored its answers should recompute those of `DUP` rows.
@@ -80,4 +91,4 @@ None yet.
 
 ## 3. Known issues
 
-INTEGRATION_0_15 § 3's two 0.16 items (RM748, RM750) stand until they merge.
+None yet. INTEGRATION_0_15 § 3's two items that waited for 0.16 (RM748, RM750) are fixed on this branch.

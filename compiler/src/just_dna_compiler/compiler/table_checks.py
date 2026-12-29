@@ -444,6 +444,13 @@ OPEN_POSITIONS_PHRASE: str = (
 )
 
 
+#: What the `phase` and `identical` warnings say of a group no shared context of which conflicts (RM750).
+SILENT_PAIR_PHRASE: str = (
+    "nothing conflicts: one pair states a trait, drug or context another leaves out, and the silent "
+    "pair's call there is unknown"
+)
+
+
 @dataclass
 class _GeneAmbiguities:
     """One gene's confusable diplotype pairs, each kind's groups whole (RM266)."""
@@ -454,6 +461,9 @@ class _GeneAmbiguities:
     identical_examples: list[str] = field(default_factory=list)
     phase: list[list[tuple[str, str]]] = field(default_factory=list)
     identical: list[list[tuple[str, str]]] = field(default_factory=list)
+    #: How many of the groups above hold no conflict, only a pair silent on a context another states (RM750).
+    phase_silent: int = 0
+    identical_silent: int = 0
     #: The first pair names a haplotype with open positions; each pair after it fits that pair.
     open: list[list[tuple[str, str]]] = field(default_factory=list)
     #: None when no haplotype the gene's diplotypes name has an open position.
@@ -778,12 +788,12 @@ def _diplotype_ambiguities(
 
         for identical in by_definition.values():
             # A third pair may disagree only by phase. The identical subset must disagree on its own.
-            if len(identical) > 1 and _rows_disagree(
-                [row for pair in identical for row in pair_rows[gene][pair]], shared_contexts_only=False
-            ):
+            identical_rows = [row for pair in identical for row in pair_rows[gene][pair]]
+            if len(identical) > 1 and _rows_disagree(identical_rows, shared_contexts_only=False):
                 if entry(gene).identical_rank is None:
                     entry(gene).identical_rank = sum(g.identical_rank is not None for g in found.values())
                 entry(gene).identical.append(identical)
+                entry(gene).identical_silent += not _rows_disagree(identical_rows, shared_contexts_only=True)
                 entry(gene).identical_examples.append(", ".join(f"{a}/{b}" for a, b in identical))
         distinct = [same[0] for same in by_definition.values()]
         if len(distinct) > 1:
@@ -792,6 +802,7 @@ def _diplotype_ambiguities(
             if entry(gene).phase_rank is None:
                 entry(gene).phase_rank = sum(g.phase_rank is not None for g in found.values())
             entry(gene).phase.append(pairs)
+            entry(gene).phase_silent += not _rows_disagree(rows, shared_contexts_only=True)
             entry(gene).phase_examples.append(", ".join(f"{a}/{b}" for a, b in sorted(distinct)))
 
     for gene in sorted(pair_rows):
@@ -893,24 +904,44 @@ def _phase_ambiguity_warnings(found: dict[str, _GeneAmbiguities] | None) -> list
     ):
         groups = gene.identical_examples
         if groups:
+            conflicting = len(groups) - gene.identical_silent
+            verdict = (
+                "A consumer's caller may still emit each name and the rows disagree, so at most one can be "
+                "right: either the defining variants are incomplete or the rows describe one allele under "
+                "several names."
+            )
+            if not conflicting:
+                verdict = f"In these rows {SILENT_PAIR_PHRASE}. A consumer must withhold it."
+            elif gene.identical_silent:
+                verdict = (
+                    f"In {conflicting} of them: {verdict[0].lower()}{verdict[1:]} In the other "
+                    f"{gene.identical_silent}, {SILENT_PAIR_PHRASE}."
+                )
             warnings.append(
                 CodedWarning(
                     "diplotype_definitions_identical",
                     f"{gene.spelling}: {len(groups)} group(s) of diplotype rows name haplotypes this module "
-                    f"defines identically, so nothing in it can tell them apart — phase does not help. A "
-                    f"consumer's caller may still emit each name and the rows disagree, so at most one can "
-                    f"be right: either the defining variants are incomplete or the rows describe one allele "
-                    f"under several names. {_examples(groups)}",
+                    f"defines identically, so nothing in it can tell them apart — phase does not help. "
+                    f"{verdict} {_examples(groups)}",
                 )
             )
     for gene in sorted((g for g in genes if g.phase_rank is not None), key=lambda g: g.phase_rank or 0):
         groups = gene.phase_examples
         if groups:
+            conflicting = len(groups) - gene.phase_silent
+            differs = "different conclusions"
+            if not conflicting:
+                differs = f"and {SILENT_PAIR_PHRASE}"
+            elif gene.phase_silent:
+                differs = (
+                    f"different conclusions in {conflicting} of them; in the other {gene.phase_silent}, "
+                    f"{SILENT_PAIR_PHRASE}"
+                )
             warnings.append(
                 CodedWarning(
                     "diplotype_phase_ambiguous",
                     f"{gene.spelling}: {len(groups)} group(s) of diplotype rows are indistinguishable without "
-                    f"phase — same unphased genotype, different conclusions. A consumer with unphased calls "
+                    f"phase — same unphased genotype, {differs}. A consumer with unphased calls "
                     f"must withhold rather than pick one; a phased consumer resolves it where the sites "
                     f"share one phase set. {_examples(groups)}",
                 )

@@ -2675,7 +2675,10 @@ or the deprecated `sources.csv`, even under `derived/`.
 
 **Diplotypes that need phase (RM649).** `diplotype_phase_ambiguous` retains “indistinguishable
 without phase — same unphased genotype, different conclusions” and “must withhold rather than
-pick one”. The last clause now reads “a phased consumer resolves it where the sites share one
+pick one”. Since 0.16 (RM750) a group whose pairs agree wherever both speak, listed because one of them leaves out a
+trait, drug or context, is counted apart and never said to conflict: for it this warning and
+`diplotype_definitions_identical` say “nothing conflicts: one pair states a trait, drug or context another leaves out”.
+The last clause now reads “a phased consumer resolves it where the sites share one
 phase set”. The [consumer checks the calls](CONSUMING.md#choosing-between-diplotypes).
 The same code carries a second sentence for pairs naming a haplotype with open positions (RM266,
 below): “Phase may not settle it, since a base the definition leaves open can give either reading”.

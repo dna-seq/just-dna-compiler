@@ -694,8 +694,8 @@ cyp2c19 open *2/*35: Poor Metabolizer | *2/*38: Intermediate Metabolizer
 `*2/*35` is a Poor Metabolizer, and that is the real ambiguity. An `open` group names one pair first and then the
 pairs that fit it, and only the contexts both pairs state count. In a `phase` or `identical` group every pair
 shares the genotype, and a context one pair states and another leaves out also puts the group on the list, since
-the silent pair's call there is unknown. The warning for such a group still says the rows disagree when one pair
-is only silent ([known issues](INTEGRATION_0_15.md#3-known-issues), RM750); withholding is right either way. The
+the silent pair's call there is unknown. Since 0.16 the warning counts such groups apart and says
+"nothing conflicts" for them (RM750); withholding is right either way. The
 HFE group above differs in `phenotype` itself (compound heterozygous against cis). Which pairs a sample's calls
 fit is the matcher's own work, under the [diplotype rules](#choosing-between-diplotypes) above. SCHEMAS.md
 describes the field (`Compilation.diplotype_ambiguities`) and COMPILER.md how it is computed.

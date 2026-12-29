@@ -218,3 +218,77 @@ def test_the_other_pgx_examples_stay_quiet(example: str) -> None:
         result = compile_module(root, Path(out) / "artifact", resolve_with_ensembl=False)
         assert result.success, result.errors
         assert not [w for w in result.warnings if "indistinguishable without phase" in w]
+
+
+# ── RM750: a pair that is only silent is not said to conflict ────────────────────────────────────
+
+_SILENT = "nothing conflicts: one pair states a trait, drug or context another leaves out"
+
+
+def _drug_row(a: str, b: str, drug: str | None, phenotype: str) -> DiplotypeRow:
+    return DiplotypeRow(
+        gene="HFE", haplotype_a=a, haplotype_b=b, conclusion=phenotype, phenotype=phenotype, drug=drug
+    )
+
+
+def _phase_rows(*, silent: bool) -> list[DiplotypeRow]:
+    """The HFE trans and cis pairs: agreeing everywhere both speak with one drug stated by trans alone, or
+    contradicting each other."""
+    trans, cis = ("C282Y", "H63D"), ("C282Y-H63D", "wt")
+    if silent:
+        return [
+            _drug_row(*trans, None, "carrier"),
+            _drug_row(*cis, None, "carrier"),
+            _drug_row(*trans, "deferoxamine", "carrier"),
+        ]
+    return [_drug_row(*trans, None, "compound heterozygous"), _drug_row(*cis, None, "carrier")]
+
+
+def test_a_phase_group_joined_only_by_a_silent_context_claims_no_conflict() -> None:
+    (conflict,) = _cross_validate_phase_ambiguity(_HAPLOTYPES, _phase_rows(silent=False))
+    assert "same unphased genotype, different conclusions. A consumer" in conflict and _SILENT not in conflict
+    (silent,) = _cross_validate_phase_ambiguity(_HAPLOTYPES, _phase_rows(silent=True))
+    assert _SILENT in silent and "different conclusions" not in silent
+    # Withholding is right in both cases, so the advice stays.
+    assert all("must withhold rather than pick one" in text for text in (conflict, silent))
+
+
+def _identical_group(
+    first: str, second: str, rsid: str, *, silent: bool
+) -> tuple[list[HaplotypeRow], list[DiplotypeRow]]:
+    """Two names with one definition, each homozygous, the second silent on a drug or contradicting."""
+    definitions = [
+        HaplotypeRow(
+            haplotype_name=name, rsid=rsid, chrom="6", start=int(rsid[2:]), ref="G", allele="A", gene="HFE"
+        )
+        for name in (first, second)
+    ]
+    rows = [
+        _drug_row(first, first, None, "a"),
+        _drug_row(second, second, None, "a" if silent else "b"),
+        *([_drug_row(first, first, "deferoxamine", "a")] if silent else []),
+    ]
+    return definitions, rows
+
+
+def test_an_identical_group_joined_only_by_a_silent_context_claims_no_conflict() -> None:
+    texts = {}
+    for silent in (False, True):
+        (texts[silent],) = _cross_validate_phase_ambiguity(
+            *_identical_group("x1", "x2", "rs100", silent=silent)
+        )
+    assert "the rows disagree, so at most one can be right" in texts[False] and _SILENT not in texts[False]
+    assert _SILENT in texts[True] and "the rows disagree" not in texts[True]
+    assert all("defines identically, so nothing in it can tell them apart" in text for text in texts.values())
+
+
+def test_a_gene_with_both_kinds_of_group_counts_them_apart() -> None:
+    conflict_definitions, conflict_rows = _identical_group("x1", "x2", "rs100", silent=False)
+    silent_definitions, silent_rows = _identical_group("y1", "y2", "rs200", silent=True)
+    warnings = _cross_validate_phase_ambiguity(
+        [*conflict_definitions, *silent_definitions], [*conflict_rows, *silent_rows]
+    )
+    (text,) = [w for w in warnings if "defines identically" in w]
+    assert "HFE: 2 group(s)" in text
+    assert "In 1 of them: a consumer's caller may still emit each name and the rows disagree" in text
+    assert f"In the other 1, {_SILENT}" in text

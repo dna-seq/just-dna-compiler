@@ -262,8 +262,10 @@ Feature: The licence gate, the closure, and the PGx cross-checks
   Scenario: two diplotype rows unphased data cannot tell apart, disagreeing
     Given HFE rows for C282Y/H63D in trans and C282Y-H63D/wt in cis
     When the module is compiled
-    Then a warning says they are "indistinguishable without phase — same unphased genotype, different conclusions"
+    Then a warning says they are "indistinguishable without phase — same unphased genotype" with "different conclusions"
     And it says an unphased consumer "must withhold rather than pick one"
+    But where the pairs agree wherever both speak and one leaves out a drug, trait or context
+    Then the group is counted apart under "nothing conflicts: one pair states a trait, drug or context another leaves out"
     # RM28's cis/trans motivation, closed by computation rather than by a grammar: a diplotype is already
     # a statement about two homologs, so cis and trans are two rows. What no table can say is that the
     # two cannot be told apart, and nearly all consumer data is unphased. A `requires_phase` column would

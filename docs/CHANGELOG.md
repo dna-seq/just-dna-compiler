@@ -41,6 +41,22 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM748: `spec_tables` refuses a spec that will not load (a minor, for 0.16)
+
+`content_signature` has raised `SpecError` on a missing, unreadable or invalid `module_spec.yaml` since 0.15. `spec_tables`, which returns the
+rows that signature hashes, still read them under GRCh38 with no defaults folded, so a per-row comparison worked on rows the signature would
+never hash. It now raises the same error.
+
+## 2026-12-29 — RM746: one function reads a bound model's overrides back from the artifact (a minor, for 0.16)
+
+Replaying a score from `model_terms.parquet` needed a step by hand: clear a `ref` that resolution had filled, or validation fails.
+`catalog_scores.override_rows` does it, and SCHEMAS.md's recipe calls it.
+
+## 2026-12-29 — RM750: a silent haplotype pair is no longer called a contradiction (a minor, for 0.16)
+
+Two warnings about haplotype pairs that cannot be told apart said the rows disagree, also for a group listed only because one pair leaves out
+a drug, trait or context. Such groups are now counted apart, under "nothing conflicts". Real conflicts keep their text.
+
 ## 2026-12-29 — RM752: a duplication matches a module's row from 60 % overlap (a minor, for 0.16)
 
 `sv_call_verdict` answered *unknown* for nearly half of the published extents of common duplications, because it held them to the 0.7

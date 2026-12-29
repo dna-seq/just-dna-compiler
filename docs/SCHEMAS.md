@@ -68,7 +68,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
-| `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature; `term_locus` is the key an override addresses a term by (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
+| `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature; `override_rows` reads them from `model_terms.parquet` (0.16, RM746); `term_locus` is the key an override addresses a term by (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
 | `verification` | `verification.json` — the attestation's binding, its proof-of-work and the table's fact hash (0.6, RM45) | `integrity`, `layout`, `manifest`, `signing` |
 | `draft_rows` | `DraftRow` — `draft_rows.csv`, the local record of which projected rows a drafter wrote; never compiled, never published (0.13, RM560) | `base` |
@@ -2723,18 +2723,19 @@ nothing. A change to frequency alone is redundant for scoring but changes the si
 
 Select `CatalogScoreTermRow` rows for the binding's `pgs_id` and build, and `ModelTermRow` rows
 for its local model (compare handles with `keys.key_text`). Pass an empty sequence for no edits.
-When reading parquet, select each row model's `model_fields` and keep the resolved positions.
-If resolution filled `ref` alone (`alts` is null and `authored_ident` omits `ref`), clear that
-`ref` before validating the override. Only an authored pair supplies the event's alleles.
+When reading the artifact, pass the model's `model_terms.parquet` rows through `override_rows`
+(0.16, RM746). It keeps the resolved positions and drops a `ref` that resolution filled alone, since
+only an authored pair supplies the event's alleles. A row without `authored_ident` raises `ValueError`.
+For the base, select `CatalogScoreTermRow`'s `model_fields` and validate each row.
 
 ```python
-from just_dna_format.catalog_scores import effective_terms
+from just_dna_format.catalog_scores import effective_terms, override_rows
 from just_dna_format.pgs import scoring_digest
 
 bound = manifest.scoring.bound_models[model]
 if scoring_digest(base_rows) != bound.scoring_digest:
     raise ValueError("Catalog base differs from the manifest")
-replay = effective_terms(base_rows, override_rows)
+replay = effective_terms(base_rows, override_rows(model_term_rows))
 if replay.effective_signature != bound.effective_signature:
     raise ValueError("Effective terms differ from the manifest")
 ```

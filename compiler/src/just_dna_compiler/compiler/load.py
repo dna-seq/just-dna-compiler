@@ -534,24 +534,20 @@ def spec_tables(spec_dir: Path) -> tuple[dict[str, list[BaseModel]], str]:
     — the licence layer is its own identity — and it is stated here because it is the one authored,
     hand-editable table a licence audit sends an author looking for.
 
-    Raises `ValueError` if a present data CSV fails validation, exactly as `content_signature` does:
-    the contract carries over unchanged. For the full hash also pass the stated species from
+    Raises `SpecError` (a `ValueError`) if `module_spec.yaml` cannot be loaded, since 0.16 (RM748), and
+    `ValueError` if a present data CSV fails validation, exactly as `content_signature` does. For the full hash also pass the stated species from
     `load_spec` to the format helper. This public pair keeps its original shape.
     """
-    return _tables_for_config(Path(spec_dir), config=None)
+    spec_dir = Path(spec_dir)
+    return _tables_for_config(spec_dir, config=load_spec(spec_dir / "module_spec.yaml"))
 
 
-def _tables_for_config(
-    spec_dir: Path, *, config: ModuleSpecConfig | None
-) -> tuple[dict[str, list[BaseModel]], str]:
-    """Read authored rows using the compile's validated config, or load it for a standalone read."""
+def _tables_for_config(spec_dir: Path, *, config: ModuleSpecConfig) -> tuple[dict[str, list[BaseModel]], str]:
+    """Read authored rows under a loaded config."""
     # The declared build is part of the content, not metadata about it: identical coordinate rows on
-    # two assemblies describe two different loci. A spec whose yaml will not load falls back to the
-    # format default — this function raises on an invalid *data* CSV, and an unreadable yaml is
-    # `validate_spec`'s finding to report, not this one's.
-    if config is None:
-        config, _, _ = _load_yaml(spec_dir / "module_spec.yaml")
-    declared_build = config.genome_build if config else DEFAULT_GENOME_BUILD
+    # two assemblies describe two different loci. So there is no default to fall back to when the yaml
+    # will not load: rows stamped for a guessed build are rows the signature would never hash (RM748).
+    declared_build = config.genome_build
     kinds: list[tuple[str, type[BaseModel]]] = [
         ("variants.csv", VariantRow),
         ("studies.csv", StudyRow),
@@ -575,7 +571,7 @@ def _tables_for_config(
         if model is VariantRow:
             # The only model carrying `Defaults`' fields. Safe to mutate: these rows were loaded here
             # and go nowhere else — the compile path loads its own copy.
-            _resolve_spec_defaults(rows, config.defaults if config else Defaults())
+            _resolve_spec_defaults(rows, config.defaults)
         tables[csv_name] = rows
     return tables, declared_build
 

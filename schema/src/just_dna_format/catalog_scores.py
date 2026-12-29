@@ -1,7 +1,7 @@
 """Replay the authored overrides of one bound identity model (RM680)."""
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import fields
 
 from pydantic import RootModel, TypeAdapter
@@ -179,6 +179,34 @@ def _replay(
     # followed by replacements in edit order within each locus. The signature ignores order.
     terms = tuple(term for alleles in by_place.values() for term in alleles.values())
     return terms, redundant, sum(len(alleles) > 1 for alleles in by_place.values())
+
+
+def override_rows(artifact_rows: Iterable[Mapping[str, object]]) -> list[ModelTermRow]:
+    """`model_terms.parquet` rows as the `ModelTermRow`s `effective_terms` replays (0.16, RM746).
+
+    Pass one mapping per row, such as polars' `iter_rows(named=True)`, already selected for the bound
+    model. Other columns are ignored. Resolution can fill `ref` on a term whose author stated no alleles,
+    and a `ref` alone names no event, so `ModelTermRow` refuses it: `ref` and `alts` are kept only where
+    `authored_ident` says the author wrote them. The filled position stays, since a replay addresses a
+    term by it, and so do the artifact's own `authored_ident` and `variant_key`.
+
+    A row with no `authored_ident` raises `ValueError`: which alleles were authored is then unknown.
+    """
+    rows: list[ModelTermRow] = []
+    for index, artifact_row in enumerate(artifact_rows):
+        stamps = {name: artifact_row.get(name) for name in ("authored_ident", "variant_key")}
+        authored = stamps["authored_ident"]
+        if not isinstance(authored, Sequence) or isinstance(authored, str):
+            raise ValueError(
+                f"model_terms.parquet row {index} has no authored_ident, so its authored alleles are unknown"
+            )
+        cells = {
+            name: artifact_row.get(name)
+            for name in ModelTermRow.model_fields
+            if name not in stamps and not (name in ("ref", "alts") and name not in authored)
+        }
+        rows.append(ModelTermRow.model_validate(cells).model_copy(update=stamps))
+    return rows
 
 
 def effective_terms(

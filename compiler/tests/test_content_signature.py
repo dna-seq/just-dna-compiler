@@ -288,3 +288,26 @@ def test_spec_tables_raises_on_an_invalid_csv_exactly_as_the_digest_does(tmp_pat
         spec_tables(spec)
     with pytest.raises(ValueError, match="variants.csv is invalid"):
         content_signature(spec)
+
+
+def _broken_specs(root: Path) -> dict[str, Path]:
+    """One spec per way `module_spec.yaml` can fail to load, each with sound data tables."""
+    broken = {name: _spec(root / name) for name in ("missing", "not_utf8", "malformed", "invalid")}
+    (broken["missing"] / "module_spec.yaml").unlink()
+    (broken["not_utf8"] / "module_spec.yaml").write_bytes(b"\xff\xfe")
+    (broken["malformed"] / "module_spec.yaml").write_text("module: [", encoding="utf-8")
+    (broken["invalid"] / "module_spec.yaml").write_text("module: {}\n", encoding="utf-8")
+    return broken
+
+
+def test_spec_tables_refuses_a_spec_that_will_not_load_as_the_digest_does(tmp_path: Path) -> None:
+    """RM748: it returned rows stamped for GRCh38 with no defaults folded, which the digest never hashes."""
+    import pytest
+    from just_dna_compiler.compiler import SpecError
+
+    for name, spec in _broken_specs(tmp_path).items():
+        with pytest.raises(SpecError) as from_rows:
+            spec_tables(spec)
+        with pytest.raises(SpecError) as from_digest:
+            content_signature(spec)
+        assert str(from_rows.value) == str(from_digest.value), name
