@@ -47,8 +47,8 @@ deferral is filed against the release that will decide it:
 Code comments citing "ROADMAP item N" / "ROADMAP 0.3 item 5b" are historical breadcrumbs — follow them
 to [CHANGELOG.md](CHANGELOG.md) / [COMPILER.md](COMPILER.md).
 
-**Status:** **0.15.0 is the latest release**: all three packages at `0.15.0`, cut on 2026-12-27. No minor branch is open
-until the pm opens `0.16` ([ROADMAP_0_16.md](ROADMAP_0_16.md)). What a consumer
+**Status:** **0.15.3 is the latest release**: all three packages at `0.15.3`, published on 2026-12-29. The `0.16` branch is
+open since the same day ([ROADMAP_0_16.md](ROADMAP_0_16.md)). What a consumer
 checks and changes is [INTEGRATION_0_15.md](INTEGRATION_0_15.md); every cut since the ones below has its entry in
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -2876,7 +2876,7 @@ the warning reaches `validate` and `compile` once; digests unchanged.
 
 ## RM766 — a `LICENSE.txt` edited while a snapshot publish runs goes out under a `license_sha256` that no longer matches it
 
-**Severity** low · **Status** open — **a patch, proposed** (a residual of RM740, the lead, 2026-12-28) · **Owner** enricher (`upload._run_snapshot_publish`, `upload._snapshot_plan`) · *related* RM740, RM705, RM386, `@a-publish-may-not-orphan-the-bytes-it-stops-describing`
+**Severity** low · **Status** open — **a patch, parked** (the pm, 2026-12-29; a residual of RM740, the lead, 2026-12-28) · **Owner** enricher (`upload._run_snapshot_publish`, `upload._snapshot_plan`) · *related* RM740, RM705, RM386, `@a-publish-may-not-orphan-the-bytes-it-stops-describing`
 
 **What happens.** Since RM740 the plan compares `LICENSE.txt` with the pin in `release.json`. `_run_snapshot_publish` then
 reads every planned file again to hash and send it, and checks what the hub holds against that second read alone. An edit
@@ -2889,6 +2889,10 @@ real publish is known to have done it.
 RM386 already makes, and refuse with `PlanChangedError`. No public surface moves.
 
 **Tests.** On the fake hub, a licence changed after the plan and before the read is refused with nothing committed.
+
+**Unparks when** a real publish goes out with a licence its record does not describe, or `_run_snapshot_publish` is changed for
+another reason, and then this rides along. Parked because it needs an edit during one publish, which no real run has made, and the
+fix touches a publish path that works. Rejected: the next patch.
 
 **Residuals** none yet.
 
@@ -3481,6 +3485,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM637** — a hand-placed coordinate-only haplotype row reads as a copied one after reverse (parked 2026-12-23) | a module places such a site by hand | **Sound.** An author can do it today; no shipped example has. |
 | **RM650** — the gene symbol in `content_signature` is hashed as spelled (parked 2026-12-23) | an HGNC symbol table readable offline in the compile path, or a consumer reporting two modules that differ only by a gene's case | **Sound.** Either can happen first. |
 | **RM311** — a `gene_validity.csv` correction whose target the source has since replaced (parked 2026-12-25) | a module carries an `overrides.csv` row for `gene_validity.csv` | **Sound.** The table is overridable today; no shipped example does it. |
+| **RM766** — a licence edited while a publish runs (parked 2026-12-29) | a real publish goes out with a licence its record does not describe, or the publish function is changed for another reason | **Sound.** Both can happen with the fix unbuilt. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel

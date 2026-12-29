@@ -5,18 +5,19 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**State 2026-12-29 01:05 UTC. 0.15.3 is published; next is opening `0.16`.**
+**State 2026-12-29 01:20 UTC. 0.15.3 is published; `0.16` is open and its first builds run.**
 
-1. **0.15.3: published** (D3; 653ed3bb, tag, GitHub release, SHA-256 match). Owed in the release store, run `jdcrel-mol-3ol`: CI green on the
-   records commit, then the announcement.
+1. **0.15.3: published** (D3; 653ed3bb, tag, GitHub release, SHA-256 match). Owed, run `jdcrel-mol-3ol`: a green CI run on `main` containing
+   9430f2c1, then the announcement, then B51's one line to agents-kit/builder (the second live patch run is closed).
 2. **Lessons of 0.15.3.** A seat's `[skip ci]` push from the shared checkout carried the unpushed merge up and no CI started:
    ask for the hold before the merge commit, and start CI by `gh workflow run ci.yml --ref main` when it happens. The lint for shipped `assert`s
    (`test_no_shipped_asserts.py`) belongs in the guard tests before acceptance. An acceptance's red again sat unread (22:35 to 01:00).
    Chain merge steps with `&&` or `set -e`. A local venv on 3.14 hides a missing import in an annotation that 3.13 refuses: run ruff first.
    To do, `unattended`: that test into `.claude/codex-brief-preamble.md`'s guard list; the `**State:** … · **Owner:** …` line under each open
    ROADMAP item, for the kit's plan mirror (655936329; tell agents-kit/lead when most have it).
-3. **0.16, branched from `main` once 0.15.3 is merged (it is)** (the pm: yes, 655816052; opening the branch is mine; ETA of the last planned merge
-   2027-01-03). As cd2697ea opened 0.15: `_UNCUT`, `test_old_reader_breaks.py`, INTEGRATION_0_16.md in the nav, floors when a tier needs them.
+3. **0.16** (worktree `.worktrees/016`, opened at bed6d89d; ETA of the last planned merge 2027-01-03). Wave 1 with Codex, detached, briefs in
+   each worktree's `data/interim/brief.md`: `016-rm742` (RM742, RM741, RM743: the species class), `016-rm764` (the logo warning), `016-rm767`
+   (RM767, RM670: supplements). A build cut by the 07:50 shutdown is re-run from its worktree's diff.
    Build: RM648, RM653 (parts 1 and 3), RM660, RM674, RM731, RM732 part 2, RM741 to RM746, RM747 (insertion half), RM748, RM750, RM751
    (haplotype half), RM752 part 2, RM755, RM757, RM761. **Not yet:** RM762 and RM683 part 2 (the person, defaults 2026-12-30). A faster `jdf1` path may join. RM761: PROPOSAL_0_16 wins over the entry. RM757: `_analytic` skips the constant in the
    frequency check and adds it to the mean (655796510); not called shipped until a just-prs release reads it. **The pm, 655864396:** RM648 and RM763 may be built, together
