@@ -247,6 +247,7 @@ nav:
   # navigated and excluded. It caught exactly that on the first attempt, where this comment had claimed
   # otherwise.
   - Upgrading:
+      - "0.15 → 0.16 (preview, in progress)": INTEGRATION_0_16.md
       - "0.14 → 0.15": INTEGRATION_0_15.md
       - "0.13 → 0.14 (early preview)": PREVIEW_0_14.md
       - "0.13 → 0.14 (archived)": history/INTEGRATION_0_14.md
