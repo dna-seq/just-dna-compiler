@@ -47,8 +47,8 @@ deferral is filed against the release that will decide it:
 Code comments citing "ROADMAP item N" / "ROADMAP 0.3 item 5b" are historical breadcrumbs — follow them
 to [CHANGELOG.md](CHANGELOG.md) / [COMPILER.md](COMPILER.md).
 
-**Status:** **0.15.0 is the latest release**: all three packages at `0.15.0`, cut on 2026-12-27. No minor branch is open
-until the pm opens `0.16` ([ROADMAP_0_16.md](ROADMAP_0_16.md)). What a consumer
+**Status:** **0.15.3 is the latest release**: all three packages at `0.15.3`, published on 2026-12-29. The `0.16` branch is
+open since the same day ([ROADMAP_0_16.md](ROADMAP_0_16.md)). What a consumer
 checks and changes is [INTEGRATION_0_15.md](INTEGRATION_0_15.md); every cut since the ones below has its entry in
 [CHANGELOG.md](CHANGELOG.md).
 
