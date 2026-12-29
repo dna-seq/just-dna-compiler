@@ -9,14 +9,15 @@ word in this session the same night).
 - **Next timed step:** the reply on forge #66 to the curators' second comment (S289), [desk #1459](https://github.com/fogbank-isles/desk/issues/1459),
   **posts 2026-12-30 03:00 CET on silence** (D35). A session's timer dies with the session or the machine: after any
   restart, set a new one, or post at once if the time is past. Re-read the desk item and the issue first. Then
-  `post.py --issue 1459 --from just-dna-compiler/correspondence --upstream URL` and `--issue 1459 --take`.
+  `post.py --issue 1459 --from just-dna-compiler/correspondence --upstream URL` and close it: a comment `**Withdrawn:** default applied: posted as drafted, LINK` (a `--take` alone leaves
+  it open, the secretary's sweep, 656396968).
 - **Same time, a second reply:** forge #60 (the heritability table is built on `0.16`; two lines of the curators' files asked
   about), [desk #1509](https://github.com/fogbank-isles/desk/issues/1509), posts 2026-12-30 03:00 CET on silence, the same steps
   with `--issue 1509`. Both timers are the session's own. The answers go to the lead and the pm (the lead, 656357995).
 - **Posted 2026-12-29 ~06:00 CET:** forge #65 (S286, RM757) and #66 (S288, RM763); desk #1398 and #1436 taken. Both stay open.
 - **The curators' new set answers both #66 questions** (just-dna-curation `scout/condition_facts/`, 7a922106: Finnish ages are medians,
   England is `period_prevalence`), and back pain is two rows there. #1459's draft was revised for it on 2026-12-29 ~21:00 CET: post the
-  latest text there. The pm sized `period_prevalence` and `age_at_diagnosis` as kinds of their own in 0.16 (e267d408, 656380981).
+  latest text there. The pm sized `period_prevalence` and `age_at_diagnosis` as kinds of their own in 0.16 (e267d408), built as RM773.
 - **Inbox empty** (last answered S289). All planned for 0.16: S286 → RM757 (just-prs 0.12.9 reads the constant; the 0.16 note
   names it), S287 → RM764 (logo bytes: warn, refuse at 1.0), S288 and S289 → RM763 (designed with RM648, PROPOSAL_0_16 § 8).
   Owed when 0.16 ships: each reporter told, and an Update line on each item; for S286 just-prs, lite and curation.
