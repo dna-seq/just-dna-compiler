@@ -2897,7 +2897,7 @@ acceptance run.
 **Accepted (the lead, 2026-12-29).** The curators' whole age series, 1,128 rows at 69e3ee21b, goes through compile, reverse and recompile with every
 condition, sex, age, endpoint, release and value kept, and the same digest and signature.
 
-**Residuals** RMFACTS · won't fix — the English kind and the Finnish statistic are the curators' to confirm
+**Residuals** RM771 · won't fix — the English kind and the Finnish statistic are the curators' to confirm
 
 ## RM764 — a logo is checked by its extension alone, so any bytes named `logo.png` compile under `strict` and ship as the module's picture
 
@@ -3060,6 +3060,28 @@ real supplement is known to carry either.
 **What a fix would do.** Pass each XML part of a workbook through the same `_safe_xml` before openpyxl opens it, and report a file that fails as unread.
 
 **Tests.** The two probes, each unread with its reason; a normal workbook reads as before.
+
+**Residuals** none yet.
+
+## RM771 — `condition_facts.csv` cannot hold about a dozen of the curators' published figures: a rate per 1,000 or 10,000, a range with no middle value, a strict limit, the age of the people studied, a ratio between the sexes
+
+**Severity** low · **Status** open — **a minor, proposed** (residuals of RM763, the lead, 2026-12-29) · **Owner** format (`trait_facts.ConditionFactRow`) · *related* RM763, RM648
+
+**What happens.** RM763's build converted the curators' index of 44 conditions (just-dna-curation at 69e3ee21b): 989 rows went in and came back unchanged.
+These did not fit, by line of `index/condition_facts.csv`, header counted:
+
+- **Rates per 1,000** (keratoconus 26, otosclerosis twice 28) and **per 10,000** (eosinophilic oesophagitis 31, primary biliary cholangitis 37). `unit` holds the
+  source's own scale and nothing is converted, so each needs a member. PROPOSAL_0_16 § 8 foresaw this: "a source that prints a third unit gets a new member".
+- **A range with no central figure** (long-lasting back pain 5, melanoma in women 43). `value` is required, and a midpoint would be invented.
+- **A strict limit**: "over", not "at least" (diverticular disease 33).
+- **Approximate or exclusive ages** (glaucoma 25, Fuchs corneal dystrophy 27, acne 39).
+- **The average age of the people who have it** (trigger finger 12), which is neither onset nor first record. Peak ages likewise.
+- **A ratio between the sexes** ("1.7 times as common in women", seven conditions), where the source gives no figure for either sex.
+
+**What a fix would do.** The first two decide themselves and are cheap before 0.16 is published: `per_1000` and `per_10000` in `VALID_CONDITION_UNITS`, and `value` optional
+beside a stated interval. The others are the pm's to weigh: each is one to seven rows, and a note can carry them meanwhile.
+
+**Tests.** The rows named above, through compile, reverse and recompile.
 
 **Residuals** none yet.
 
