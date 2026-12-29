@@ -1693,10 +1693,10 @@ def _worker(operation: Callable[[], object], sink: _VerdictSink) -> None:
 
 
 def _bounded[T](operation: Callable[[], T], *, timeout: float) -> T:
-    # Spawn needs no local listening socket (unlike forkserver) and never forks a threaded reader.
-    context = multiprocessing.get_context("spawn")
-    verdicts, sink = context.Pipe(duplex=False)
-    worker = context.Process(target=_worker, args=(operation, sink))
+    # The platform's own start method, as before RM767: `spawn` would run a host program's top-level code again
+    # on 3.13, where the default forks.
+    verdicts, sink = multiprocessing.Pipe(duplex=False)
+    worker = multiprocessing.Process(target=_worker, args=(operation, sink))
     worker.daemon = True
     try:
         worker.start()
