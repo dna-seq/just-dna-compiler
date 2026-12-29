@@ -52,6 +52,13 @@ have not re-run too ([known issues](INTEGRATION_0_15.md#3-known-issues)). You ca
 citations. A human module (`species: 9606`), or one with no species statement on a human or unknown build,
 follows the usual steps below.
 
+With the `supplements` extra, the [literature pass](ENRICHER.md#the-literature-pack-literaturepy-online-only)
+also looks for quotes in files packed in a publisher’s `.tgz`, `.tar.gz` or `.zip`.
+Check coverage for unread names such as `tables.zip/figures.xls`. A hit still counts,
+but a miss stays open if any file went unread. Use `literature --rederive` to search
+a pinned article again. The article shares a 100 MB default allowance and a limit of
+200 files across archives. A second publisher archive inside the first stays unread.
+
 ## 1. Resolve — where coordinates come from
 
 ```bash

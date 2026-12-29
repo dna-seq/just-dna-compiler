@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM774: literature searches supplements packed in an archive (a minor, for 0.16)
+
+A publisher can pack tables and papers in a `.tgz`, `.tar.gz` or `.zip`. The literature
+pass now searches each regular file separately, even when Europe PMC delivers the archive
+inside its own ZIP. It opens one level in memory and names unread files as `ARCHIVE/MEMBER`.
+The article's byte allowance covers unpacking. The pass searches up to 200 files across
+all the article’s archives. Packed PDFs share time limits. An incomplete search
+keeps hits and leaves misses open. Existing answers wait for `literature --rederive`.
+
 ## 2026-12-29 — RM732: a score's reference distribution can say it comes from a pooled cohort (a minor, for 0.16)
 
 `score_references.csv` had no word for a cohort of several ancestries, so its row left `ancestry` empty, as an unstated one does. It now takes `multi`,

@@ -6410,6 +6410,32 @@ at exactly the cap because another read to prove EOF could cross it. It never se
 truncated download. Citations reaching one article share its retrieval and file search.
 Each citation gets an answer for its own quotes.
 
+**Packed supplements (RM774, 0.16).** The pass opens one publisher archive
+(`.tgz`, `.tar.gz` or `.zip`) in memory. A store object or a listed preprint file can be
+that archive. Europe PMC's delivery ZIP serves the same purpose as a listing, so a publisher
+ZIP inside it also gets one level. An archive inside the publisher archive stays unread
+under `nested archive`. Each regular member goes to the same document reader separately.
+A quote cannot cross a file boundary. Names such as `tables.tgz/../results.csv` are labels
+only. Control characters are escaped and duplicate names are read in archive order.
+Links, devices, directories and sparse entries supply no text.
+
+The first 200 regular files across all archives of the article are eligible. Loose files
+in the delivery ZIP count too. A publisher archive counts through its members only.
+The archive itself costs its downloaded size, or its size as a member of the delivery ZIP.
+Unpacking spends the same remaining allowance. The pass reserves each ZIP member's size
+before reading it and charges every byte of the tar stream, including headers, skipped
+files and padding. Office parts still count separately. Coverage gives totals and examples
+under `file count cap` and `size cap`. If the stream runs out of bytes before later tar
+headers can be read, only the archive and any known affected file can be named.
+An encrypted, damaged or unsupported ZIP or a damaged tar leaves an `unreadable archive`
+gap. Text already read still counts.
+
+Across those archives, PDF workers share 60 seconds of startup and 60 seconds
+of extraction per article, measured on a monotonic clock. Once either runs out, later
+packed PDFs stay unread. Other document types can still supply hits. These clocks exclude
+download time, archive traversal and quote matching. Each download retains its own
+wall-clock limit and each regex its own worker limits.
+
 **Workbook supplements (RM770, 0.16).** Before either `openpyxl` view opens an `.xlsx`,
 the Word reader’s XML check runs on each XML part, including relationships (`.rels`),
 VML drawings (`.vml`) and unused parts. A DTD or entity declaration leaves the whole
