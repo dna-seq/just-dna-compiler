@@ -41,6 +41,23 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM674: a mirrored indel gets its own placement verdict (a minor, for 0.16)
+
+A second ALT can no longer hide the evidence for a swapped insertion. At rs746071566
+both events are witnessed, so the ClinPGx drafter skips carriers. Run `enrich --rederive`
+and recompile to check older drafts for ambiguous fills.
+
+## 2026-12-29 — RM660: class models draft from long supplements (a minor, for 0.16)
+
+`draft-model-terms` accepts a class, variant and estimate per row. Declare the equations
+in order and mark each intercept. The same model produces the same draft from either layout.
+
+## 2026-12-29 — RM731: species placement returns the reasons it withheld mappings (a minor, for 0.16)
+
+`EnrichmentResult.withheld_rsids` groups rsIDs with no new row by cause.
+`partially_withheld_rsids` reports the same causes where a sibling placement survived.
+Both use the counts behind the warnings. Nothing changes in the manifest.
+
 ## 2026-12-29 — RM732: a score's reference distribution can say it comes from a pooled cohort (a minor, for 0.16)
 
 `score_references.csv` had no word for a cohort of several ancestries, so its row left `ancestry` empty, as an unstated one does. It now takes `multi`,

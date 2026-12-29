@@ -266,7 +266,9 @@ authority also withholds. Other loci still contribute, and an empty comparison s
 **A mirrored insertion and deletion are settled by the witness, not by the strings (RM449, 0.8.9).** At one
 position, `C>CT` and `CT>C` both hold the strings `C` and `CT`, so an rsID row's `C/CT` is hosted by both,
 yet it means an inserted T on one and a deleted T on the other. The fill reads `ResolutionRow.placement_verdict`
-there: the spellings a second source placed as `same_event` are filled, and the others are not. If both are
+there. Since 0.16 the enricher can supply a separate row for each ALT of a checked mirror (RM674).
+An unwitnessed sibling no longer masks the swapped allele on re-derivation. The spellings a
+second source placed as `same_event` are filled, and the others are not. If both are
 witnessed, the rsID names both events, so both stay, and a warning says so in both compile modes. If none is (`unplaced` on every
 spelling, RM453, 0.8.10), that is no evidence for either: both stay, under a warning saying the source asked "placed neither as the same event". 0.8.9 left that
 row unpositioned instead. If no second source was asked at all (`placement_verdict` empty at the site), both

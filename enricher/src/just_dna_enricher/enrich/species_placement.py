@@ -32,7 +32,12 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spelling import ASSEMBLIES, module_taxon
 
 from just_dna_enricher.enrich.leftovers import _leftovers
-from just_dna_enricher.enrich.outcome import EnrichmentError, EnrichmentResult, _subject_key
+from just_dna_enricher.enrich.outcome import (
+    _SPECIES_REASON_LABELS,
+    EnrichmentError,
+    EnrichmentResult,
+    _subject_key,
+)
 from just_dna_enricher.enrich.releases import table_releases
 from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv
 from just_dna_enricher.enrich.subjects import Subject, _deduplicated
@@ -106,6 +111,8 @@ class _Run:
         unreachable: Sequence[str] = (),
         unanchored: Sequence[str] = (),
         non_nucleotide: Sequence[str] = (),
+        withheld: dict[str, list[str]] | None = None,
+        partial: dict[str, list[str]] | None = None,
         mismatches: Sequence[AlleleMismatch] = (),
     ) -> EnrichmentResult:
         """The run's result, refused under `strict` while a subject is left with no position."""
@@ -127,6 +134,8 @@ class _Run:
             unreachable_rsids=list(unreachable),
             unanchored_rsids=list(unanchored),
             non_nucleotide_rsids=list(non_nucleotide),
+            withheld_rsids=withheld or {},
+            partially_withheld_rsids=partial or {},
             allele_mismatches=list(mismatches),
         )
 
@@ -278,7 +287,8 @@ def _asked(
 
     fresh: list[ResolutionRow] = []
     answered: set[RowKey] = set()
-    withheld: dict[str, dict[str, int]] = {}
+    # Keep the counts and foreign assembly names for the log, grouped within each reason.
+    counts_by_label: dict[tuple[str, str], dict[str, int]] = {}
     unanchored: list[str] = []
     non_nucleotide: list[str] = []
     mismatches: list[AlleleMismatch] = []
@@ -309,9 +319,10 @@ def _asked(
             continue
         if not loci and placement.unanchored:
             unanchored.append(rsid)
-            reasons.pop(_ANCHOR_REASON)
+
         for reason, count in reasons.items():
-            withheld.setdefault(reason, {})[rsid] = count
+            label = _reason_label(reason, placement, only=not loci and len(reasons) == 1)
+            counts_by_label.setdefault((reason, label), {})[rsid] = count
         if not loci:
             continue
         hosted = _hosted(constraints.get(s.variant_key, [s.constraint]), loci)
@@ -326,7 +337,16 @@ def _asked(
             for i, locus in enumerate(hosted)
         )
 
-    for reason, counts in sorted(withheld.items()):
+    placed = {row.rsid for row in fresh if row.status == "resolved"}
+    withheld: dict[str, set[str]] = {}
+    anchor_only = set(unanchored)
+    for (cause, reason), counts in sorted(counts_by_label.items()):
+        withheld.setdefault(cause, set()).update(counts)
+        if cause == "unanchored":
+            # The dedicated warning below names rsIDs left without any locus.
+            counts = {rsid: n for rsid, n in counts.items() if rsid not in anchor_only}
+            if not counts:
+                continue
         ids = sorted(counts)
         logger.warning(
             "Ensembl %s withheld %d %s on %s across %d rsID(s). Other loci are evaluated separately. "
@@ -379,6 +399,8 @@ def _asked(
         unreachable=sorted(unreachable),
         unanchored=unanchored,
         non_nucleotide=non_nucleotide,
+        withheld={key: sorted(ids - placed) for key, ids in sorted(withheld.items()) if ids - placed},
+        partial={key: sorted(ids & placed) for key, ids in sorted(withheld.items()) if ids & placed},
         mismatches=mismatches,
     )
     if write:
@@ -439,26 +461,29 @@ def _ask(
     return answers, unreachable
 
 
-_ANCHOR_REASON = "indel(s) whose anchor base could not be read"
+def _reason_label(reason: str, placement: SpeciesPlacement, *, only: bool) -> str:
+    if reason != "other_assembly":
+        return _SPECIES_REASON_LABELS[reason]
+    assemblies = placement.other_assemblies
+    suffix = " only" if only else ""
+    return f"rsID(s) mapped on {examples(assemblies)}{suffix} ({len(assemblies)} assembly names)"
 
 
 def _withheld_reasons(placement: SpeciesPlacement) -> dict[str, int]:
     """Count each cause independently of how many other loci survive or fail."""
     counts = {
-        "mapping(s) on a contig the assembly table does not name": placement.off_contig,
-        "mapping(s) on the reverse strand": placement.other_strand,
-        "substitution(s) whose reference base disagrees with the assembly": placement.ref_mismatch,
-        "substitution(s) whose reference base could not be read": placement.ref_unreadable,
-        "mapping(s) with no nucleotide allele": placement.non_nucleotide,
-        _ANCHOR_REASON: placement.unanchored,
+        "off_contig": placement.off_contig,
+        "other_strand": placement.other_strand,
+        "ref_mismatch": placement.ref_mismatch,
+        "ref_unreadable": placement.ref_unreadable,
+        "non_nucleotide": placement.non_nucleotide,
+        "unanchored": placement.unanchored,
     }
     if placement.other_assemblies:
         # The client records distinct foreign assemblies, not a count of foreign mappings.
-        suffix = "" if placement.loci or any(counts.values()) else " only"
-        assemblies = placement.other_assemblies
-        counts[f"rsID(s) mapped on {examples(assemblies)}{suffix} ({len(assemblies)} assembly names)"] = 1
+        counts["other_assembly"] = 1
     if not placement.loci and not any(counts.values()):
-        counts["rsID(s) with no mapping"] = 1
+        counts["no_mapping"] = 1
     return {reason: count for reason, count in counts.items() if count}
 
 
