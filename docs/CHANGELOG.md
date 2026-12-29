@@ -43,7 +43,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-28 — `v0.15.3`: format, compiler, enricher 0.15.3 (a patch, on `main`)
 
-**Cut on 2026-12-28** on `cut/0.15.3` off `main`. All three packages, for ten items: the nine small classes 0.15's reviews left
+**Cut on 2026-12-28** on `cut/0.15.3` off `main`, merged at `4ff43042`, **published** to PyPI on 2026-12-29 from `653ed3bb` (the
+lead, under D3; two docs-only commits after the merge), tag `v0.15.3`; the six files' SHA-256 match PyPI's. All three packages, for ten items: the nine small classes 0.15's reviews left
 (RM733 to RM740 and RM749) and RM765, which halves the CPU a `jdf1` pin costs from columns. Most are a value that was lost or
 passed without a word: a surplus cell, an unreadable variant, an edited licence, a resumed download with no `ETag`, a `~/` path.
 
@@ -60,7 +61,8 @@ passed without a word: a surplus cell, an unreadable variant, an edited licence,
   reading this then-unfilled line deselected as known red, and green on the commit that fills it). The red was two `assert`s
   RM736 left in shipped code, now a raised `TypeError`. The suite was not run whole again on the branch: the 36 test files that
   touch that module's surface were (1878 passed), with ruff, ruff format, the key type gate, mypy (234 files) and the strict docs
-  build, all green on the fixed tree. The cache-lane gates and CI (`ci.yml`, the whole suite) run at the merge commit, before the publish.
+  build, all green on the fixed tree. The 32 cache-lane gates and CI
+  (`ci.yml`, the whole suite on 3.13 and 3.14) green at `653ed3bb`.
 
 ## 2026-12-28 — RM765: computing a `jdf1` pin from columns takes less CPU time (a patch, for 0.15.3)
 
