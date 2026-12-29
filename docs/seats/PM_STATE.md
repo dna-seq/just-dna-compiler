@@ -1,14 +1,12 @@
-**Where it stands** (2026-12-27, 18:00). **0.15.0 is on PyPI**, all three packages: 40 items and both reviews' fixes.
-Next is 0.15.1, two fixes to CPIC drug advice, one of them a wrong-answer bug. Then 0.16, the next feature release,
-whose scope is being decided now.
+**Where it stands** (2026-12-29, 02:15). **0.15.3 is on PyPI**, all three packages: ten small fixes. Next is 0.16, the next
+feature release. Its build starts now; the lead expects its last planned piece about 2027-01-03.
 
 **Results**
-- ✅ 0.14.0 came out on 2026-12-25: a module can now be written for an animal species, not only for humans.
-- ✅ CPIC, the public drug-dosing guidelines, puts its own work in the public domain. We had recorded its parent site's
-  no-sale terms by mistake; 0.15 corrects it ([the terms as read](https://github.com/dna-seq/just-dna-compiler/blob/main/docs/probes/PGX_SOURCE_TERMS.md)).
-- ✅ GWAS Catalog files state an insertion or deletion the way 0.15 reads it: 215 of 215 that could be settled, from eight studies.
+- ✅ 0.15.1 fixed a wrong answer in CPIC drug advice: phenytoin's "avoid" for carriers of HLA-B\*15:02 was dropped, and the data file is republished.
+- ✅ An ancestry detector's reference panel can be a module: the tables are designed and agreed with just-vcf.
+- ✅ Article supplements: Europe PMC failed for 21 of 51 cited articles, PMC's open store has files for all 51. 0.16 reads that store first.
 
 **Next** (dates are estimates)
-1. Lead: 0.15.1, the two CPIC fixes (RM753, RM754), then the `cpic` data file rebuilt and republished the same day.
-2. Pm: 0.16's scope, with a survey of data sources worth adding; the maintainer picks.
-3. You: desk [#1328](https://github.com/fogbank-isles/desk/issues/1328), a short letter to EBI (default: nothing is sent).
+1. Lead: open 0.16 and build it, among it two tables of facts about a trait, how inherited it is and how common ([the design](https://github.com/dna-seq/just-dna-compiler/blob/main/docs/proposals/PROPOSAL_0_16.md)).
+2. You: desk [#1402](https://github.com/fogbank-isles/desk/issues/1402), may a module carry a table of reference people (default 2026-12-30: 0.16 goes without).
+3. You: desk [#1455](https://github.com/fogbank-isles/desk/issues/1455), AlphaMissense in modules (default 2026-12-31: no).
