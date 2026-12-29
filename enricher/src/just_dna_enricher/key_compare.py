@@ -267,6 +267,13 @@ class _RsidNumber(KeyCompare):
         return f'("{column}" IS NOT NULL AND NOT ({test}))' if negated else test
 
 
+def _declared_normalizer(compare: KeyCompare) -> Callable[[str], str]:
+    """The normalizer a derived predicate is written from; a declaration without one is a mistake here."""
+    if compare.normalize is None:
+        raise TypeError(f"{type(compare).__name__} derives its SQL from `normalize`, and none was declared")
+    return compare.normalize
+
+
 class _TraitIds(KeyCompare):
     """A Catalog cell is a list of structs. Only each member's ontology ID is a key."""
 
@@ -293,10 +300,10 @@ class _TraitIds(KeyCompare):
         # One key per struct. Upper-casing the entire ID and replacing every colon gives only
         # a superset: key_curie folds the prefix alone and preserves the accession verbatim.
         cell = f'"{column}"'
-        assert self.normalize is not None
-        whitespace, _, _ = _alphabet(self.normalize)
+        normalize = _declared_normalizer(self)
+        whitespace, _, _ = _alphabet(normalize)
         stated = f"list_filter({cell}, lambda trait: trim(trait.efo_id, {_literal(whitespace)}) <> '')"
-        key = _curie_sql("trait.efo_id", self.normalize)
+        key = _curie_sql("trait.efo_id", normalize)
         test = f"list_has_any(list_transform({stated}, lambda trait: {key}), ?::VARCHAR[])"
         return f"({cell} IS NOT NULL AND NOT ({test}))" if negated else test
 
@@ -317,15 +324,15 @@ class _GtexScope(KeyCompare):
 
     def predicate(self, column: str, *, negated: bool = False) -> str:
         cell = f'"{column}"'
-        assert self.normalize is not None
-        whitespace, delimiter, _ = _alphabet(self.normalize)
+        normalize = _declared_normalizer(self)
+        whitespace, delimiter, _ = _alphabet(normalize)
         trimmed = f"trim({cell}, {_literal(whitespace)})"
         if delimiter:
             text = f"split_part({trimmed}, {_literal(delimiter)}, 1)"
         else:
-            space = self.normalize("a  b")[1:-1]
+            space = normalize("a  b")[1:-1]
             text = f"regexp_replace({trimmed}, '[{whitespace}]+', {_literal(space)}, 'g')"
-        key = _case_sql(text, self.normalize, source=cell)
+        key = _case_sql(text, normalize, source=cell)
         # members skips a blank cell, but a stated version alone has the empty stable key.
         # Keep the blank test inside NOT so a blank (unlike NULL) answers a negated probe.
         test = f"({trimmed} <> '' AND {key} IN (SELECT unnest(?::VARCHAR[])))"

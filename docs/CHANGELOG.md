@@ -56,7 +56,11 @@ passed without a word: a surplus cell, an unreadable variant, an edited licence,
 - **Known issues:** INTEGRATION_0_15 § 3 stands. A `LICENSE.txt` edited while a snapshot publish runs can still go out under
   the old pin (RM766).
 - **Residuals:** RM766, from RM740. None from the other nine.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on the cut branch at 0dfa08e5 (15592 passed, 177 skipped, one red; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it). The red was two `assert`s
+  RM736 left in shipped code, now a raised `TypeError`. The suite was not run whole again on the branch: the 36 test files that
+  touch that module's surface were (1878 passed), with ruff, ruff format, the key type gate, mypy (234 files) and the strict docs
+  build, all green on the fixed tree. The cache-lane gates and CI (`ci.yml`, the whole suite) run at the merge commit, before the publish.
 
 ## 2026-12-28 — RM765: computing a `jdf1` pin from columns takes less CPU time (a patch, for 0.15.3)
 
