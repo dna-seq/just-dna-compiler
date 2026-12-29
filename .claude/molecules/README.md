@@ -30,7 +30,7 @@ Each release, when the `pypi` watcher says the version is out:
     B mol pour after-publish --var version=X.Y.Z --var minor=0_N --var commit=ON_MAIN --var built=BUILT_FROM --var dists=FOLDER
     B update RUN --title "After the publish of X.Y.Z"
 
-`commit` is the commit on `main` that brought the cut in, `built` the one the files were built from, both as full
+`commit` is the commit on `main` where the gates and CI passed (the merge, or a docs-only commit after it), `built` the one the files were built from, both as full
 40-character ids; they are the same when the files were built on `main`.
 
     # find the open run, after a reset
