@@ -1452,7 +1452,7 @@ def _validate_spec(
         # The extent rows against the variant rows they describe (RM688), over the rows the compile asks.
         # A refused extent table is its own finding; its surviving rows are not judged twice.
         if extent_rows and not extent_errors:
-            sv_errors, sv_warnings = check_sv_extents(extent_rows, resolved_variants)
+            sv_errors, sv_warnings = check_sv_extents(extent_rows, resolved_variants, haplotypes=haplotypes)
             all_errors.extend(sv_errors)
             all_warnings.extend(w for w in sv_warnings if w not in all_warnings)
         # The module's subjects over the resolved rows (RM362's one answer, RM367's view): the same call

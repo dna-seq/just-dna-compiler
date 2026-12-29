@@ -490,7 +490,9 @@ human study behind it, never here.
 
 ## sv_extents.csv
 
-**One row is one structural allele of a `variants.csv` row, and how exactly its paper placed it.** The row
+**One row describes how precisely a paper placed one structural allele.** The allele can appear in
+`variants.csv` or define a haplotype in `haplotypes.csv` (0.16, RM751). Several star alleles carrying
+the same deletion at the same site share one extent. The row
 names its variant as `variants.csv` does (`rsid`, or `chrom` with `start`) and the allele by its token with
 its length, `<DEL:1500>`. Variant and allele are the key: a row with `alts=<DEL:5>,<DUP:9>` has two
 extents, and two deletions of different lengths at one position are two rows. A row that states nothing
@@ -509,11 +511,11 @@ And a module-level tolerance would let one row mean two things in two modules, s
 default rule (SCHEMAS.md, *When a sample's structural call is the row's allele*) and this table is where a
 paper's own precision overrides it.
 
-**The symptom when it is wrong.** An extent row whose allele no `variants.csv` row carries at that variant
+**The symptom when it is wrong.** An extent row whose allele neither table carries at that variant
 describes nothing the module matches, and draws `sv_extent_describes_nothing`: usually the length in the
-token differs from the variant row's `alts` (`<DEL:1500>` against `<DEL:1550>`), or the row names the
-padding base one off. The parquet beside it carries the described row's `variant_key` and place, empty when
-none or several rows match, so an empty `variant_key` there is the same finding read off the artifact.
+token differs from the variant's `alts` or the haplotype's `allele` (`<DEL:1500>` against `<DEL:1550>`),
+or the row names the padding base one off. The parquet carries the described site's `variant_key` and
+place. They also stay empty when matching rows disagree on the key or place.
 
 ## heritability.csv
 

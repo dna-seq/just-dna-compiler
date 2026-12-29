@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM751: structural extents can describe haplotype alleles (a minor, for 0.16)
+
+An `sv_extents.csv` row can give the tolerance for a symbolic `haplotypes.csv` allele.
+Several star alleles can share it. Validation and compilation check the resolved site,
+and a consumer can join the extent to the defining allele in `haplotypes.parquet`.
+
+## 2026-12-29 — RM747: an ALT edit invalidates a verdict on a spelled allele (a minor, for 0.16)
+
+The enricher records the whole sorted ALT list with each new verdict that has one. Editing
+`A>AT` to `A>ATT` can no longer carry agreement over to the longer insertion. Older keys
+without an ALT still work for spelled alleles. Run `enrich --rederive` to judge them afresh.
+
 ## 2026-12-29 — RM748: `spec_tables` refuses a spec that will not load (a minor, for 0.16)
 
 `content_signature` has raised `SpecError` on a missing, unreadable or invalid `module_spec.yaml` since 0.15. `spec_tables`, which returns the

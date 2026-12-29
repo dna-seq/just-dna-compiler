@@ -2040,15 +2040,18 @@ substitution); `--rederive` called the respelling a source change whenever a row
   in a repeat needs a matching spelling from `indel_spellings`. A lengthless `<DEL>` or a different
   length at the same anchor leaves the verdict `undecided`, since a caller may estimate the length.
   Run `enrich --rederive` to refresh an earlier verdict or after editing the length alone.
-  The length is outside `judged_coordinate`, so the compiler can still apply the previous verdict.
+  Since 0.15 the length is part of `judged_coordinate`.
 - **Recorded per row**, `resolution.csv` `authored_event`
   (`VALID_AUTHORED_EVENT_VERDICTS`: `same_event` / `different_event` / `undecided`), on every locus
   written for a subject that authored a coordinate whose `chrom`, `start` or authored `ref` differs from
   the locus's, beside `judged_coordinate`, the coordinate judged (`authored_coordinate_key`): the key is
   the subject's, so the compiler applies the verdict only to a row still authoring that coordinate.
-  Since 0.15 (RM747), `events.authored_event` passes the authored `alts` to the key helper. If any
-  ALT is symbolic, the key includes the whole list because any member can establish agreement.
-  Run `enrich --rederive` after editing the length or to refresh a 0.14.4 symbolic verdict. Empty
+  `events.authored_event` passes the authored `alts` to the key helper. The key includes the whole
+  sorted list because any member can establish agreement (RM747, symbolic lists since 0.15, all
+  stated lists since 0.16). Changing `A>AT` to `A>ATT` invalidates a verdict that recorded `AT`.
+  Ordinary enrichment keeps a covered row exactly as judged, including an older key without ALTs.
+  Use `enrich --rederive` to bind those rows or refresh an edited claim. A fresh verdict still
+  depends on what the reference supports. Empty
   where the spellings agree (the compiler sees that on its own) and on a row written before 0.8. A row, not `verification.json`: the record is rewritten per run over the subjects that run
   asked, and merge-not-clobber keeps a row's verdict beside the row it judges. Not `placement_verdict`:
   that is who else places the rsID, this is whether the module's own cells name the answer (P5).

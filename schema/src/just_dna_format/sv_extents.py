@@ -1,7 +1,7 @@
 """The structural-variant extent table, `sv_extents.csv` (0.15, RM688), and the rule for when one sample's
 structural call is a module row's variant.
 
-A `variants.csv` row can name a structural allele with its length in the token (`<DEL:1500>`, RM5). A
+A `variants.csv` or `haplotypes.csv` row can name a structural allele with its length in the token (`<DEL:1500>`, RM5). A
 deletion in a person's file rarely has the start and length a paper states, so without a stated rule
 every consumer invents one and one module gives different answers in two apps. Two things close that:
 
@@ -116,7 +116,7 @@ class SvExtentRow(AuthoredModel):
     """One row of `sv_extents.csv`: how exactly a paper placed one structural allele, and whether a
     larger call covering it counts.
 
-    The variant is named as on `variants.csv` (`rsid`, or `chrom` with `start`) and the allele is the
+    The variant is named as on `variants.csv` or `haplotypes.csv` (`rsid`, or `chrom` with `start`) and the allele is the
     symbolic token with its length. The key is the variant and the allele, so two deletions of different
     lengths at one position are two rows. Every range is optional; a row stating none of them and no
     `contained_counts` says nothing and is refused.
@@ -144,19 +144,19 @@ class SvExtentRow(AuthoredModel):
     rsid: str | None = Field(
         default=None,
         json_schema_extra=since("0.15.0"),
-        description="dbSNP identifier of the variant, as on its `variants.csv` row. Or name it by chrom + start.",
+        description="dbSNP identifier of the variant, as on its variant or haplotype row. Or name it by chrom + start.",
     )
     chrom: ChromCell = Field(
         default=None,
         json_schema_extra=since("0.15.0"),
-        description="Chromosome of the variant, as on its `variants.csv` row. A 'chr' prefix is folded away.",
+        description="Chromosome of the variant, as on its variant or haplotype row. A 'chr' prefix is folded away.",
     )
     start: int | None = Field(
         default=None,
         ge=0,
         json_schema_extra=since("0.15.0"),
         description=(
-            "VCF POS of the variant, as on its `variants.csv` row: the padding base before the event, so "
+            "VCF POS of the variant, as on its variant or haplotype row: the padding base before the event, so "
             "the first affected base is start + 1"
         ),
     )
@@ -164,7 +164,7 @@ class SvExtentRow(AuthoredModel):
         json_schema_extra=since("0.15.0"),
         description=(
             "The symbolic allele this extent describes, with its length, as the variant row states it in "
-            "`alts`, `genotype` or `effect_allele`, e.g. <DEL:1500>"
+            "`alts`, `genotype` or `effect_allele` or the haplotype states it in `allele`, e.g. <DEL:1500>"
         ),
     )
     start_min: int | None = Field(

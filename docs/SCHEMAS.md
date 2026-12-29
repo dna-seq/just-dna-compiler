@@ -175,7 +175,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `model_organisms.csv` | `model_organisms.ModelOrganismRow` | model-organism lifespan evidence about a human gene (0.8, RM335) — annotation only, never a lead table |
 | `heritability.csv` | `trait_facts.HeritabilityRow` | a share, range, limit or stated absence for a trait (0.16, RM648) |
 | `condition_facts.csv` | `trait_facts.ConditionFactRow` | one population figure or stated absence for a condition (0.16, RM763) |
-| `sv_extents.csv` | `sv_extents.SvExtentRow` | how exactly a paper placed one structural allele of a `variants.csv` row, and whether a larger call covering it counts (0.15, RM688) — never a lead table |
+| `sv_extents.csv` | `sv_extents.SvExtentRow` | how exactly a paper placed one structural allele in `variants.csv` or `haplotypes.csv`, and whether a larger call covering it counts (0.15, RM688) — never a lead table |
 | `ancestry_markers.csv` | `ancestry_panel.AncestryMarkerRow` | one reference site per `chrom`, `start` |
 | `ancestry_groups.csv` | `ancestry_panel.AncestryGroupRow` | group labels keyed by `population_index` |
 | `ancestry_parameters.csv` | `ancestry_panel.AncestryParameterRow` | fitted values keyed by `method`, `parameter` |
@@ -723,9 +723,9 @@ a matching duplication unknown because its row states more. The numbers are name
 because a per-module tolerance would give one row two meanings in two modules.
 
 **`sv_extents.csv` replaces a part of the rule with the paper's own precision.** `SvExtentRow` names the
-variant as `variants.csv` does (`rsid`, or `chrom` + `start`) and the allele by its token (`allele`, e.g.
-`<DEL:1500>`, written as the variant row states it); variant and allele are the key, and the key folds the
-allele's case. `start_min`/`start_max` is the range
+variant by `rsid` or `chrom` + `start` and the allele by its token (e.g. `<DEL:1500>`). Since 0.16 (RM751)
+the token can also come from the defining `allele` in `haplotypes.csv`. Several haplotypes and a
+`variants.csv` row can share one extent. The key folds the allele's case. `start_min`/`start_max` is the range
 the paper gives for `start` and `length_min`/`length_max` the range for the length, each both-or-neither; the
 call must fall inside a stated range after its own `cipos`/`ciend` widen it. For `INS` each range replaces its
 own default part. For `DEL`/`DUP`/`INV` both ranges together replace step 3. With one range alone, the call
@@ -745,8 +745,8 @@ range; min above max; a range that leaves out the row's own `start` or the token
 `rsid`, one not stating both `chrom` and `start`, it is the described variant row's `start`, checked by the compiler); for a row matched by `rsid`, a lone `start` that is no start of the variant its rsID names (the compiler, `sv_extent_start_contradicts_variant`: a lone `start` places nothing, and one that agrees is valid), and a lone `chrom` naming no chromosome of it (`sv_extent_chrom_contradicts_variant`, the same reading); a row stating nothing
 beyond its key (`REQUIRED_ANY_OF` spells that as six groups: the variant, and one of `contained_counts`, the
 start range or the length range). **Warned** (`sv_extent_describes_nothing`, both modes): an extent whose allele no
-`variants.csv` row carries at that variant. Only `variants.csv` rows are described for now; `haplotypes.csv`
-(CYP2D6 `*5`) and RM65's copy-number rows can join under the same key later.
+`variants.csv` or `haplotypes.csv` row carries at that variant. Copy-number rows have no site to
+describe (RM65).
 
 ## Row models — key fields
 
@@ -3178,9 +3178,11 @@ are compiler-filled `pl.List(RESOLUTION_LOCUS_DTYPE)` in `locus_index` order. Ne
   anchor). Written only where the authored `chrom`, `start` or `ref` differs from the row's; empty where
   they agree, and on a row written before 0.8. **`judged_coordinate`** beside it (a pair: both or
   neither) is the coordinate judged. `authored_coordinate_key(chrom, start, ref, alts=None)` gives
-  `chrom:start[:ref]` (the contig empty for a half coordinate). Since 0.15 (RM747), if any ALT is symbolic,
-  the key is `chrom:start:ref:alts`, with each comma-separated ALT trimmed and uppercased, the list sorted (a reordered list is the same claim, as in `derive_variant_key`).
-  Any member can establish agreement. Omitting `alts` or passing only spelled alleles keeps the old key.
+  `chrom:start[:ref]` without ALTs (the contig empty for a half coordinate). With ALTs it gives
+  `chrom:start:ref:alts`, since 0.15 for lists containing a symbolic allele and since 0.16 for spelled
+  alleles too (RM747). Each comma-separated member is trimmed and uppercased and the list sorted.
+  Any member can establish agreement. Reordering leaves the claim unchanged. An older record with
+  the coordinate alone still applies to a spelled row at that coordinate, even after an ALT edit.
   The compiler reads `same_event` as agreement only for a row still authoring that key and judges nothing
   itself (P2). Unlike the two verdicts above, **reverse carries it**: the parquets'
   `resolution_loci` struct has both fields, so the second lap reads the verdict the first did.

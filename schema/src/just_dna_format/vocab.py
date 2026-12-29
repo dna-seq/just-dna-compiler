@@ -1884,7 +1884,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "trait_category_unused",  # no annotation row uses the report section
         "condition_source_terms_unknown",  # no commercial verdict for a named condition source
         # ── structural-variant extents (sv_extents.csv, 0.15, RM688) ──
-        "sv_extent_describes_nothing",  # an extent row whose allele no variants.csv row carries at that variant
+        "sv_extent_describes_nothing",  # an extent row whose allele no variant or haplotype row carries at that variant
         # ── keys (RM543, D9) ──
         "duplicate_row_by_spelling",  # two rows of a pre-0.8 table that are one key spelled two ways; refused at 1.0
         # ── verification and closure ──
