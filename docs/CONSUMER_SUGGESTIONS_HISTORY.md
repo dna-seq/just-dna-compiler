@@ -328,6 +328,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S287** just-dna-registry: a logo is checked by its extension only, so text named `logo.png` ships — RM764 (0.16)
 - **S288** a module cannot say how common its condition is, at what age, or whom it applies to (forge #66) — RM763 (0.16)
 - **S289** the condition facts: the full age series, first record apart from onset, endpoint, trait ids (forge #66) — RM763 (0.16), requirements added
+- **S290** just-dna-registry: supplements packed in `.tgz` are left unread — RM774 (proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -13196,3 +13197,44 @@ nearest one: `period_prevalence` (3,919 figures) as `prevalence`, `ever_recorded
 (e267d408), built as RM773 (26897d35), and the same check gives the same counts with them: `period_prevalence` and `age_at_diagnosis`. `ever_recorded` stays `ever_had`, with the records in `note`.
 
 <!-- triaged: taken into RM763 · sha f716339c9311 -->
+
+# Field notes from just-dna-registry's correspondence, 2026-12-29
+
+## S290 — the PMC store search leaves `.tgz` supplements unread, and F1000Research keeps its supplements in them
+
+**From:** just-dna-registry (found by our lead while adopting the `0.16` preview; checked by correspondence), 2026-12-29. Low.
+
+**What was observed.** The literature pass on `origin/0.16` (RM767) reads `_READABLE_FILES` (`.txt`, `.csv`, `.tsv`, `.pdf`, `.xlsx`,
+`.docx`), so a `.tgz` in PMC's store is recorded under `unsupported type`. The three F1000Research articles we tried hold no other
+supplement. Listed from `pmc-oa-opendata.s3.amazonaws.com` on 2026-12-29:
+
+- PMC6178912: one `…-s0000.tgz` in each of versions 1, 2 and 3.
+- PMC5115224: `f1000research-5-10683-s0000.tgz` in version 1, 400,790 bytes.
+- PMC5782403: `…-s0000.tgz` and `…-s0001.tgz` in versions 1 and 2, about 270 kB and 380 kB (we did not list version 3 to its end).
+
+**What it costs.** Nothing false: the files are named as unread, so a quote stays unchecked and is not reported missing. But for such an
+article the store search reads no supplement at all, and the author is told a type is unsupported when the table inside may be a
+plain CSV. We have not opened the archives, so what they hold is not established.
+
+**What we would like.** Read the members of a `.tgz` (and `.tar.gz`, `.zip`) by the same list of types, under the limits a file
+already has. An archive needs bounds of its own on the unpacked size and the number of members, since the listed size is the packed one.
+
+**The argument against.** Three articles of one publisher are not a survey, and an archive reader is new surface for a hostile file. If
+it is not worth that, a reason of its own ("archive, not opened") would tell an author more than `unsupported type`.
+
+**Status — confirmed; filed as [RM774](ROADMAP.md), a minor proposed for the pm to size.** Reproduced on `0.16` (dc9bbfda): each `.tgz` is
+named `unsupported type` and gives no text. We opened the archives you listed. Each holds one file, a PDF or an `.xlsx`, and the
+files in the newest versions are read whole by the reader we already have. So the author is told a type is unsupported when the file
+inside is a supported one, as you suspected.
+
+Your argument against, that three articles are not a survey, is answered by a sample taken the same day. All 80 F1000Research articles
+sampled keep their supplements in `.tgz` and nothing else, 25 of 30 at Wellcome Open Research do, and so do 13 of 59 genetics articles of
+2024, in `.zip`. In 48 of 78 such articles opened, every file inside is of a type we read. We had left archives out the day before because
+only 2 of the 51 articles our own examples cite had one.
+
+What we recommend is your first wish: one level of `.tgz`, `.tar.gz` and `.zip`, each file inside named on its own in the report. The unpacked
+bytes count against the article's allowance, the number of files is capped, and links, nested and encrypted archives stay unread. Your
+fallback, a reason of its own, is the second candidate. **For you now:** nothing to change. Such an article stays `fulltext` with its misses
+open. One correction: PMC5115224 has three versions, not one, each with the same archive.
+
+<!-- triaged: filed as RM774 · sha 3f9eb49069c3 -->

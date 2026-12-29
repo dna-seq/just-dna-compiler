@@ -54,27 +54,3 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
-
-# Field notes from just-dna-registry's correspondence, 2026-12-29
-
-## S290 — the PMC store search leaves `.tgz` supplements unread, and F1000Research keeps its supplements in them
-
-**From:** just-dna-registry (found by our lead while adopting the `0.16` preview; checked by correspondence), 2026-12-29. Low.
-
-**What was observed.** The literature pass on `origin/0.16` (RM767) reads `_READABLE_FILES` (`.txt`, `.csv`, `.tsv`, `.pdf`, `.xlsx`,
-`.docx`), so a `.tgz` in PMC's store is recorded under `unsupported type`. The three F1000Research articles we tried hold no other
-supplement. Listed from `pmc-oa-opendata.s3.amazonaws.com` on 2026-12-29:
-
-- PMC6178912: one `…-s0000.tgz` in each of versions 1, 2 and 3.
-- PMC5115224: `f1000research-5-10683-s0000.tgz` in version 1, 400,790 bytes.
-- PMC5782403: `…-s0000.tgz` and `…-s0001.tgz` in versions 1 and 2, about 270 kB and 380 kB (we did not list version 3 to its end).
-
-**What it costs.** Nothing false: the files are named as unread, so a quote stays unchecked and is not reported missing. But for such an
-article the store search reads no supplement at all, and the author is told a type is unsupported when the table inside may be a
-plain CSV. We have not opened the archives, so what they hold is not established.
-
-**What we would like.** Read the members of a `.tgz` (and `.tar.gz`, `.zip`) by the same list of types, under the limits a file
-already has. An archive needs bounds of its own on the unpacked size and the number of members, since the listed size is the packed one.
-
-**The argument against.** Three articles of one publisher are not a survey, and an archive reader is new surface for a hostile file. If
-it is not worth that, a reason of its own ("archive, not opened") would tell an author more than `unsupported type`.

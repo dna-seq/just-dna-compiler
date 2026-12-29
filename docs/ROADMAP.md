@@ -2942,6 +2942,50 @@ reverse; both down; an empty file. A live test under the network marker.
 
 **Residuals** none yet.
 
+## RM774 — a supplement packed in `.tgz` or `.zip` is left unread, and some publishers pack every one, so their articles are never searched
+
+**Severity** low · **Status** open — **a minor, proposed** (S290, just-dna-registry's correspondence, 2026-12-29, for the pm to size) · **Owner** enricher (`literature`, `_SupplementReport`) · *related* RM670, RM767, `@quote-attestation`, `@unreachable-not-absent`
+
+**What happens.** `_SupplementReport._read` looks a file's suffix up in `_READABLE_FILES`, and an archive is not in it. Reproduced on
+`0.16` (dc9bbfda) with the reporter's three articles: each `.tgz` is `unsupported type` and gives no text. Each holds one file, a PDF or an
+`.xlsx`, and one file from each of the four archives of the newest versions, handed to the same reader, is read whole. Nothing false is
+reported: the article stays `fulltext` and its misses stay open.
+
+**Why RM670's decision is worth a second look.** It left nested archives unread because 2 of the 51 articles our examples cite had one.
+That count is right for those articles and does not describe other publishers. Sampled 2026-12-29 from PMC's open store, the first
+results of a Europe PMC search for open-access articles with supplements, so a sample and not a survey:
+
+| Articles | with supplement files | with nothing but archives |
+|---|---|---|
+| F1000Research | 80 | 80 |
+| Wellcome Open Research | 30 | 25 |
+| association or genotype, 2024 | 59 | 13 |
+| the same, 2012, 2016 and 2020 | 171 | 2 |
+
+Opened, for 78 such articles (up to six archives each, newest version): in 48 every file is of a type already read, in 65 at least one is.
+Most archives hold a single file (155 of 165 opened), 13 hold another archive, and the most one grew was 32 times.
+
+**Candidates.**
+
+1. **(recommended) Read one level of `.tgz`, `.tar.gz` and `.zip`** by the same list of types, with the standard library and nothing written
+   to disk. Each file inside is a supplement of its own in the report, named `ARCHIVE/MEMBER`. Its bounds: every unpacked byte counts against the
+   article's allowance (100 MB), read as a stream, since a tar's own list is only known by unpacking it; a cap on the number of files; regular files
+   only, never a link or a device; an encrypted or broken archive is unreadable, and an archive inside an archive stays unread.
+2. **A reason of its own** ("archive, not opened") and no reader, the reporter's fallback. It tells the author what to open by hand, and
+   the articles above stay unsearched.
+
+**Where.** Both routes meet in `_read`, so an archive inside Europe PMC's own ZIP is covered as well. It is a new ability, so a minor;
+the reader it extends is unpublished until 0.16.
+
+**Not measured.** How many real quote misses this settles, as for RM670 and RM767.
+
+**Tests.** A one-file and a many-file archive of each kind; a readable file beside an unreadable one; a file that unpacks past the
+allowance; a link, a nested archive, an encrypted ZIP and a truncated one, each named as unread; the count cap; a hit inside an archive.
+
+**Evidence** outside the repository: `/data/just-dna-repro/s290/`.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
