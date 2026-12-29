@@ -574,3 +574,23 @@ owner of reference data its consumers now hold as local files, including its ref
 a frequency table with no `variants.csv`, and whether `FrequencyRow`'s AC/AN can hold a panel that publishes
 frequencies alone. If the latter fails, the item is a table kind of its own rather than the earlier default's
 key widening. Desk #1383's items 2, 3 and 4 stay open.
+
+## D43 — a module may carry published reference people; "sample" means what is being annotated (2026-12-29)
+
+The person, answering desk [#1402](https://github.com/fogbank-isles/desk/issues/1402) with its option 1: "Cohort data
+(frequencies), group data, can be a part of annotation data. Reference people... well, as long as it is reference. Sample
+is what's being annotated."
+
+**Decided:** a module may carry a table of published reference people, in a table of its own: a sample ID, the population and
+the position on the axes, no genotypes. So RM762, the PCA half of the ancestry panels, is in 0.16 as one item. It completes
+[D42](#d42--a-module-may-carry-a-detectors-reference-panel-the-detecting-code-never-joins-it-2026-12-27).
+
+**The line it draws:** "no sample data" means nothing about the genome being annotated. Data about a cohort, a group or a
+reference person is annotation, as long as it is reference. A later request for per-person data is read against that line.
+
+**Why:** the spread inside a group is what tells whether a genome belongs to it or is only closest to it, and group averages
+lose that.
+
+**Rejected:** the variant tables alone (the question's default), which leaves just-vcf shipping the people's half itself, so
+the two halves can drift apart. **Cost, accepted:** the format carries per-person rows for the first time, about people
+recruited by research projects, so each panel's terms are read for that use before it is published.

@@ -2,8 +2,7 @@
 
 **Status: open, 2026-12-28, by the pm.** The design behind [D42](../DECISIONS.md) ("a module may carry a detector's
 reference panel; the detecting code never joins it"). §§ 1 to 7 cover the ancestry half of 0.16, § 8 the two tables of facts about a trait
-(RM648, RM763); the minor's other items have their own entries. § 5 waits on the person ([desk #1402](https://github.com/fogbank-isles/desk/issues/1402), its
-default 2026-12-30). Facts marked *measured* were run on 2026-12-27 or 2026-12-28.
+(RM648, RM763); the minor's other items have their own entries. § 5 was decided by the person on 2026-12-29 ([D43](../DECISIONS.md)). Facts marked *measured* were run on 2026-12-27 or 2026-12-28.
 
 **What a user gets from §§ 1 to 7.** An ancestry panel is a list of places in the genome with how common each allele is in each
 population. just-vcf and just-dna-lite each keep such panels as local files. As a module, a panel gains a version, a

@@ -2774,16 +2774,15 @@ a table without a reader is what D42 rejected.
 
 ## RM762 — a PCA ancestry panel has no carrier: per-axis loadings, the axes' own numbers, and the reference people a genome is compared with
 
-**Severity** low · **Status** open — **a minor, undecided: blocked by [desk #1402](https://github.com/fogbank-isles/desk/issues/1402), default 2026-12-30** ([D42](DECISIONS.md)'s second half; designed by the pm, 2026-12-28) · **Owner** format, compiler · *related* RM761
+**Severity** low · **Status** open — **a minor, decided: 0.16** ([D43](DECISIONS.md), 2026-12-29, completing D42; designed by the pm) · **Owner** format, compiler · *related* RM761
 
 **What it is.** A PCA panel places a genome on 16 to 40 axes and compares it with reference people's positions there. It
 needs one number per site and axis, a few numbers per axis, and a row per reference person.
-[PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 5 has the shape: `ancestry_loadings.csv`, `ancestry_axes.csv`, and the
-people's table only on the person's word.
+[PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 5 has the shape: `ancestry_loadings.csv`, `ancestry_axes.csv` and the
+people's table.
 
-**What decides it.** Whether a module may carry rows about published reference people is the person's question, #1402. On a
-yes, the three tables are one item for 0.16. On a no, or by default, the pm recommends that the loadings wait too: the
-panels small enough to compile cannot be used without the people, and a published table cannot be withdrawn.
+**Decided 2026-12-29 ([D43](DECISIONS.md)).** A module may carry rows about published reference people, in a table of its own, so
+the three tables are one item. Each panel's terms are read for that use before it is published.
 
 **Residuals** none yet.
 
