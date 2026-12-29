@@ -1,35 +1,39 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-29 22:01 UTC; previously 2026-12-29 21:45 UTC; previously 2026-12-29 19:50 UTC; previously 2026-12-29 18:30 UTC; previously 2026-12-27 21:02 UTC; previously 2026-12-27 17:10 UTC; previously 2026-12-27 06:45 UTC; previously 2026-12-27 05:35 UTC; previously 2026-12-27 04:21 UTC; previously 2026-12-27 03:18 UTC; previously 2026-12-27 01:57 UTC; previously 2026-12-27 01:27 UTC; previously 2026-12-27 00:33 UTC; previously 2026-12-26 23:35 UTC; previously 19:25 UTC; previously 04:05 UTC; previously 03:30 UTC; previously 03:05 UTC; previously 02:25 UTC; previously 01:42 UTC; previously 01:37 UTC; previously 01:29 UTC; previously 01:20 UTC; previously 01:07 UTC; previously 2026-12-25 23:45 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-29 22:40 UTC; previously 2026-12-29 22:01 UTC; previously 2026-12-29 21:45 UTC; previously 2026-12-29 19:50 UTC; previously 2026-12-29 18:30 UTC; previously 2026-12-27 21:02 UTC; previously 2026-12-27 17:10 UTC; previously 2026-12-27 06:45 UTC; previously 2026-12-27 05:35 UTC; previously 2026-12-27 04:21 UTC; previously 2026-12-27 03:18 UTC; previously 2026-12-27 01:57 UTC; previously 2026-12-27 01:27 UTC; previously 2026-12-27 00:33 UTC; previously 2026-12-26 23:35 UTC; previously 19:25 UTC; previously 04:05 UTC; previously 03:30 UTC; previously 03:05 UTC; previously 02:25 UTC; previously 01:42 UTC; previously 01:37 UTC; previously 01:29 UTC; previously 01:20 UTC; previously 01:07 UTC; previously 2026-12-25 23:45 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State 2026-12-29 ~22:45 CET. 0.15.3 is closed. Every decided 0.16 item is on the branch or in a running build.**
+**State 2026-12-29 ~23:40 CET. 0.15.3 is closed. 0.16's CI is green but for what the builds still owe.**
 
-1. **0.16** (worktree `.worktrees/016`, tip d7883652, pushed; ETA of the last planned merge 2026-12-31, was 2027-01-03). **On the branch:** RM741, RM742, RM743, RM764, RM767, RM670, RM752
+1. **0.16** (worktree `.worktrees/016`, tip 1ff03651, pushed; ETA of the last planned merge 2026-12-31). **On the branch:** RM741, RM742, RM743, RM764, RM767, RM670, RM752
    part 2, RM748, RM746, RM750, RM648, RM763, RM771's part, RM773, RM761, RM762, RM757, RM768, RM770, RM744, RM745, RM755, RM747, RM751, RM732 part 2. `format` and `compiler` are 0.16.0 there.
-   **CI:** run 52610568544 at dc9bbfda came back **failure**, on two tests and nothing else (16,195 passed): the module map had no row for RM744's `_source_loci`, and the
-   client-exception roster still named `_base` where RM745 moved the withhold to `_read_span`. Both were the record lagging the code, both fixed in d7883652, pushed, and
-   **run 52619276793 is CI at that tip** — read its `conclusion`. The last whole run before it (65959520) had 11 failures, all fixed since.
-2. **The Codex builds: `016-enr2` ended exit 0 at ~21:52 UTC and is UNREVIEWED (19 files uncommitted in its worktree, the report in `out-enr2/codex-build.txt`); the other two still run.**
-   Its own residual line: the branch moved 25 commits under it, overlapping six documentation files, so merge the target in first (#642).
-   All three (briefs and outputs in the scratchpad of session 2105805c): `016-enr2` (RM731, RM660, RM674; `ienr2.md`, `out-enr2/`), `016-rm653` (part 3, `auc` per class; `i653.md`,
-   `out-653/`), `016-rm774` (archives; `i774.md`, `out-774/`). For each: read the diff, take out what is more than the design asks, `uv run --no-sync mypy`, commit, merge into `.worktrees/016`
-   (diff3 and `.claude/keep-both.py`, then add up the totals: parquet names, error and warning codes), guard tests in two halves (about 5 to 15 min), push, CI. RM674's build may leave a measuring script for me to run on the real snapshots.
-3. **Mine still:** RM761's gnomAD reference example (needs the network; PROPOSAL_0_16 § 7 point 2; no real people in it). Then the upgrade note whole, the preview (step 6), the review rounds.
-   **Not yet:** RM683 part 2 (the person, default 2026-12-30). Parked: RM769, the rest of RM771, RM653 part 1. To size, the pm: RM772. RM761 and RM762 leave at the cut if just-vcf 0.4.0's scope has not taken their reader.
-   Asked of the person in chat, not a desk question (nothing waits on it): may CLAUDE.md's "no sample data" line say what D43 decided. Unanswered: do not edit it.
-4. The kit pin is v0.8.29 (vendored triage tools equal); v0.8.30 is held for the batch of 2026-12-30 18:40 CET, and this session loads 0.8.30 already.
+   **CI run 52619276793 at d7883652 failed on exactly one test of 16,212**: `rs334_dosage` was edited after it was closed, because RM732 part 2 gave its `score_references.csv`
+   an `ancestry` cell and left the closure over the old bytes. `close` re-run and committed (2bbbe0f6); `test_closure.py` 44 passed and the two other tests naming that example 22 passed.
+   **1ff03651** writes RM772's parking (the pm, 656439981) into its entry, its RM_TOC row and the gate audit, and brings `docs/index.md:8` and `docs/COMPILER.md:791` in line with D43.
+2. **The Codex builds.** `016-enr2` (RM731, RM660, RM674) is **read, committed (b2098577) and merged with the target (4bef2087), but not yet merged into `0.16`.** Ruff, format, mypy and the
+   key-type gate are green on the merged tree; its touched tests and the preamble's guard set were running past 490 and 2,448 passed with no failure when the session ended, in
+   `/tmp/claude-1000/s/213044505571/scratchpad/enr2-{touched,guards}.log`, and the landing message is `enr2-merge.md` beside them. `016-rm653` (part 3) and `016-rm774` (archives) were still
+   running, uncommitted in their worktrees, reports in `…/2105805c-…/scratchpad/out-653/`, `out-774/`. Merge the target into each first (#642).
+   **RM674's shape, checked:** the split loci reach `source_loci` through `_wider_answer`, which compares places (chrom, start) only, so the split does not touch it.
+3. **Mine still:** RM761's gnomAD reference example is **started**: `scripts/build-ancestry-example.py` (new, ruff and mypy clean) and
+   `reference_examples/gnomad_ancestry_panel/{module_spec.yaml,licensing.csv,README.md}`, all **untracked on purpose** — an example that does not compile turns the reference-example walk red.
+   Its first run found a defect in its own rule (45 markers, largest pairwise F_ST 0.002: Ensembl's variation set is mostly rare, and F_ST between two tiny frequencies is noise), so the rule
+   now drops a site whose minor allele is under `--min-frequency` before any F_ST. A wider run is **detached** into `data/interim/ancestry-probe2` (log `panel2.log`), about 30 minutes.
+   Then the upgrade note whole, the preview (step 6), the review rounds. **Not yet:** RM683 part 2 (the person, default 2026-12-30). Parked: RM769, RM772, the rest of RM771, RM653 part 1.
+   RM761 and RM762 leave at the cut if just-vcf 0.4.0's scope has not taken their reader.
+   Asked of the person in chat, not a desk question (nothing waits on it): may **`CLAUDE.md`'s** "no sample data" line say what D43 decided. Unanswered: do not edit that one. The two guide
+   sentences are a different matter and are done: a guide states no rule of its own, so a stale one is brought in line (1ff03651).
+4. The kit pin is v0.8.29 (vendored triage tools equal); v0.8.30 is held for the batch of 2026-12-30 18:40 CET.
    october's disk: unused `.venv` are deleted on the person's word (656413351); a missing one is re-made as `codex-build.sh prepare` does, with `--all-packages` and the `supplements` extra (without it mypy misses `pypdf`).
-5. **Lessons.** A seat's `[skip ci]` push from the shared checkout can carry an unpushed merge up with no CI: ask for the hold before the merge commit, and
+5. **Lessons.** **A reference example is re-closed in the same commit that edits it** — `close` writes the closure over the authored bytes, and RM732 part 2 cost 0.16 a CI run by not doing it.
+   A seat's `[skip ci]` push from the shared checkout can carry an unpushed merge up with no CI: ask for the hold before the merge commit, and
    start CI by `gh workflow run ci.yml --ref main` when it happens. A warning text built from parts breaks the scenario corpus's whole-literal quote: run
    `test_feature_corpus.py` with any reworded text. Never `git add .`, `-N` included: the classifier refuses it, rightly. A local venv on 3.14 hides a missing
    import in an annotation that 3.13 refuses: run ruff first. To do, `unattended`: the `**State:** … · **Owner:** …` line under each open
    ROADMAP item, for the kit's plan mirror (655936329; tell agents-kit/lead when most have it). `test_new_public_names.py` reads git's state: it fails in the middle
-   of a merge and passes once the merge is committed.
-   A new model, column or module also needs `test_first_seen`, `test_identity_spelling`, `test_workspace_versions`, `test_uncarried_files` (in the brief's guard list now). Join a check to the push with
-   `&&`: a red mypy did not stop one. Long tests go in two halves at `-n 2`.
+   of a merge and passes once the merge is committed. **Never `uptime`:** the forge gate refuses it (D255) and my own line already said so.
 
 **Lessons of 0.15.2:** act on an acceptance's end in the turn that reports it (its red sat from 06:25 to 15:20 CET). An entry moved to
 ROADMAP_HISTORY takes its bare `#rmNNN` links along: run `test_doc_links.py` after the move, before acceptance. Never put a script that writes
