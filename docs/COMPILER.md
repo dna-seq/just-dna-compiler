@@ -2524,6 +2524,14 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,
   `sidecar_spelling_deprecated`, `module_version_coerced`, `panel_block_deprecated`,
   `panel_unmatched_not_requested`, `panel_unmatched_has_rows`, `log_file_not_shipped`
+- **Logo** — `logo_magic_mismatch` (0.16, RM764). For a JPEG named `logo.png`, both `validate`
+  and `compile` warn once that “logo.png is not a PNG according to its leading bytes.” An empty
+  file or a short prefix also warns. Even matching bytes cannot establish that the rest decodes.
+  The shared pre-flight passes `warnings_out` to `ancillary_errors` for the selected logo only.
+  An unreadable file yields no format judgement. The compiler still copies and hashes a mismatched
+  logo under either mode, including `strict`. Replace it with an image matching the extension
+  before 1.0, when the mismatch becomes a refusal. `just_dna_compiler.compiler.LOG_IMAGE_MAGIC`
+  remains an alias of `just_dna_format.manifest.IMAGE_MAGIC`, also used for images under `logs/`.
 - **coordinates and the build** — `missing_species`, `missing_genome_build`, `unknown_genome_build`, `non_grch38_variant_keys`, `contig_ploidy_undecidable`,
   `contig_ploidy_mismatch`
 - **resolution** — `resolution_disabled`, `resolution_not_injected`, `resolution_skipped_cross_build`,

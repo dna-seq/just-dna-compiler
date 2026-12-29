@@ -537,7 +537,11 @@ def _validate_spec(
     # the parquets were written, and this pass never read them. Read-only here, with the compile's words.
     all_errors.extend(
         ancillary_errors(
-            spec_dir, provenance_file=provenance_file, logo_file=logo_file, readme_file=readme_file
+            spec_dir,
+            provenance_file=provenance_file,
+            logo_file=logo_file,
+            readme_file=readme_file,
+            warnings_out=all_warnings,
         )
     )
     logs, log_warnings = discover_logs(spec_dir, log_files)

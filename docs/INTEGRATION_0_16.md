@@ -20,19 +20,25 @@ The table is checked against the closed vocabularies of 0.15.0 (the `v0.15.0` ta
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM764) | `logo_magic_mismatch` |
 
-None yet.
+Readers that validate `compilation.warnings_summary` against the closed codes need the 0.16
+vocabulary before reading a manifest that carries `logo_magic_mismatch`.
 
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
 ### New public names and fields
 
-None yet.
+`just_dna_format.manifest.IMAGE_MAGIC` maps logo extensions to their leading bytes (RM764).
+`just_dna_compiler.compiler.LOG_IMAGE_MAGIC` still names the same dictionary.
 
 ### Behaviour changes
 
-None yet.
+`validate` and `compile` each warn once when the selected logo lacks the prefix its extension
+requires (RM764). Even under `strict` the compiler ships and hashes the original bytes. Neither
+`artifact.digest` nor `content_signature` changes. A matching prefix cannot establish that the
+image decodes. A mismatch becomes a refusal at 1.0.
 
 ### Corrected derivations
 

@@ -60,8 +60,14 @@ COLOR_PATTERN: re.Pattern[str] = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 # Icon families a module may draw its no-logo fallback glyph from.
 VALID_ICON_SETS: frozenset[str] = frozenset({"fomantic", "awesome"})
+# Required leading bytes for logos and images under logs/. A match says nothing about the remaining bytes.
+IMAGE_MAGIC: dict[str, bytes] = {
+    "png": b"\x89PNG\r\n\x1a\n",
+    "jpg": b"\xff\xd8\xff",
+    "jpeg": b"\xff\xd8\xff",
+}
 # Accepted raster logo extensions (lowercase, no dot).
-LOGO_EXTENSIONS: frozenset[str] = frozenset({"png", "jpg", "jpeg"})
+LOGO_EXTENSIONS: frozenset[str] = frozenset(IMAGE_MAGIC)
 
 # Accepted readme extensions (lowercase, no dot). The markup is not parsed anywhere in this
 # workspace — the extension travels in `FileEntry.name` so a consumer *rendering* the prose can tell

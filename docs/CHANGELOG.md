@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM764: validate and compile warn when a logo's bytes contradict its extension (a minor, for 0.16)
+
+A JPEG named `logo.png` now draws `logo_magic_mismatch` once from each command, even under
+`strict`. The compiler checks only the leading bytes and ships the file unchanged. The warning
+gives authors notice of the 1.0 refusal. The format tier now publishes `manifest.IMAGE_MAGIC`,
+and the compiler's `LOG_IMAGE_MAGIC` still names the same table.
+
 ## 2026-12-28 — `v0.15.3`: format, compiler, enricher 0.15.3 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.3` off `main`, merged at `4ff43042`, **published** to PyPI on 2026-12-29 from `653ed3bb` (the
