@@ -247,10 +247,10 @@ authored columns through `SvExtentRow.model_validate` and supply the result as `
 
 Several calls in one region go through
 `sv_any_call_matches`, which never turns an unknown into a no. An unknown (`None`) is withheld like every other
-unknown in the schema: no length, a `CNV` or breakend call, an overlap between 0.5 and 0.7 (a larger call
+unknown in the schema: no length, a `CNV` or breakend call, an overlap from 0.5 up to 0.7, or 0.6 for a duplication (a larger call
 the row counts is a match there), a larger call the row does not rule on, or a call that meets a part no stated
-range replaces only once its `CIPOS`/`CIEND` widen it. The thresholds were measured: they hold for deletions, inversions
-and insertions, while 0.7 misses too many duplications, which move to 0.6 in 0.16 ([SCHEMAS.md](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688)).
+range replaces only once its `CIPOS`/`CIEND` widen it. The thresholds were measured: 0.7 holds for deletions and inversions,
+and duplications have matched from 0.6 since 0.16 ([SCHEMAS.md](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688)).
 
 ## 4. Check what you are allowed to do with it
 

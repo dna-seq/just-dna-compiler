@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM752: a duplication matches a module's row from 60 % overlap (a minor, for 0.16)
+
+`sv_call_verdict` answered *unknown* for nearly half of the published extents of common duplications, because it held them to the 0.7
+measured on deletions. They now match from `SV_DUPLICATION_OVERLAP_MATCH`, 0.6, measured on 6,967 common duplications
+([probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md)). Some *unknown* answers become a match and none becomes a no. The price is
+stated there: 12.6 % of those duplications also match a different event, up from 9.3 %. Deletions, inversions and insertions do not change.
+
 ## 2026-12-29 — RM764: validate and compile warn when a logo's bytes contradict its extension (a minor, for 0.16)
 
 A JPEG named `logo.png` now draws `logo_magic_mismatch` once from each command, even under

@@ -432,7 +432,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `vocab.vcf_field_number` | `None` for a key the reserved tables do not carry, **and** for a bare colliding key whose two namespaces disagree |
 | `vocab.is_multi_valued_number` | `None` is not "multi-valued" — withhold, never negate |
 | `alleles.event_profile` | `None` = cannot say (no frame, a symbolic member, RM537, or a `.` missing call, RM538; a `*` is dropped first), which is not "the profile is empty"; a `None` on either side of a comparison is never "different" |
-| `sv_extents.sv_call_verdict` / `SvExtentRow.contained_counts` | `None` = cannot say: a call with no length, a type that cannot be compared (`CNV`, a breakend, `DUP` against `INS`), an overlap from 0.5 up to 0.7 (unless the call covers the row and the row counts that), a covering call the row does not rule on, or an answer only the call's `CIPOS`/`CIEND` reach on a part no stated range replaces. Never "absent"; several calls combine by Kleene's "or" (`sv_any_call_matches`) |
+| `sv_extents.sv_call_verdict` / `SvExtentRow.contained_counts` | `None` = cannot say: a call with no length, a type that cannot be compared (`CNV`, a breakend, `DUP` against `INS`), an overlap from 0.5 up to the type's match threshold (0.7, or 0.6 for `DUP`), unless the call covers the row and the row counts that, a covering call the row does not rule on, or an answer only the call's `CIPOS`/`CIEND` reach on a part no stated range replaces. Never "absent"; several calls combine by Kleene's "or" (`sv_any_call_matches`) |
 | `binning.DEFAULT_MEASURE_TILING["activity_score"]` | `None` = neither dense nor gap-checked |
 | `AuthoredModel._KEY_INCLUDES_ALTS` | `None` = stamps nothing, distinguishable from `False` = stamps without `alts` |
 | `Compilation.expanded_keys` / `.expanded_rows` / `.positional_rows` / `.positional_rows_placed` | `None` = this compiler did not say; `0` = it said zero. **Do not coalesce** — it is how the eras are told apart |
@@ -619,14 +619,15 @@ compare the extent with the variant row. A sample call on another contig still g
    breakend or any other type outside the five, or `DUP` against `INS`, is **unknown**; any other difference
    is false.
 2. **Length.** A call with no length is **unknown**, never absent.
-3. **`DEL`, `DUP` and `INV`.** Reciprocal overlap of the affected bases at least `SV_OVERLAP_MATCH` (0.7) is a
-   match; from `SV_OVERLAP_UNKNOWN` (0.5) up to 0.7 is **unknown**. The affected bases start one after `start`
+3. **`DEL`, `DUP` and `INV`.** Reciprocal overlap of the affected bases at least `SV_OVERLAP_MATCH` (0.7), or
+   for `DUP` at least `SV_DUPLICATION_OVERLAP_MATCH` (0.6, since 0.16), is a match; from
+   `SV_OVERLAP_UNKNOWN` (0.5) up to that threshold is **unknown**. The affected bases start one after `start`
    on both sides, since `start` is the padding base.
 4. **`INS`.** It has no span on the reference, so: starts within `SV_INSERTION_START_DISTANCE` (500) bases and
    size similarity (shorter over longer) at least `SV_INSERTION_SIZE_SIMILARITY` (0.7).
 5. **A call covering the row's whole extent** is a match at any overlap when `contained_counts` is true.
    Below 0.5 such a call follows `contained_counts`: false, or **unknown** when the cell is empty or there is
-   no extent row. Any other call is false. From 0.5 up to 0.7 a covering call the row does not count, or does
+   no extent row. Any other call is false. From 0.5 up to the match threshold a covering call the row does not count, or does
    not rule on, stays **unknown**: it may be the row's own event, measured loosely.
 
 **The call's own `cipos` and `ciend` never turn "could be there" into yes.** The call is first read as
@@ -652,10 +653,11 @@ The evidence for 0.7 on **inversions** holds but is thin (43 events). For **inse
 supports truvari's pair (`refdist` 500 bases and `pctsize` 0.7) on 393 events. For **duplications**,
 0.7 missed too many published extents. On ten held-out chromosomes it accepted 51.9 % against 70.7 %
 for deletions. At 0.6 it accepted 73.0 %, but the share of duplications matching a different event rose
-from 9.3 % to 12.6 %. **Duplications still match at 0.7 in 0.15. The threshold moves to 0.6 in 0.16.**
+from 9.3 % to 12.6 %. **Duplications match from 0.6 since 0.16** (0.7 in 0.15), one number for every length.
 
 **The single-range readings remain unmeasured.** When a deletion, duplication or inversion row states
-one range (below), the other part alone takes the 0.7/0.5 thresholds. The numbers are named constants
+one range (below), the other part alone takes the type's own thresholds: a different number there could turn
+a matching duplication unknown because its row states more. The numbers are named constants
 because a per-module tolerance would give one row two meanings in two modules.
 
 **`sv_extents.csv` replaces a part of the rule with the paper's own precision.** `SvExtentRow` names the

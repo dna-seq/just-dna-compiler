@@ -21,8 +21,8 @@ calls of the same type at those loci the shares were 23 % and 73 % respectively 
 
 The same probe (docs/probes/SV_EXTENT_THRESHOLDS.md) supports 0.7 for inversions on thin evidence
 (43 events) and truvari's pair for insertions (`refdist` 500, `pctsize` 0.7). For duplications 0.7
-misses too many published extents. The match threshold stays at 0.7 in 0.15 and moves to 0.6 in 0.16.
-The single-range readings of 0.7 and 0.5 (size similarity alone or place alone) remain unmeasured.
+misses too many published extents, so they match from 0.6 since 0.16 (`SV_DUPLICATION_OVERLAP_MATCH`).
+The single-range readings of these thresholds (size similarity alone or place alone) remain unmeasured.
 
 Format tier: pydantic and the standard library only.
 """
@@ -43,14 +43,19 @@ from just_dna_format.base import AuthoredModel, Companion, both_or_neither, sinc
 from just_dna_format.keys import key_allele
 from just_dna_format.spelling import ChromCell, fold_chrom
 
-#: A deletion, duplication or inversion matches when the reciprocal overlap of its affected bases is at
-#: least this. For deletions, 0.7 accepted 65 % of Ensembl's dbVar regions of every type against
-#: truvari's 7 %, and 73 % of same-type calls against 23 %. It held for inversions (43 events) but
-#: missed too many duplications, whose threshold moves to 0.6 in 0.16. With one stated range the
-#: thresholds on the remaining part alone are unmeasured.
+#: A deletion or inversion matches when the reciprocal overlap of its affected bases is at least this. For
+#: deletions, 0.7 accepted 65 % of Ensembl's dbVar regions of every type against truvari's 7 %, and 73 % of
+#: same-type calls against 23 %. It held for inversions (43 events) but missed too many duplications, which
+#: have their own number below. With one stated range the thresholds on the remaining part alone are unmeasured.
 SV_OVERLAP_MATCH: Fraction = Fraction(7, 10)
 
-#: From this reciprocal overlap up to `SV_OVERLAP_MATCH` the answer is unknown, never "no", unless the call
+#: A duplication matches from this reciprocal overlap (0.16, RM752). On ten held-out chromosomes 0.7 accepted
+#: 51.9 % of the published duplication extents against 70.7 % for deletions, and 0.6 accepted 73.0 %, while the
+#: share matching a different event rose from 9.3 % to 12.6 %. One number for every length: a step at 1 kb would
+#: give one event two rules either side of a length that is itself measured loosely.
+SV_DUPLICATION_OVERLAP_MATCH: Fraction = Fraction(3, 5)
+
+#: From this reciprocal overlap up to the type's match threshold the answer is unknown, never "no", unless the call
 #: covers the row's whole extent and the row counts such a call (`contained_counts`), which matches at any
 #: overlap. Below it, only a covering call can still count.
 SV_OVERLAP_UNKNOWN: Fraction = Fraction(1, 2)
@@ -68,14 +73,14 @@ SV_INSERTION_SIZE_SIMILARITY: Fraction = Fraction(7, 10)
 SV_CALL_REASONS: frozenset[str] = frozenset(
     {
         # True
-        "overlap",  # reciprocal overlap at least SV_OVERLAP_MATCH
+        "overlap",  # reciprocal overlap at least the type's match threshold
         "within_stated_extent",  # inside every range the extent row states, the rest held to the default
         "insertion_near",  # an insertion within SV_INSERTION_START_DISTANCE and similar in size
         "contained_counts",  # a larger call covering the row's extent, the row says it counts: any overlap
         # None
         "type_undecidable",  # CNV, a breakend or an unknown type, or DUP against INS
         "no_length",  # the call states no length
-        "overlap_partial",  # reciprocal overlap from SV_OVERLAP_UNKNOWN up to SV_OVERLAP_MATCH
+        "overlap_partial",  # reciprocal overlap from SV_OVERLAP_UNKNOWN up to the type's match threshold
         "contained_unstated",  # a larger call covering the row's extent, and the row does not say
         "widened_only",  # only the call widened by its CIPOS/CIEND meets a part no stated range replaces
         # False
@@ -331,8 +336,10 @@ def _kleene_and(left: bool | None, right: bool | None) -> bool | None:
     return True
 
 
-def _overlap_verdict(overlap: Fraction) -> bool | None:
-    if overlap >= SV_OVERLAP_MATCH:
+def _overlap_verdict(row_type: str, overlap: Fraction) -> bool | None:
+    """One spanning type's answer at one overlap. The single-range readings use the type's number too: held to
+    0.7 there, a duplication that matches by default could turn unknown because the paper stated more."""
+    if overlap >= (SV_DUPLICATION_OVERLAP_MATCH if row_type == "DUP" else SV_OVERLAP_MATCH):
         return True
     if overlap >= SV_OVERLAP_UNKNOWN:
         return None
@@ -358,16 +365,16 @@ def sv_call_verdict(
        `INS`, is unknown; any other difference is false.
     2. **Length.** A call with no length is unknown.
     3. **`DEL`, `DUP`, `INV`.** Reciprocal overlap of the affected bases (start + 1 onward on both sides)
-       at least 0.7 is a match, 0.5 up to 0.7 is unknown. A range the extent row states replaces that
-       part: the call's start, or its length, must fall in it. With one range stated, the other part is
-       held to the same overlap thresholds alone (the length as size similarity, the place as the overlap
-       of two intervals of the row's length). Those two readings of 0.7/0.5 were not measured.
+       at least 0.7 (0.6 for `DUP`) is a match, 0.5 up to that is unknown. A range the extent row states
+       replaces that part: the call's start, or its length, must fall in it. With one range stated, the
+       other part is held to the type's overlap thresholds alone (the length as size similarity, the place
+       as the overlap of two intervals of the row's length). Those two readings were not measured.
     4. **`INS`.** Starts within 500 bases and size similarity at least 0.7 (truvari's numbers), each part
        replaced by a stated range.
     5. **A call covering the row's whole extent** is a match whenever `contained_counts` is true, at any
        overlap. Where step 3 says no, such a call follows `contained_counts`: false, or unknown when unset
-       or when there is no extent row; any other call is false. Between 0.5 and 0.7 a covering call the
-       row does not count stays unknown, since it may be the row's own event measured loosely.
+       or when there is no extent row; any other call is false. From 0.5 up to the match threshold a covering
+       call the row does not count stays unknown, since it may be the row's own event measured loosely.
 
     The call's `cipos`/`ciend` widen its side: the placement inside them closest to the row is the one
     compared. Against a stated range that is the whole rule, the paper's range and the call's interval
@@ -483,20 +490,20 @@ def _placed_verdict(
     last = max(first, min(max(row_last, last_low), last_high))
     shared = max(0, min(last, row_last) - max(first, row_first) + 1)
     overlap = Fraction(shared, max(row_length, last - first + 1))
-    default = _overlap_verdict(overlap)
+    default = _overlap_verdict(row_type, overlap)
     if start_part is not None and length_part is not None:
         spanning: bool | None = start_part and length_part
         span_reason = "within_stated_extent" if spanning else "apart"
     elif start_part is not None:
         # The start is the paper's: hold only the length to the overlap, as if the call began where the row does.
         closest = min(max(row_length, held_to_default.lengths[0]), held_to_default.lengths[1])
-        held = _overlap_verdict(Fraction(min(closest, row_length), max(closest, row_length)))
+        held = _overlap_verdict(row_type, Fraction(min(closest, row_length), max(closest, row_length)))
         spanning = _kleene_and(start_part, held)
         span_reason = {True: "within_stated_extent", None: "overlap_partial", False: "apart"}[spanning]
     elif length_part is not None:
         # The length is the paper's: hold only the place to the overlap, as if the call were the row's length.
         shifted = max(0, row_length - abs(first - row_first))
-        held = _overlap_verdict(Fraction(shifted, row_length))
+        held = _overlap_verdict(row_type, Fraction(shifted, row_length))
         spanning = _kleene_and(length_part, held)
         span_reason = {True: "within_stated_extent", None: "overlap_partial", False: "apart"}[spanning]
     else:
@@ -506,8 +513,8 @@ def _placed_verdict(
     if spanning is True:
         return SvCallVerdict(True, span_reason)
     # Step 5: a covering call the row counts is a match at any overlap (the § 9 addendum); one the row does not
-    # count, or does not rule on, decides only where step 3 says no, since between 0.5 and 0.7 it may be the
-    # row's own event measured loosely.
+    # count, or does not rule on, decides only where step 3 says no, since from 0.5 up to the match threshold it may
+    # be the row's own event measured loosely.
     covers = first_low <= row_first and last_high >= row_last
     counts = extent.contained_counts if extent is not None else None
     if covers and counts is True:

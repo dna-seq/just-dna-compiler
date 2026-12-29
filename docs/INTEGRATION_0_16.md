@@ -39,7 +39,14 @@ taxon, the exact assembly's taxon when unstated, or `None`. Keep using `manifest
 for a compiled artifact, since it also handles the legacy human default. `spelling.SOURCE_TAXA` and
 `spelling.source_taxa(source, *, placement_build=None)` describe derived source coverage (RM741).
 
+`sv_extents.SV_DUPLICATION_OVERLAP_MATCH` is that type's match threshold, 0.6 (RM752). `SV_OVERLAP_MATCH` keeps its value, 0.7, and
+now speaks for deletions and inversions only: a consumer that applies it to duplications by itself should call `sv_call_verdict`.
+
 ### Behaviour changes
+
+- **RM752.** `sv_extents.sv_call_verdict` matches a duplication from a reciprocal overlap of 0.6, not 0.7. A `DUP` call whose overlap lies
+  from 0.6 up to 0.7, and which was *unknown* in 0.15, is now a match. No answer becomes a no, and deletions, inversions and insertions keep
+  their numbers. An app that stored its answers should recompute those of `DUP` rows.
 
 `validate` and `compile` each warn once when the selected logo lacks the prefix its extension
 requires (RM764). Even under `strict` the compiler ships and hashes the original bytes. Neither

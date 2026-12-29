@@ -16,6 +16,7 @@ import pytest
 from just_dna_format.sv_extents import (
     SV_CALL_REASON_ANSWERS,
     SV_CALL_REASONS,
+    SV_DUPLICATION_OVERLAP_MATCH,
     SV_INSERTION_SIZE_SIMILARITY,
     SV_INSERTION_START_DISTANCE,
     SV_OVERLAP_MATCH,
@@ -27,6 +28,9 @@ from just_dna_format.sv_extents import (
     sv_call_verdict,
 )
 from pydantic import ValidationError
+
+#: The match threshold of each type with an extent on the reference.
+_MATCH = {"DEL": SV_OVERLAP_MATCH, "DUP": SV_DUPLICATION_OVERLAP_MATCH, "INV": SV_OVERLAP_MATCH}
 
 _START = 47475521
 _ALLELE = "<DEL:926>"
@@ -80,7 +84,7 @@ def test_each_gnomad_deletion_matches_only_its_own_extent() -> None:
 
 
 @pytest.mark.parametrize(
-    ("kind", "chrom", "pos", "end", "matching", "partial"),
+    ("kind", "chrom", "pos", "end", "closer", "looser", "looser_expected"),
     [
         pytest.param(
             "DUP",
@@ -88,7 +92,8 @@ def test_each_gnomad_deletion_matches_only_its_own_extent() -> None:
             20354742,
             20362067,
             (20354648, 20361718),  # nstd256
-            (20355100, 20359708),  # nstd256
+            (20355100, 20359708),  # nstd256, between 0.6 and 0.7
+            (True, "overlap"),
             id="gnomAD-SV_v3_DUP_chr22_4f00171d",
         ),
         pytest.param(
@@ -98,20 +103,28 @@ def test_each_gnomad_deletion_matches_only_its_own_extent() -> None:
             65376644,
             (65375816, 65376655),  # nstd256
             (65375858, 65376416),  # nstd162
+            (None, "overlap_partial"),
             id="gnomAD-SV_v3_INV_chr14_7d152e48",
         ),
     ],
 )
 def test_gnomad_span_against_two_dbvar_extents(
-    kind: str, chrom: str, pos: int, end: int, matching: tuple[int, int], partial: tuple[int, int]
+    kind: str,
+    chrom: str,
+    pos: int,
+    end: int,
+    closer: tuple[int, int],
+    looser: tuple[int, int],
+    looser_expected: tuple[bool | None, str],
 ) -> None:
-    """The second extent is unknown for both types in 0.15, even though the duplication clears
-    the 0.6 threshold planned for 0.16."""
+    """The second extent is under 0.7 for both types: a duplication's own threshold (RM752) makes it a match,
+    an inversion's stays unknown."""
     call = StructuralCall(kind, pos, end - pos, chrom=chrom)
-    for (start, stop), expected in [(matching, (True, "overlap")), (partial, (None, "overlap_partial"))]:
+    for (start, stop), expected in [(closer, (True, "overlap")), (looser, looser_expected)]:
         overlap = Fraction(min(end, stop) - max(pos, start), max(end - pos, stop - start))
         assert SV_OVERLAP_UNKNOWN <= overlap
-        assert (overlap >= SV_OVERLAP_MATCH) is (expected[0] is True)
+        assert (overlap >= _MATCH[kind]) is (expected[0] is True)
+        assert (overlap >= SV_OVERLAP_MATCH) is ((start, stop) == closer)
         assert sv_call_verdict(start, f"<{kind}:{stop - start}>", call, chrom=chrom) == expected
 
 
@@ -127,6 +140,32 @@ def test_gnomad_insertion_against_two_dbvar_extents() -> None:
         similarity = Fraction(min(size, length), max(size, length))
         assert (similarity >= SV_INSERTION_SIZE_SIMILARITY) is expected[0]
         assert sv_call_verdict(start, f"<INS:{size}>", call, chrom="chr22") == expected
+
+
+@pytest.mark.parametrize("kind", sorted(_MATCH))
+@pytest.mark.parametrize(
+    "extent", [{}, {"length_min": 900, "length_max": 1100}, {"start_min": 0, "start_max": 2000}], ids=str
+)
+def test_each_type_matches_from_its_own_threshold_whatever_range_the_row_states(
+    kind: str, extent: dict[str, int]
+) -> None:
+    """A 1,000-base row at 1000. The held part sits at, just under, and at the unknown floor's two sides, and a row that
+    states one range holds the other part to the same number, so stating more never turns a match unknown."""
+    start, length, allele = 1000, 1000, f"<{kind}:1000>"
+    row = (
+        SvExtentRow.model_validate({"chrom": "1", "start": start, "allele": allele, **extent})
+        if extent
+        else None
+    )
+    match, floor = int(_MATCH[kind] * length), int(SV_OVERLAP_UNKNOWN * length)
+    for bases, expected in [(match, True), (match - 1, None), (floor, None), (floor - 1, False)]:
+        # With a stated length the place carries the overlap; otherwise a shorter call from the row's start does.
+        call = (
+            StructuralCall(kind, start + length - bases, length)
+            if "length_min" in extent
+            else StructuralCall(kind, start, bases)
+        )
+        assert sv_call_matches(start, allele, call, row) is expected, bases
 
 
 # ── the default rule for a deletion, with and without an extent row ──────────────────────────────

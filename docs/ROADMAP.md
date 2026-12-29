@@ -2674,7 +2674,11 @@ and SCHEMAS.md distinguish regions from calls in the truvari comparison, report 
 type and mark the single-range readings as unmeasured. No threshold or verdict changed. Part 2, the
 duplication match at 0.6, stays open for 0.16. CONSUMING.md and INTEGRATION_0_15.md follow.
 
-**Residuals** none yet.
+**Built (2026-12-29, part 2, on the `0.16` branch).** `SV_DUPLICATION_OVERLAP_MATCH`, 0.6, for every duplication; unknown still from 0.5.
+The single-range readings follow the type's number. Held to 0.7 there, a duplication that matches by default could turn unknown
+because its row states a length range. The probe's looser published duplication (nstd256) went from unknown to a match.
+
+**Residuals** none
 
 ## RM755 — `draft --use non-commercial` both declares the module's use and draws CPIC's no-sale definition tables, so an author cannot declare the use without taking the definitions
 
