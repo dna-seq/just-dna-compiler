@@ -1,4 +1,4 @@
-"""`sv_extents.csv` against the `variants.csv` rows it describes (0.15, RM688), and its parquet.
+"""`sv_extents.csv` against the variant and haplotype rows it describes (RM688, RM751), and its parquet.
 
 The model refuses everything one row can say wrong by itself (`just_dna_format.sv_extents.SvExtentRow`).
 What needs the variant rows is here, run by `validate_spec` and `compile_module` over the same resolved
@@ -12,13 +12,13 @@ rows so the two report one sentence:
   under its own code; and two
   extent rows describing one variant row's allele, one named by rsID and one by position, which the key
   `(rsid, chrom, start, allele)` cannot see and which could state opposite `contained_counts`.
-* **Warned:** an extent row whose allele no `variants.csv` row carries at that variant. It describes
+* **Warned:** an extent row whose allele no `variants.csv` or `haplotypes.csv` row carries at that variant. It describes
   nothing the module matches, which is almost always a typo in the allele or the position.
 
 The parquet carries every authored cell verbatim, which is what `reverse_module` reads back, plus the
-`variant_key`, `variant_chrom` and `variant_start` of the one `variants.csv` row the extent describes.
-For an rsid-named row that is the position `resolution.csv` gave the variant row. Several distinct rows
-(an rsID that resolved to several loci) or none leave the three empty rather than picking one.
+`variant_key`, `variant_chrom` and `variant_start` of the site the extent describes in either table.
+For an rsid-named row that is the position `resolution.csv` gave the variant row. Several distinct keys or places
+(for example, an rsID that resolved to several loci) or none leave the three empty rather than picking one.
 """
 
 from collections.abc import Sequence
@@ -27,17 +27,21 @@ import polars as pl
 from just_dna_format.alleles import split_genotype
 from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.keys import key_allele, key_rsid
+from just_dna_format.pgx import HaplotypeRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import fold_chrom
 from just_dna_format.sv_extents import SvExtentRow
 
 from just_dna_compiler.compiler.tables import SV_EXTENTS_CSV, _build_table
+from just_dna_compiler.resolution import _examples
+
+_SiteRow = VariantRow | HaplotypeRow
 
 #: How many offending rows a sentence names before it stops listing.
 _EXAMPLES = 5
 
 
-def _same_variant(extent: SvExtentRow, variant: VariantRow) -> bool:
+def _same_variant(extent: SvExtentRow, variant: _SiteRow) -> bool:
     """One variant, each cell compared in its canonical form.
 
     An extent naming its position is matched by position, and by rsID too when both rows state one: an
@@ -61,26 +65,30 @@ def _same_variant(extent: SvExtentRow, variant: VariantRow) -> bool:
     )
 
 
-def _carries(variant: VariantRow, allele: str) -> bool:
+def _carries(variant: _SiteRow, allele: str) -> bool:
     """Does the variant row name this allele, in `alts`, its `genotype` or its `effect_allele`?
 
     Case folded, as the key folds it. `alts` alone is not enough: an rsID-named row may leave it empty and
     state the structural allele only in the genotype it is about.
     """
+    wanted = key_allele("allele", allele)
+    if isinstance(variant, HaplotypeRow):
+        # Its filled alts describe the whole locus. Only allele defines this haplotype.
+        return key_allele("allele", variant.allele) == wanted
     members = [
         *(variant.alts or "").split(","),
         *split_genotype(variant.genotype),
         variant.effect_allele or "",
     ]
-    wanted = key_allele("allele", allele)
     return any(member and key_allele("allele", member) == wanted for member in members)
 
 
-def described_variants(extent: SvExtentRow, variants: Sequence[VariantRow]) -> list[VariantRow]:
-    """The `variants.csv` rows `extent` describes: the same variant, carrying its allele. In table order."""
-    return [
-        variant for variant in variants if _same_variant(extent, variant) and _carries(variant, extent.allele)
-    ]
+def described_variants(
+    extent: SvExtentRow, variants: Sequence[VariantRow], *, haplotypes: Sequence[HaplotypeRow] = ()
+) -> list[_SiteRow]:
+    """The rows naming this site and allele, variants first, in each table's order."""
+    rows: list[_SiteRow] = [*variants, *haplotypes]
+    return [row for row in rows if _same_variant(extent, row) and _carries(row, extent.allele)]
 
 
 def _label(extent: SvExtentRow) -> str:
@@ -89,7 +97,7 @@ def _label(extent: SvExtentRow) -> str:
 
 
 def check_sv_extents(
-    extents: Sequence[SvExtentRow], variants: Sequence[VariantRow]
+    extents: Sequence[SvExtentRow], variants: Sequence[VariantRow], *, haplotypes: Sequence[HaplotypeRow] = ()
 ) -> tuple[list[str], list[str]]:
     """`(errors, warnings)` for `sv_extents.csv` against the variant rows, in both modes alike."""
     errors: list[str] = []
@@ -97,7 +105,7 @@ def check_sv_extents(
     #: (the described variant row, by identity; the allele key) -> the extent row that first described it.
     first_by_allele: dict[tuple[int, str], SvExtentRow] = {}
     for extent in extents:
-        described = described_variants(extent, variants)
+        described = described_variants(extent, variants, haplotypes=haplotypes)
         if not described:
             orphans.append(_label(extent))
             continue
@@ -164,33 +172,37 @@ def check_sv_extents(
             )
     warnings: list[str] = []
     if orphans:
-        shown = ", ".join(orphans[:_EXAMPLES]) + (
-            f" and {len(orphans) - _EXAMPLES} more" if len(orphans) > _EXAMPLES else ""
-        )
+        shown = _examples(orphans, limit=_EXAMPLES)
         warnings.append(
             CodedWarning(
                 "sv_extent_describes_nothing",
-                f"{SV_EXTENTS_CSV}: {len(orphans)} row(s) name an allele no variants.csv row carries at that "
-                f"variant, so they describe nothing the module matches: {shown}. Check the allele's spelling "
-                f"and length against the variant row's alts, and the rsid or chrom + start.",
+                f"{SV_EXTENTS_CSV}: {len(orphans)} row(s) name an allele no variants.csv or haplotypes.csv "
+                f"row carries at that variant, so they describe nothing the module matches: {shown}. "
+                "Check the allele's spelling and length against the variant's alts, genotype or effect_allele "
+                "or the haplotype's allele, and the rsid or chrom + start.",
             )
         )
     return errors, warnings
 
 
 def sv_extent_frame(
-    extents: Sequence[SvExtentRow], variants: Sequence[VariantRow], module_name: str
+    extents: Sequence[SvExtentRow],
+    variants: Sequence[VariantRow],
+    module_name: str,
+    *,
+    haplotypes: Sequence[HaplotypeRow] = (),
 ) -> pl.DataFrame:
     """The `sv_extents.parquet` frame: the authored cells verbatim, then the described variant's key and place."""
     keys: list[str | None] = []
     chroms: list[str | None] = []
     starts: list[int | None] = []
     for extent in extents:
-        described = described_variants(extent, variants)
+        described = described_variants(extent, variants, haplotypes=haplotypes)
         found_keys = {v.variant_key for v in described if v.variant_key}
         places = {(v.chrom, v.start) for v in described if v.chrom is not None and v.start is not None}
-        # Several described rows leave all three empty together: a key kept beside a withheld place (one
-        # rsID resolved to two loci) would claim the extent describes one row.
+        # Several distinct keys or places leave all three empty together, even across tables:
+        # a key kept beside a withheld place (one rsID resolved to two loci) would claim the extent
+        # describes one row. Repeated definitions at one site agree.
         if len(found_keys) > 1 or len(places) > 1:
             found_keys, places = set(), set()
         keys.append(next(iter(found_keys)) if found_keys else None)

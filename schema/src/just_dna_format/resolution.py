@@ -23,7 +23,6 @@ from typing import ClassVar
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
-from just_dna_format.alleles import is_symbolic_allele
 from just_dna_format.base import Companion, PairedFields, both_or_neither, coordinate_key, since, vocabulary
 from just_dna_format.keys import key_allele
 from just_dna_format.normalize import normalize_utc_timestamp
@@ -83,15 +82,13 @@ def authored_coordinate_key(
     apply the verdict to, so the two sides cannot spell it two ways: the contig folded
     (`normalize_chrom`), `ref` uppercased, an absent cell an empty segment (`coordinate_key`).
 
-    A symbolic ALT carries the extent its anchor lacks (RM747). Bind the whole list in that case,
-    since any member can establish agreement, each member keyed and the list sorted, as
-    `derive_variant_key` sorts it, so a reordered list is the same claim. Spelled alleles alone keep
-    their pre-0.15 keys.
+    A symbolic ALT carries the extent its anchor lacks (RM747). The same holds for an insertion,
+    and even with the same REF and length a different ALT can name a different event. Bind every
+    stated list since any member can establish agreement. Key each member and sort the list as
+    `derive_variant_key` does, so a reordered list is the same claim. Omitting ALTs reproduces
+    the coordinate alone, including for comparison with older records.
     """
-    members = alts.split(",") if alts else []
-    bound = None
-    if any(is_symbolic_allele(member) for member in members):
-        bound = ",".join(sorted(key_allele("alts", member) for member in members))
+    bound = ",".join(sorted(key_allele("alts", member) for member in alts.split(","))) if alts else None
     return coordinate_key(normalize_chrom(chrom), start, ref.upper() if ref else None, alts=bound)
 
 
@@ -386,8 +383,9 @@ class ResolutionRow(PairedFields):
         default=None,
         description=(
             "The authored coordinate `authored_event` judged, as `authored_coordinate_key` spells it "
-            "(`chrom:start[:ref]`, the contig empty for a half coordinate; since 0.15, when an authored "
-            "ALT is symbolic, `chrom:start:ref:alts` with the sorted ALT list, RM747). The compiler trusts the "
+            "(`chrom:start[:ref]`, the contig empty for a half coordinate). With authored ALTs, "
+            "`chrom:start:ref:alts` carries the sorted list (symbolic since 0.15, spelled since 0.16, RM747). "
+            "A spelled row can still use a record without ALTs. The compiler trusts the "
             "verdict only for a row whose authored coordinate is still this one: an edit made after the "
             "enricher judged, or another table's row under the same key, reads as never judged (RM375)."
         ),

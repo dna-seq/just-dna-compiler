@@ -67,6 +67,18 @@ alleles and that every list fits its index. Groups can keep the source’s broad
 none of the five superpopulations fits. Both site tables stay out of resolution.
 A panel with people whose axes are not unit vectors is refused, since a lost row or another scale would place people wrongly without an error.
 
+## 2026-12-29 — RM751: structural extents can describe haplotype alleles (a minor, for 0.16)
+
+An `sv_extents.csv` row can give the tolerance for a symbolic `haplotypes.csv` allele.
+Several star alleles can share it. Validation and compilation check the resolved site,
+and a consumer can join the extent to the defining allele in `haplotypes.parquet`.
+
+## 2026-12-29 — RM747: an ALT edit invalidates a verdict on a spelled allele (a minor, for 0.16)
+
+The enricher records the whole sorted ALT list with each new verdict that has one. Editing
+`A>AT` to `A>ATT` can no longer carry agreement over to the longer insertion. Older keys
+without an ALT still work for spelled alleles. Run `enrich --rederive` to judge them afresh.
+
 ## 2026-12-29 — RM748: `spec_tables` refuses a spec that will not load (a minor, for 0.16)
 
 `content_signature` has raised `SpecError` on a missing, unreadable or invalid `module_spec.yaml` since 0.15. `spec_tables`, which returns the

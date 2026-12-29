@@ -2589,7 +2589,13 @@ insertion's ALT edit. A row whose ALT did not change keeps its verdict.
 
 **Built, the symbolic half (2026-12-27, on the `0.15` branch, 81cd2912).** `authored_coordinate_key` takes an optional `alts`; when any member is symbolic the key carries the whole ALT list, each member keyed and the list sorted (D5), so a reordered list is the same claim. The enricher's `authored_event` and the compiler's `recorded_verdicts` pass the row's `alts` through that one helper; spelled alleles and every three-argument call keep their key byte for byte. A `resolution.csv` written by 0.14.4 reads as never judged for a symbolic row, so strict refuses it and names `enrich --rederive` (no compatibility path, the pm, 655393016). One departure from the Tests paragraph: after a rederive, a `<DEL:500>` edited against the real 926-base deletion stays `undecided` and strict still refuses, as RM730 decides; strict passes once the rsID's own deletion is 500 bases (tested on a stand-in snapshot). `ResolutionRow.judged_coordinate`'s description names the new key (c71c0f52).
 
-**Still open:** the insertion half (a spelled-out insertion's ALT, `A>AT` to `A>ATT`), placed in 0.16 by the pm.
+**Built (2026-12-29, on the `0.16` branch).** The insertion half binds every stated ALT through
+`authored_coordinate_key`. Even with the same REF a substitution can change its target and a deletion
+can become a replacement. Reordering keeps the verdict. The compiler also accepts the exact coordinate
+alone for a spelled row. An ordinary merge preserves that older record without guessing what it judged.
+Only a fresh answer from `enrich --rederive` can bind its ALTs. No column or version check was added.
+
+**Residuals** none
 
 ## RM748 — `spec_tables` still hashes an unreadable `module_spec.yaml` under GRCh38 while `content_signature` now refuses it
 
@@ -2661,7 +2667,15 @@ is nothing for an extent to describe, so an extent on it could not be checked. I
 and the pm re-checks it at each minor's scoping (the parking-condition gate audit). No ETA is set here: the lead dates
 0.16's items when it accepts the minor's scope.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** An extent now describes a defining `haplotypes.csv`
+allele under the same checks as a `variants.csv` allele, after both tables have their placements.
+One site can appear in both tables and under several haplotype names. Reverse keeps the authored
+extent and recompilation derives the key and place again. The call matcher is unchanged.
+Copy-number rows remain parked with RM65 until they have coordinates.
+
+The copy-number half stays parked with RM65.
+
+**Residuals** none
 
 ## RM752 — `sv_extents`' duplication, inversion and insertion thresholds are unmeasured, and its tests use one ClinVar deletion rather than the seven § 9 measured
 

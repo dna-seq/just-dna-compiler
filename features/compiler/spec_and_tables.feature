@@ -348,9 +348,10 @@ Feature: The spec directory and the cells inside it
   # source: compiler/src/just_dna_compiler/compiler/sv_extent_checks.py
   # anchor: check_sv_extents
   @code:sv_extent_describes_nothing @actionable @both_modes @parity
-  Scenario: an extent row for an allele no variants.csv row carries
+  Scenario: an extent row for an allele no variants.csv or haplotypes.csv row carries
     Given an sv_extents.csv row for a 500-base deletion at 2:47475521
     And a variants.csv whose row at 2:47475521 carries a 926-base deletion
+    And no haplotypes.csv row defining the 500-base deletion at that site
     When the module is compiled
     Then a warning fires saying the rows "describe nothing the module matches"
     And it asks the author to "Check the allele's spelling"

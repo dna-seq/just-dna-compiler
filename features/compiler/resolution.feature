@@ -266,6 +266,15 @@ Feature: Resolution from the injected table
 
   # source: compiler/src/just_dna_compiler/resolution.py
   # anchor: _verify
+  @code:rsid_coordinate_disagrees @actionable @ladder
+  Scenario: the insertion differs from the one the enricher judged
+    Given a variants.csv row for rs761191455 at 13:48041104 with ref G and alts GGG
+    And a resolution table placing the rsID at 13:48041103 with same_event for 13:48041104:G:GG
+    When the module is compiled in strict mode
+    Then the refusal says "No recorded verdict applies to this spelling" and names "enrich --rederive"
+
+  # source: compiler/src/just_dna_compiler/resolution.py
+  # anchor: _verify
   # text: compiler/src/just_dna_compiler/resolution_findings.py
   @code:rsid_coordinate_disagrees @actionable @ladder
   Scenario: an rsID authored on the Y spelling of a pseudoautosomal locus the table keeps on X

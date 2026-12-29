@@ -114,6 +114,13 @@ See the [compiler refusal catalogue](COMPILER.md#error-codes-014-rm378) for the 
   non-commercial declaration. The Python equivalent is `draft_gene(..., definitions=False)` or
   `definitions=True`. Omit the choice to retain the previous behaviour.
 
+- **RM747.** New `resolution.csv` verdicts bind every supplied ALT in `judged_coordinate`, including
+  spelled insertions, deletions and substitutions. Reordering the list keeps the verdict. A changed
+  list leaves a coordinate disagreement without that verdict and `strict` refuses it. A pre-0.16
+  coordinate-only key still works for a spelled row. Ordinary enrichment preserves it.
+- **RM751.** `sv_extents.csv` can describe a symbolic `haplotypes.csv` allele. The existing range,
+  chromosome and duplicate checks now include those rows. `sv_extent_describes_nothing` names
+  both tables. The parquet columns and `sv_call_verdict` are unchanged.
 - **RM748.** `spec_tables` raises `SpecError` where `module_spec.yaml` is missing, unreadable or invalid, as `content_signature` has since
   0.15. It used to return rows read under GRCh38 with no defaults folded. `SpecError` is a `ValueError`, so a caller that already
   catches that for a bad table needs no change.
@@ -157,6 +164,11 @@ None yet.
 
 ## 2. Per-consumer check / change lists
 
+- **Publishers (RM747)** should upgrade the compiler before refreshing verdicts with the 0.16
+  enricher. A 0.15 compiler cannot recognize a spelled ALT in the key and may refuse a strict build.
+  Run `enrich --rederive` to refresh old verdicts or after an ALT edit. A fresh answer can still disagree.
+- **Structural call readers (RM751)** can join `sv_extents.parquet` to `haplotypes.parquet` by
+  non-null `variant_key` and case-folded `allele`. Several definitions can share one extent.
 - Report readers can display `heritability.parquet` and `condition_facts.parquet` by section.
   Respect the source unit and show numbers only for `estimated`, including zero. A `condition_facts` row whose `interval` is
   `reported_range` can have no `value`: draw its two ends, never a midpoint.

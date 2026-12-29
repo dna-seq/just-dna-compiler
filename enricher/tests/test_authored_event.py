@@ -590,3 +590,74 @@ def test_the_cpic_row_against_seqrepo(
     (row,) = _resolution(spec)
     assert row["authored_event"] == "same_event"
     assert row["vrs_id"], "online, the insertion's id is minted"
+
+
+def _insertion_spec(root: Path, alts: str) -> Path:
+    spec = root / "spec"
+    spec.mkdir(exist_ok=True)
+    (spec / "module_spec.yaml").write_text(_YAML + "genome_build: GRCh38\nspecies: 9606\n")
+    chrom, start, ref, _ = OLD
+    (spec / "variants.csv").write_text(
+        "rsid,chrom,start,ref,alts,genotype,state,conclusion,gene\n"
+        f'{RSID},{chrom},{start},{ref},"{alts}",{ref}/{ref},risk,NUDT15 insertion,NUDT15\n'
+    )
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{RSID},30447069\n")
+    return spec
+
+
+@pytest.mark.parametrize("other", ["", ",A"])
+def test_spelled_insertion_edit_needs_a_fresh_verdict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, other: str
+) -> None:
+    spec = _insertion_spec(tmp_path, OLD[3] + other)
+    _enrich(spec, tmp_path, monkeypatch, offline=True)
+    (row,) = _resolution(spec)
+    assert row["authored_event"] == "same_event"
+    _insertion_spec(tmp_path, ",".join(reversed((OLD[3] + other).split(","))))
+    first = compile_module(spec, tmp_path / "first", strict=True)
+    assert first.success, first.errors
+    back = reverse_module(tmp_path / "first", tmp_path / "back")
+    assert _resolution(back)[0]["judged_coordinate"] == row["judged_coordinate"]
+    second = compile_module(back, tmp_path / "second", strict=True)
+    assert second.success and first.manifest.artifact.digest == second.manifest.artifact.digest
+
+    _insertion_spec(tmp_path, OLD[3] + "G" + other)
+    stale = compile_module(spec, tmp_path / "stale", strict=True)
+    assert not stale.success and "rsid_coordinate_disagrees" in stale.errors_summary
+    assert any("enrich --rederive" in error for error in stale.errors)
+    _enrich(spec, tmp_path / "merge", monkeypatch, offline=True)
+    assert _resolution(spec)[0]["judged_coordinate"] == row["judged_coordinate"]
+    assert not compile_module(spec, tmp_path / "merged", strict=True).success
+    _enrich(spec, tmp_path / "refresh", monkeypatch, offline=True, rederive=True)
+    assert _resolution(spec)[0]["authored_event"] != "same_event"
+    assert not compile_module(spec, tmp_path / "different", strict=True).success
+
+    # As for MSH2, a rederive can restore agreement only when the snapshot supports the new length.
+    chrom, start, ref, alt = NEW
+    snapshot = tmp_path / "ensembl"
+    pl.DataFrame([{"id": RSID, "chrom": chrom, "start": start, "ref": ref, "alt": alt + "G"}]).write_parquet(
+        snapshot / "data" / "variants.parquet"
+    )
+    enrich(spec, ensembl_cache=snapshot, offline=True, rederive=True)
+    assert _resolution(spec)[0]["authored_event"] == "same_event"
+    assert compile_module(spec, tmp_path / "corrected", strict=True).success
+
+
+def test_legacy_insertion_verdict_is_kept_until_rederived(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = _insertion_spec(tmp_path, OLD[3])
+    _enrich(spec, tmp_path, monkeypatch, offline=True)
+    (row,) = _resolution(spec)
+    legacy = ":".join(map(str, OLD[:3]))
+    row["judged_coordinate"] = legacy
+    with (spec / "resolution.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    _enrich(spec, tmp_path / "merge", monkeypatch, offline=True)
+    assert _resolution(spec)[0]["judged_coordinate"] == legacy
+    assert compile_module(spec, tmp_path / "legacy", strict=True).success
+    _enrich(spec, tmp_path / "refresh", monkeypatch, offline=True, rederive=True)
+    assert _resolution(spec)[0]["judged_coordinate"] == f"{legacy}:{OLD[3]}"
+    assert compile_module(spec, tmp_path / "fresh", strict=True).success

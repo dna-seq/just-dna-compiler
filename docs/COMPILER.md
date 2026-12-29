@@ -1433,10 +1433,11 @@ Four rules, and the last two are what separate it from the naive repair:
   tell; the compiler has none, so it reads `resolution.csv` `authored_event` (`recorded_verdicts`, one
   predicate shared with `_verify`), and only where its `judged_coordinate` is the row's own coordinate
   (a verdict about another coordinate, stale or another table's, reads as never judged). Since 0.15
-  (RM747), pass the row's `alts=` to `recorded_verdicts`. If any ALT is symbolic, the whole authored
-  ALT list must match the one judged. A 0.14.4 key lacks that list, so run
-  `just-dna-enricher enrich --rederive` once before a strict compile. Spelled-out insertions keep
-  their old keys. `same_event`: agreement, no warning, and the fill takes only the
+  (RM747), pass the row's `alts=` to `recorded_verdicts`. The whole list must match whenever the
+  key records it, including spelled alleles from 0.16. Order and case do not matter. A key equal to
+  the coordinate alone still applies to a spelled row, since it says nothing about ALT. A symbolic
+  row always needs the list. Run `just-dna-enricher enrich --rederive` after an edit or to refresh
+  a 0.14.4 symbolic verdict. `same_event`: agreement, no warning, and the fill takes only the
   cells no spelling changes (`rsid`, `chrom` — a CPIC half-coordinate is completed), never a `ref` or
   `alts` that would be worn at the author's anchor. `undecided`: left as authored, under the same code,
   in words that accuse neither side (a wrong `rsid` or contig is still accused). `different_event` or an
@@ -2079,7 +2080,7 @@ one source supplies several releases. The licence row can leave its release empt
 
 ## The structural-variant extent table (0.15, RM688) — checked against the variant rows
 
-`sv_extents.csv` says how exactly a paper placed a `variants.csv` row's structural allele (the model and the
+`sv_extents.csv` says how exactly a paper placed a structural allele in `variants.csv` or `haplotypes.csv` (the model and the
 matching rule are in [SCHEMAS.md § When a sample's structural call is the row's allele](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688)).
 It is registered in `AUTHORED_NON_KIND_TABLES` (`SV_EXTENTS_CSV`, `SV_EXTENTS_PARQUET`), so it is input, keyed
 on `(rsid, chrom, start, allele)` through `_TABLE_DUPE_KEYS` with every cell canonical, and never a lead table.
@@ -2087,20 +2088,22 @@ on `(rsid, chrom, start, allele)` through `_TABLE_DUPE_KEYS` with every cell can
 - **One loader on both sides, and the model refuses what one row can say wrong by itself**: an allele that is
   not a usable symbolic allele, a half-stated or inverted range, a range leaving out the row's own start or
   the token's length, a row stating nothing beyond its key. These are load errors, fatal in both modes.
-- **`sv_extent_checks.check_sv_extents`** reads the rows against the **resolved** variant rows, in
+- **`sv_extent_checks.check_sv_extents`** reads the rows against the **resolved** variant and haplotype rows, in
   `validate_spec` and `compile_module` alike (above `output_dir.mkdir()`), so an rsID-named variant has its
   place. `sv_extent_checks.described_variants` is the match: an extent naming its position matches by
   position (and by rsID too when both rows state one), an extent naming an rsID alone matches by rsID, and the
-  row must carry the allele in `alts`, `genotype` or `effect_allele` after case folding. It refuses a start
+  row must carry the allele after case folding. A variant can state it in `alts`, `genotype` or
+  `effect_allele`. For a haplotype only its defining `allele` counts, even if resolution fills other
+  `alts`. All three helpers accept the filled rows as `haplotypes=` (0.16, RM751). The check refuses a start
   range that holds none of the described rows' starts for an extent named by rsID alone (an rsID resolved to
   several loci describes one of them), and two extent rows describing one variant row's allele (one named by
   rsID, one by position, which the key cannot see). It warns `sv_extent_describes_nothing` (both modes, one
   sentence with the count and five examples) for an extent no row carries. The pre-flight skips
   it on the deprecated `ensembl_cache` path, where only the compile sees the resolved rows.
 - **`sv_extent_checks.sv_extent_frame` writes `sv_extents.parquet`**: every authored cell as the row model stores it (a `chrom` spelled `chrM`
-  is `MT`, as on every table with a `ChromCell`), in authored order, then `variant_key`, `variant_chrom` and `variant_start` of the one variant row the extent
-  describes (for an rsID-named extent, the place `resolution.csv` gave that row). None or several distinct
-  rows leave the three empty rather than picking. `reverse` writes the authored columns back through the
+  is `MT`, as on every table with a `ChromCell`), in authored order, then `variant_key`, `variant_chrom` and `variant_start` from
+  the matching rows in either table. Multiple definitions can agree on one key and place. No match,
+  distinct keys or distinct places leave all three empty. An unplaced rsID can supply just the key. `reverse` writes the authored columns back through the
   generic writer, so the three fall away and the recompile derives them again.
 - **Matching a sample's call is the consumer's**, through `just_dna_format.sv_extents.sv_call_verdict`. The
   compiler reads no sample and applies no rule.
@@ -3389,9 +3392,10 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `ancestry_half_known_count` | only one member of a count pair is known | Supply both or leave both empty. | `ancestry_panel.py:AncestryMarkerRow._shape` |
 | `ancestry_count_above_number` | alternate copies exceed called alleles | Correct the count or the number called. | `ancestry_panel.py:AncestryMarkerRow._shape` |
 | `ancestry_number_above_people` | calls exceed twice the group size | Check the group size and list order. | `ancestry_checks.py:_check_ancestry_panel` |
-| `sv_extent_start_outside_range` | an `sv_extents.csv` row matched by rsID (it does not state both `chrom` and `start`) whose `start_min`–`start_max` holds no start its `variants.csv` row has (from `resolution.csv` when the variant row is rsID-only). A row stating its own `start` outside its range is the row model's refusal, `row_rejected` (0.15, RM688) | Correct `start_min`/`start_max` so the range holds the variant row's start, or the extent row's `rsid`. | `sv_extent_checks.py:check_sv_extents` |
-| `sv_extent_start_contradicts_variant` | an `sv_extents.csv` row matched by rsID that states `start` without `chrom`, and that `start` is no start its `variants.csv` row has (from `resolution.csv` when the variant row is rsID-only). A lone `start` places nothing, so the row is still matched by rsID, but the cell contradicts the variant. A `start` that agrees stays valid; with no described start nothing is held (0.15, RM688) | Correct `start` to the variant row's start, or leave it empty: the rsID already names the variant. | `sv_extent_checks.py:check_sv_extents` |
-| `sv_extent_chrom_contradicts_variant` | an `sv_extents.csv` row matched by rsID that states `chrom` without `start`, and that `chrom` is no chromosome its `variants.csv` row sits on (from `resolution.csv` when the variant row is rsID-only), compared folded (`chr2` is `2`). A lone `chrom` places nothing, so the row is still matched by rsID, but the cell contradicts the variant. Any locus of an rsID resolved to several agrees; with no described chromosome nothing is held (0.15, RM688) | Correct `chrom` to the variant row's chromosome, or leave it empty: the rsID already names the variant. | `sv_extent_checks.py:check_sv_extents` |
+
+| `sv_extent_start_outside_range` | an `sv_extents.csv` row matched by rsID (it does not state both `chrom` and `start`) whose `start_min`–`start_max` holds no start its `variants.csv` or `haplotypes.csv` row has (from `resolution.csv` when the variant row is rsID-only). A row stating its own `start` outside its range is the row model's refusal, `row_rejected` (0.15, RM688) | Correct `start_min`/`start_max` so the range holds the variant row's start, or the extent row's `rsid`. | `sv_extent_checks.py:check_sv_extents` |
+| `sv_extent_start_contradicts_variant` | an `sv_extents.csv` row matched by rsID that states `start` without `chrom`, and that `start` is no start its `variants.csv` or `haplotypes.csv` row has (from `resolution.csv` when the variant row is rsID-only). A lone `start` places nothing, so the row is still matched by rsID, but the cell contradicts the variant. A `start` that agrees stays valid; with no described start nothing is held (0.15, RM688) | Correct `start` to the variant row's start, or leave it empty: the rsID already names the variant. | `sv_extent_checks.py:check_sv_extents` |
+| `sv_extent_chrom_contradicts_variant` | an `sv_extents.csv` row matched by rsID that states `chrom` without `start`, and that `chrom` is no chromosome its `variants.csv` or `haplotypes.csv` row sits on (from `resolution.csv` when the variant row is rsID-only), compared folded (`chr2` is `2`). A lone `chrom` places nothing, so the row is still matched by rsID, but the cell contradicts the variant. Any locus of an rsID resolved to several agrees; with no described chromosome nothing is held (0.15, RM688) | Correct `chrom` to the variant row's chromosome, or leave it empty: the rsID already names the variant. | `sv_extent_checks.py:check_sv_extents` |
 | `rsid_withdrawn` | dbSNP withdrew the rsID and nothing places it; fatal in both modes | Remove the row, or re-key it onto a coordinate. | `resolution.py:withdrawn_key_refusals`, `validate.py:_validate_spec` (`resolution: …`), `resolution_step.py:resolve_variants` (`resolution: …`) |
 | `unresolved_positions` | strict only: rows left without a coordinate after resolution | Place the rows (run `just-dna-enricher enrich`, author coordinates, drop `--no-resolve`) or compile without `strict`. | `resolution_step.py:unplaced_refusal` |
 | `vrs_id_mismatch` | a stored `ga4gh:VA.` that is not the id recomputed from its row | Re-derive `resolution.csv`: the stored id is not the one its row computes to. | `vrs_checks.py:_verify_vrs_ids` |

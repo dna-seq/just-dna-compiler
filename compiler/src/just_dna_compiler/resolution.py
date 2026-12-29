@@ -407,6 +407,10 @@ SAME_EVENT = "same_event"
 UNDECIDED_EVENT = "undecided"
 
 
+def _has_symbolic_alt(alts: str | None) -> bool:
+    return any(is_symbolic_allele(alt) for alt in (alts or "").split(","))
+
+
 def recorded_verdicts(
     chrom: str | None,
     start: int | None,
@@ -430,9 +434,13 @@ def recorded_verdicts(
     this row's (`authored_coordinate_key`, a string compare and no judgement) is no verdict here: the row
     reads as never judged, and today's contradiction stands.
     """
-    judged = authored_coordinate_key(chrom, start, ref, alts=alts)
+    # Compare whole keys. An older record for a spelled row says nothing about ALT, so accept
+    # exactly the coordinate alone too (RM747). A symbolic row has required its list since 0.15.
+    accepted = {authored_coordinate_key(chrom, start, ref, alts=alts)}
+    if alts and not _has_symbolic_alt(alts):
+        accepted.add(authored_coordinate_key(chrom, start, ref))
     return {
-        locus.authored_event for locus in loci if locus.authored_event and locus.judged_coordinate == judged
+        locus.authored_event for locus in loci if locus.authored_event and locus.judged_coordinate in accepted
     }
 
 
@@ -1940,9 +1948,14 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                 "the next compile reaches this same finding: strict builds only on an authored pair the "
                 "table agrees with. Fix one of the two, or compile without strict."
             )
-            if not verdicts and any(is_symbolic_allele(alt) for alt in (v.alts or "").split(",")):
+            if not verdicts and _has_symbolic_alt(v.alts):
                 refusal += (
                     " No recorded verdict applies to this symbolic allele. Run "
+                    "`just-dna-enricher enrich --rederive` to judge the current ALT."
+                )
+            elif not verdicts and v.alts and any(lo.judged_coordinate for lo in loci):
+                refusal += (
+                    " No recorded verdict applies to this spelling. Run "
                     "`just-dna-enricher enrich --rederive` to judge the current ALT."
                 )
         ladders.append(LadderFinding(CodedWarning("rsid_coordinate_disagrees", message), refusal=refusal))

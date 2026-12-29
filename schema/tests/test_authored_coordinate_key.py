@@ -1,4 +1,4 @@
-"""The verdict key binds symbolic ALT lists only (RM747)."""
+"""The verdict key binds every stated ALT list (RM747)."""
 
 import pytest
 from just_dna_format.alleles import SYMBOLIC_ALLELE_TYPES
@@ -20,9 +20,17 @@ def test_mixed_site_binds_every_candidate_for_agreement() -> None:
     assert key != authored_coordinate_key("2", 47475521, "G", alts="A,<DEL:500>")
 
 
-@pytest.mark.parametrize("alts", [None, "", "AT", "ATT", "G,T"])
-def test_spelled_insertion_and_other_plain_keys_do_not_move(alts: str | None) -> None:
+@pytest.mark.parametrize("alts", [None, ""])
+def test_absent_alt_keeps_the_legacy_key(alts: str | None) -> None:
     # The GLI2 insertion from compiler/tests/test_symbolic_alleles.py.
     old = authored_coordinate_key("chr2", 120926480, "a")
     assert old == "2:120926480:A"
     assert authored_coordinate_key("chr2", 120926480, "a", alts=alts) == old
+
+
+@pytest.mark.parametrize(("ref", "alts", "edited"), [("A", "AT", "ATT"), ("AT", "A", "G"), ("A", "G", "C")])
+def test_spelled_alleles_bind_the_whole_claim(ref: str, alts: str, edited: str) -> None:
+    key = authored_coordinate_key("chr2", 120926480, ref, alts=alts.lower())
+    assert key == f"2:120926480:{ref}:{alts}"
+    assert key != authored_coordinate_key("2", 120926480, ref, alts=edited)
+    assert key != authored_coordinate_key("2", 120926480, ref)

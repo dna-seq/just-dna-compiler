@@ -252,7 +252,9 @@ Pass the call's POS, not its first deleted base, and its length as `FORMAT/LEN` 
 else `abs(INFO/SVLEN)`, else `END - POS`.
 
 When the module carries `sv_extents.parquet`, select the row with the same non-null `variant_key` as the
-`weights.parquet` row and the same allele. Compare `keys.key_allele("allele", row["allele"])` with
+`weights.parquet` row and the same allele. Since 0.16 the same join works for `haplotypes.parquet`.
+Use the haplotype's defining `allele` even when `alts` lists several possibilities. Several haplotypes
+can share the row. Skip a null key, which may mean that several keys or placements matched. Compare `keys.key_allele("allele", row["allele"])` with
 `keys.key_allele("allele", allele)` for the single ALT you are asking about (`from just_dna_format import keys`).
 The parquet keeps the author's spelling, so `<del:926>` can describe `<DEL:926>`. The row's
 `variant_chrom` and `variant_start` give the described position when known. Pass the matching row's

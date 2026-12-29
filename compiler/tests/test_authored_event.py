@@ -26,7 +26,7 @@ from typing import Any
 import pytest
 from just_dna_compiler.compiler import _POSITIONAL_TABLE_KINDS, compile_module, reverse_module
 from just_dna_compiler.compiler.positional import _withheld_detail
-from just_dna_compiler.resolution import resolve_from_table, resolve_positional_rows
+from just_dna_compiler.resolution import recorded_verdicts, resolve_from_table, resolve_positional_rows
 from just_dna_format.binning import HeteroplasmyRow
 from just_dna_format.pgx import HaplotypeOpenPositionRow, HaplotypeRow, PharmVariantRow
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key
@@ -289,3 +289,15 @@ def test_positional_verdict_binds_symbolic_alts() -> None:
     assert not resolve_positional_rows([row], table).contradicted
     edited = row.model_copy(update={"alts": "<DEL:500>"})
     assert resolve_positional_rows([edited], table).contradicted
+
+
+@pytest.mark.parametrize(("ref", "alt", "edit"), [("G", "GG,A", "GG,C"), ("TG", "T", "C"), ("G", "A", "C")])
+def test_only_an_unbound_record_accepts_an_edit(ref: str, alt: str, edit: str) -> None:
+    place = (LOCUS[0], AUTHORED_START, ref)
+    old = _locus("same_event", judged=authored_coordinate_key(*place))
+    bound = _locus("same_event", judged=authored_coordinate_key(*place, alts=alt))
+    assert recorded_verdicts(*place, [old], alts=edit) == {"same_event"}
+    assert recorded_verdicts(*place, [old], alts=f"{alt},<DEL:926>") == set()
+    assert recorded_verdicts(*place, [bound], alts=alt) == {"same_event"}
+    assert recorded_verdicts(*place, [bound], alts=edit) == set()
+    assert recorded_verdicts(*place, [bound]) == set()
