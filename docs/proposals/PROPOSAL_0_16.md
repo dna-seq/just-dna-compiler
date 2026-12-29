@@ -183,8 +183,15 @@ use, person rows included, and stand in `sources.csv`. The tests use made-up peo
   from what its site calls openly consented samples, and it asks to be cited. [EMBL-EBI](https://www.ebi.ac.uk/about/terms-of-use/), which hosts it, adds no
   restriction of its own and leaves third parties' rights to the user. No licence is named and commercial use is not mentioned, so its row
   carries an attribution and unknown terms, which warn. Nothing read forbids a table of its public IDs, populations and positions.
-- **Not read:** HGDP's terms, and any the PGS Catalog sets on the processed panels both real files were built from. Until they are, no example or
-  published module carries real people from those files.
+- **HGDP, read 2026-12-29.** Its [data reuse statement](https://github.com/igsr/1000Genomes_data_indexes/blob/master/data_collections/HGDP/README_HGDP_datareuse_statement.md)
+  says the data is "freely shared" and asks for the Fort Lauderdale principles: the producers publish the first genome-wide analysis, which
+  they have since done (Bergström 2020, PMID 32193295). gnomAD publishes these people's genotypes ["with no access
+  restrictions"](https://gnomad.broadinstitute.org/news/2020-10-gnomad-v3-1-new-content-methods-annotations-and-data-availability/) and names ancestry inference as a use. CEPH's rule of non-commercial laboratories is about its DNA samples.
+  No licence is named and commercial use is not mentioned: attribution, and unknown terms that warn.
+- **The PGS Catalog's processed panels, read 2026-12-29.** The [README beside them](http://ftp.ebi.ac.uk/pub/databases/spot/pgs/resources/README) states no terms, so
+  EMBL-EBI's apply.
+- **So both real panels may be published as modules** with those rows in `sources.csv`. AADR's present-day people, just-vcf's third panel,
+  are not read; a module of them waits for that.
 
 ## 6. Size, and what stays a file
 
