@@ -327,6 +327,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S286** an identity-link model cannot state a starting value (forge #65) — RM757 (0.16)
 - **S287** just-dna-registry: a logo is checked by its extension only, so text named `logo.png` ships — RM764 (0.16)
 - **S288** a module cannot say how common its condition is, at what age, or whom it applies to (forge #66) — RM763 (0.16)
+- **S289** the condition facts: the full age series, first record apart from onset, endpoint, trait ids (forge #66) — RM763 (0.16), requirements added
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -13157,3 +13158,27 @@ and the same check on a spec's `logo.*` before you compile it closes the other o
 **Update, 2026-12-28: sized by the pm** (510a6f2b): RM764's candidate 1, the warning, in 0.16; no date yet.
 
 <!-- triaged: filed RM764 · sha b38c7d7075f4 -->
+
+# From the forge, issue #66 (a comment by antonkulaga's account), 2026-12-28
+
+## S289 — the condition facts have to carry the full age series, first record apart from onset, the source's endpoint, and several trait ids
+
+**From:** [dna-seq/just-dna-compiler#66](https://github.com/dna-seq/just-dna-compiler/issues/66), the comment of 2026-12-28 20:06 UTC, on S288.
+
+For the offline Ages and risks tab, please test a lossless round trip against [the full age series](https://github.com/dna-seq/just-dna-curation/blob/69e3ee21b/scout/leads/condition-risk-by-age.tsv). The [wide index](https://github.com/dna-seq/just-dna-curation/blob/69e3ee21b/index/condition_facts.csv) covers 359 observations. Another 769 have no column. Compare keys and values by condition, sex, age, endpoint and release. A suppressed cell needs a null value and an explicit flag, distinct from a measured zero or a missing observation.
+
+Please distinguish age at first record from age at onset in the vocabulary. Preserve the source table or endpoint alongside the study identifier and any unit conversion. Lite needs stable trait identifiers for the join, including several identifiers per condition, and a way to distinguish a related diagnosis from an exact match.
+
+**Status — taken into RM763 (0.16), as requirements on its design ([PROPOSAL_0_16 § 8](proposals/PROPOSAL_0_16.md)); three of them the design does not meet yet, put to the pm.** The design was
+read against both files at `69e3ee21b` on 2026-12-29. **Already met:** all 1,128 rows of the age series fit as
+`cumulative_incidence` with `age_max` and `percent`, one row each, no two sharing a key and no value changed by a decimal
+round trip; 359 match the wide index exactly and 769 are only in the series, as you say. The nine zeros in it are measured
+values, while a suppressed cell is `status` `withheld` with no value, and a missing observation is a missing row. A related
+diagnosis is told from an exact one by `trait_match` (`same`, `close`, `broader`, `narrower`). **Not met:** (1) the design
+says `age_at_diagnosis`, which is not the age at first record that your sources give, and has no member for onset. (2) The
+source's endpoint (`M13_ARTHROSIS`) has no column of its own. The release goes in `sources.csv`, one per source, and two of
+your modules, `skin_looks` and `sleep_rhythm_quirks`, use both R14 and R11. A unit conversion has only the free `note`.
+(3) No column holds trait identifiers; `studies.csv` has a `trait_efo_id` that takes several. The round-trip test you
+ask for, compared by condition, sex, age, endpoint and release, goes into the item's tests.
+
+<!-- triaged: taken into RM763 · sha f716339c9311 -->
