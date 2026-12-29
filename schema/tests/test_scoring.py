@@ -330,7 +330,9 @@ def test_new_table_required_fields(model: str, valid: dict[str, object], field: 
 def test_scoring_reuses_the_published_ancestry_vocabularies() -> None:
     assert field_vocabularies(MetaRow)["training_ancestry"] == field_vocabularies(PgsRow)["training_ancestry"]
     # A reference cohort can be pooled, as a training cohort can (RM732). A study's estimate names its ancestries.
-    assert field_vocabularies(ScoreReferenceRow)["ancestry"] == field_vocabularies(PgsRow)["training_ancestry"]
+    assert (
+        field_vocabularies(ScoreReferenceRow)["ancestry"] == field_vocabularies(PgsRow)["training_ancestry"]
+    )
 
 
 def test_required_alternatives_list_the_scored_statement_and_the_intercept() -> None:

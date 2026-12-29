@@ -2033,7 +2033,7 @@ snapshot lane the compile path may read, the second by any report.
 
 ## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class
 
-**Severity** low · **Status** open — **a minor, decided: part 2 in 0.14, parts 1 and 3 in the even minor after it (0.16)** (sized by the pm 2026-12-23: the call floor is one optional column and rides the `meta.csv` lane; no published model in hand can use the other two) · proposed (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`
+**Severity** low · **Status** open — **a minor, decided: part 2 in 0.14, part 3 in 0.16; part 1 parked (the pm, 2026-12-29)** until somebody wants to carry a published one-versus-rest model that prints every intercept (sized by the pm 2026-12-23: the call floor is one optional column and rides the `meta.csv` lane; no published model in hand can use the other two) · proposed (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`
 
 **What 0.13.0 holds, probed 2026-12-23.** `multinomial_logit` is one softmax over equations each fitted against one
 reference class: exactly one outcome row has empty `versus` and every other `versus` names it. A set where every
@@ -2069,15 +2069,11 @@ a call floor. Both commands check its range and agreement across stated values, 
 the ordinary meta parquet carries it through reverse. No existing example gained a
 floor. Parts 1 and 3 remain open for 0.16.
 
-**Residuals** none for part 2.
+**Decided, the pm (2026-12-29), on the lead's question (ROADMAP_0_16.md).** Part 1 is parked: the skin model is not one-versus-rest (its paper, PMID 28500464, says it is
+"based on multinomial logistic regression"; only the separate betas of its Table 2 are). Part 3 is built in 0.16 on `score_references.csv`: an optional `phenotype` in the key, and
+`statistic` gains `auc`, whose `value` lies in [0, 1] and which has no `level`.
 
-
-
-
-
-
-
-
+**Residuals** none
 
 ## RM660 — `draft_model_terms` reads a class (multinomial) model only from a wide table; a supplement printing one class, variant and coefficient per row cannot be drafted
 
@@ -3197,6 +3193,55 @@ anchor base beside the event. The deleted bases of a deletion are taken from Ens
 
 **Residuals** none
 
+## RM774 — a supplement packed in `.tgz` or `.zip` is left unread, and some publishers pack every one, so their articles are never searched
+
+**Severity** low · **Status** open — **a minor, decided: 0.16, candidate 1** (S290, just-dna-registry's correspondence, 2026-12-29; sized by the pm the same day) · **Owner** enricher (`literature`, `_SupplementReport`) · *related* RM670, RM767, `@quote-attestation`, `@unreachable-not-absent`
+
+**What happens.** `_SupplementReport._read` looks a file's suffix up in `_READABLE_FILES`, and an archive is not in it. Reproduced on
+`0.16` (dc9bbfda) with the reporter's three articles: each `.tgz` is `unsupported type` and gives no text. Each holds one file, a PDF or an
+`.xlsx`, and one file from each of the four archives of the newest versions, handed to the same reader, is read whole. Nothing false is
+reported: the article stays `fulltext` and its misses stay open.
+
+**Why RM670's decision is worth a second look.** It left nested archives unread because 2 of the 51 articles our examples cite had one.
+That count is right for those articles and does not describe other publishers. Sampled 2026-12-29 from PMC's open store, the first
+results of a Europe PMC search for open-access articles with supplements, so a sample and not a survey:
+
+| Articles | with supplement files | with nothing but archives |
+|---|---|---|
+| F1000Research | 80 | 80 |
+| Wellcome Open Research | 30 | 25 |
+| association or genotype, 2024 | 59 | 13 |
+| the same, 2012, 2016 and 2020 | 171 | 2 |
+
+Opened, for 78 such articles (up to six archives each, newest version): in 48 every file is of a type already read, in 65 at least one is.
+Most archives hold a single file (155 of 165 opened), 13 hold another archive, and the most one grew was 32 times.
+
+**Candidates.**
+
+1. **(recommended) Read one level of `.tgz`, `.tar.gz` and `.zip`** by the same list of types, with the standard library and nothing written
+   to disk. Each file inside is a supplement of its own in the report, named `ARCHIVE/MEMBER`. Its bounds: every unpacked byte counts against the
+   article's allowance (100 MB), read as a stream, since a tar's own list is only known by unpacking it; a cap on the number of files; regular files
+   only, never a link or a device; an encrypted or broken archive is unreadable, and an archive inside an archive stays unread.
+2. **A reason of its own** ("archive, not opened") and no reader, the reporter's fallback. It tells the author what to open by hand, and
+   the articles above stay unsearched.
+
+**Where.** Both routes meet in `_read`, so an archive inside Europe PMC's own ZIP is covered as well. It is a new ability, so a minor;
+the reader it extends is unpublished until 0.16.
+
+**Not measured.** How many real quote misses this settles, as for RM670 and RM767.
+
+**Tests.** A one-file and a many-file archive of each kind; a readable file beside an unreadable one; a file that unpacks past the
+allowance; a link, a nested archive, an encrypted ZIP and a truncated one, each named as unread; the count cap; a hit inside an archive.
+
+**Decided, the pm (2026-12-29): candidate 1, in 0.16**, as bounded above, with the cap at 200 files an article. RM670's count was of the articles our
+examples cite, and it does not hold for publishers that pack every supplement. Candidate 2 costs the author the work a standard-library
+reader does. The cap is chosen, not measured: most archives opened hold one file. Files past the cap or the allowance are named as unread, so
+a miss there never reads as "not in the supplements".
+
+**Evidence** outside the repository: `/data/just-dna-repro/s290/`.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
@@ -3742,6 +3787,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM766** — a licence edited while a publish runs (parked 2026-12-29) | a real publish goes out with a licence its record does not describe, or the publish function is changed for another reason | **Sound.** Both can happen with the fix unbuilt. |
 | **RM769** — human-only checks kept in `verification.json` after a change of species (parked 2026-12-29) | a module that states another species carries a verification record made while it read as human | **Sound.** An author can do this today, with the fix unbuilt. |
 | **RM771** — condition figures with no cell yet, such as a peak age or a ratio between the sexes (parked 2026-12-29) | a reader wants to draw one, or the curators ask for it | **Sound.** Both can happen with the rest unbuilt: a `note` carries the figure meanwhile. |
+| **RM653 part 1** — a link for a one-versus-rest model (parked 2026-12-29) | somebody wants to carry a published one-versus-rest model that prints every intercept | **Sound.** Such a model can be published and asked for with the member unbuilt; the set is refused meanwhile, never read wrongly. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel
