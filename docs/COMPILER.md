@@ -2420,11 +2420,11 @@ The contig check skips that row because the cell under `chrom` may belong to ano
 
 On a build other than GRCh38, `restamp_for_build(variants, genome_build, *, species=None)`
 counts each coordinate-keyed row for `non_grch38_variant_keys`, even when its key already
-had that form. Validate, compile and `load_spec_variants` pass the stated species. For a stated non-human species
+had that form. Validate, compile and `load_spec_variants` pass the stated species. Unless the stated or inferred taxon is human (0.16, RM742),
 the warning keeps “build-relative” and omits the advice to publish GRCh38 coordinates
 for joins to gnomAD, ClinVar or ClinGen.
 
-Two alleles on MT trigger `contig_ploidy_mismatch` for every species. On a non-human Y,
+Two alleles on MT trigger `contig_ploidy_mismatch` for every species. On Y for a non-human or unknown taxon,
 the compiler reports `contig_ploidy_undecidable` because the format lacks the build’s
 pseudoautosomal table and cannot tell whether two alleles are valid at that position.
 
@@ -2559,7 +2559,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   `literature_row_uncited`, `quote_counter_stale`, `quoted_article_license_restrictive`
 - **sources and licensing** — `source_row_unused`, `source_terms_unrecorded`,
   `declared_license_disagrees`
-- **the injected fact tables** — `derived_row_orphan`, `fact_rows_contradict`, `faf95_exceeds_frequency`,
+- **the injected fact tables** — `derived_rows_of_another_species`, `derived_row_orphan`, `fact_rows_contradict`, `faf95_exceeds_frequency`,
   `oe_lof_outside_interval`, `oe_lof_disagrees_with_counts`, `clin_sig_contradicts_frequency`,
   `clin_sig_concordance_contested`, `gene_validity_superseded`,
   `gene_validity_currency_undecidable`
@@ -2884,9 +2884,21 @@ def disagreeing_sites(spec, artifact, *, resolve=True):
     return pl.DataFrame({"variant_key": list(conflicts), "units": list(conflicts.values())})
 ```
 
+**Derived rows of another species (RM741, 0.16).** Validation and compilation both warn once
+per affected table, even under `strict`. `derived_rows_of_another_species` names the table, the
+module taxon and up to three incompatible sources in sorted order out of the total. It says
+“derived rows of another species”. Check the declaration and remove stale rows before publishing.
+The warning changes no rows.
+
+The check reads each derived row's `source`, even without a licence file. On `resolution.csv`
+it prefers `authority`, the licensed source behind the link. Both clinical significance tables
+lack a source column and use the `clin_sig_authority_call` layer of `sources.csv`. An empty table,
+an unknown taxon or a source with no known restriction contributes no finding. Licence declarations
+alone and the attestations in `verification.json` are outside this check.
+
 **Population without ancestry (RM557, 0.12).** `population_without_ancestry` says
-“studies.csv rows state population without ancestry”. A stated non-human species suppresses
-this warning because the codes describe human populations. Otherwise, in both modes, validation and compilation report
+“studies.csv rows state population without ancestry”. The codes describe human populations, so
+only a stated or inferred human taxon draws this warning. In both modes, validation and compilation report
 one warning per affected module with the count out of all study rows. It names up to three in file order by
 variant (or `module`) and PMID or DOI. Fill `ancestry` with the 1000 Genomes superpopulation codes the
 paper states and keep any further detail in `population`. A cohort outside all five superpopulations

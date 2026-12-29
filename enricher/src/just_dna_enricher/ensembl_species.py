@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 import httpx
-from just_dna_format.spelling import ASSEMBLIES, fold_chrom
+from just_dna_format.spelling import ASSEMBLIES, fold_chrom, module_taxon
 from just_dna_format.vrs import is_substitution
 from pydantic.config import JsonDict
 from tenacity import retry
@@ -98,8 +98,8 @@ SPECIES_LINK_OUTCOMES: frozenset[str] = frozenset({"asked", "other_build", "not_
 
 def ensembl_species(genome_build: str) -> str | None:
     """The Ensembl species a non-human assembly belongs to, read through the assembly table, or `None`."""
-    assembly = ASSEMBLIES.get(genome_build)
-    return ENSEMBL_SPECIES.get(assembly.taxon) if assembly is not None else None
+    taxon = module_taxon(None, genome_build)
+    return ENSEMBL_SPECIES.get(taxon) if taxon is not None else None
 
 
 class EnsemblSpeciesError(RuntimeError):

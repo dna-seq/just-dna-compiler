@@ -13,28 +13,28 @@ from types import GenericAlias
 from typing import get_args, get_origin, get_type_hints
 
 import httpx
+import just_dna_enricher
 import just_dna_enricher.cli as cli
 import pytest
 import yaml
 from just_dna_compiler.cli import app as compiler_app
 from just_dna_compiler.compiler import SpecError, compile_module, load_spec_variants, reverse_module
-from just_dna_enricher import catalog_terms, locations, pass_species
+from just_dna_enricher import catalog_terms, ipd_imgt_hla, locations, pass_species
 from just_dna_enricher.caches import CACHE_LANES, CacheLane
-from just_dna_enricher.civic_citations import read_module
 from just_dna_enricher.cli import alphagenome_commands, app, authoring_commands, cache_commands, pass_commands
 from just_dna_enricher.cli._shared import _EnricherGroup
 from just_dna_enricher.clingen import enrich_dosage_sensitivity, parse_curation_list
 from just_dna_enricher.constraint_build import build_snapshot
 from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich, spec_genome_build
 from just_dna_enricher.enrich.orchestration import _run_enrichment
-from just_dna_enricher.frequencies import enrich_frequencies
 from just_dna_enricher.gene_metrics import enrich_gene_metrics
-from just_dna_enricher.licensing import sidecar_path, sources_path
+from just_dna_enricher.licensing import sidecar_path
 from just_dna_enricher.literature import enrich_literature
 from just_dna_enricher.pass_species import PASS_SPECIES, SpeciesDeclarationError, SpeciesMismatch
 from just_dna_enricher.pgs_mirror import PgsMirrorClient
 from just_dna_enricher.transaction import spec_lock
-from just_dna_enricher.verification import DETAIL_LIMIT, examples, record_verification
+from just_dna_enricher.upload import ensure_repo
+from just_dna_enricher.verification import DETAIL_LIMIT, examples
 from just_dna_format.layout import SOURCES_CSV, sidecar_spellings
 from just_dna_format.spec import ModuleSpecConfig
 from just_dna_format.spelling import ASSEMBLIES, SPECIES_NAMES
@@ -265,8 +265,7 @@ def test_stated_human_or_absent_keeps_snapshot_answers(
     tmp_path: Path, snapshot: Path, species: int | None, gene: str
 ) -> None:
     spec = _spec(tmp_path, species, gene)
-    if species is None:
-        (spec / "module_spec.yaml").write_text(_YAML)
+    (spec / "module_spec.yaml").write_text(_YAML + ("" if species is None else f"species: {species}\n"))
     metrics = enrich_gene_metrics(spec, offline=True, constraint_cache=snapshot)
     recorded = {line.split("\t")[0] for line in _SLICE.read_text().splitlines()[1:]}
     assert {row.gene for row in metrics.rows if row.status == "resolved"} == {gene} & recorded
@@ -450,16 +449,6 @@ def test_mixed_passes_name_their_legs() -> None:
     assert "supplement and Ensembl strand check" in PASS_SPECIES["draft_model_terms"].source
 
 
-# These shared CLI calls only handle local data, without consulting a biological source.
-_LOCAL_IO = {
-    sidecar_path,  # Locates a table by filename.
-    sources_path,  # Locates the licence table.
-    record_verification,  # Persists the caller's records.
-    spec_genome_build,  # Reads the declared assembly.
-    read_module,  # Reads authored variants and existing placements.
-}
-
-
 def _callee(expr: ast.expr, scope: dict[str, object]) -> object:
     if isinstance(expr, ast.Name):
         return scope.get(expr.id)
@@ -594,18 +583,6 @@ def _cli_body(function: Callable[..., object]) -> tuple[ast.FunctionDef, dict[st
     return definition, _cli_scope(function.__module__, definition)
 
 
-@cache
-def _cli_calls(function: Callable[..., object]) -> set[Callable[..., object]]:
-    definition, scope = _cli_body(function)
-    return {
-        target
-        for node in _own_nodes(definition.body)
-        if isinstance(node, ast.Call)
-        and inspect.isfunction(target := _callee(node.func, scope))
-        and target.__module__.startswith("just_dna_enricher.")
-    }
-
-
 def _commands(group: Typer) -> Iterator[Callable[..., object]]:
     for command in group.registered_commands:
         assert command.callback is not None
@@ -615,60 +592,121 @@ def _commands(group: Typer) -> Iterator[Callable[..., object]]:
         yield from _commands(child.typer_instance)
 
 
-@cache
-def _called_passes() -> dict[str, Callable[..., object]]:
-    """Follow CLI helpers and simple local name or attribute aliases to public passes.
+# Unlike a cache builder, a neutral pass really does take a module. Its registry
+# entry is just as much a part of the public roster as a human-only pass.
+_NEUTRAL = {enrich_literature: "Citation lookup is independent of species."}
+_EXEMPT: dict[str, str] = {
+    "civic_citations.check_evidence_status_currency": "Injected rows and reference, no spec directory.",
+    "clinvar_gkm.lane_currency": "Reads a snapshot directory to compare its release.",
+    "clinvar_gkm_build.download_and_build": "Builds a reference snapshot.",
+    "cpic_build.build_snapshot": "Writes the CPIC snapshot.",
+    "download.ensure_ipd_imgt_hla_snapshot": "Provisions a cache from the curators' release.",
+    "identifiers.check_rsids": "Takes rsIDs and the history cache.",
+    "ipd_imgt_hla_build.build_snapshot": "Builds an allele list snapshot.",
+    "lookup.lookup_variant": "Looks up one variant given cache paths.",
+    "pharmvar_build.build_snapshot": "Builds the PharmVar reference.",
+    "cli.cache_commands.ipd_imgt_hla_build_": "Builds a reference from the allele lists.",
+    "cli.clinvar_gkm_commands.clinvar_gkm_build_": "Downloads and builds the ClinVar-GKM reference.",
+    "cli.clinvar_gkm_commands.clinvar_gkm_currency_": "Checks a reference release.",
+    "cli.lookup_commands.hint_variant_": "Queries a variant given cache paths.",
+    "cli.pgx_commands.clinpgx_build_": "Reads a source archive into a snapshot directory.",
+    "cli.pgx_commands.cpic_build_": "Writes the CPIC snapshot.",
+    "cli.pgx_commands.pharmvar_build_": "Builds the PharmVar reference.",
+}
 
-    Only the callee's signature identifies a spec. Beyond the CLI also inspect the passes
-    taking a client in the locked enrichment run and the frequency pass. The walk cannot enumerate
-    dynamic dispatch, partials or ambiguous aliases. The handler guard treats an unresolved call as
-    reaching a gate.
+
+@cache
+def _pass_walk() -> tuple[dict[str, Callable[..., object]], set[str]]:
+    """Walk package calls backwards from reference lookups, including through private helpers.
+
+    A Path argument is deliberately broader than a module directory. Account for the other
+    uses explicitly. A command delegating to a pass is checked separately for early reads.
     """
-    found: dict[str, Callable[..., object]] = {}
-    local: set[Callable[..., object]] = set()
-    for command in _commands(app):
-        todo = [command]
-        seen = set()
-        calls = set()
-        while todo:
-            caller = todo.pop()
-            if caller in seen:
+    calls: dict[Callable[..., object], set[Callable[..., object]]] = {}
+    paths: set[Callable[..., object]] = set()
+    reaches: set[Callable[..., object]] = set()
+    gated: set[Callable[..., object]] = set()
+    for info in pkgutil.walk_packages(just_dna_enricher.__path__, just_dna_enricher.__name__ + "."):
+        module = importlib.import_module(info.name)
+        for node in ast.parse(inspect.getsource(module)).body:
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            seen.add(caller)
-            nested = not caller.__module__.startswith(cli.__name__ + ".")
-            for target in _cli_calls(caller):
-                if target.__module__.startswith(cli.__name__ + "."):
-                    todo.append(target)
-                elif caller is enrich_frequencies and target.__name__.startswith("_"):
-                    # Follow the wrapper into its implementation, where model terms are placed.
-                    todo.append(target)
-                elif (
-                    not target.__name__.startswith("_")
-                    # Inside either run, an injected client distinguishes a nested source pass
-                    # from local table helpers and the species-specific placement path.
-                    and (not nested or "client" in inspect.signature(target).parameters)
-                    and target is not pass_species.require_species
-                    and {"spec", "spec_dir"} & inspect.signature(target).parameters.keys()
+            function = getattr(module, node.name)
+            calls[function] = set()
+            if not node.name.startswith("_") and any(
+                arg.annotation and "Path" in ast.unparse(arg.annotation)
+                for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)
+            ):
+                paths.add(function)
+            scope = _local_scope(vars(module), node) if isinstance(node, ast.FunctionDef) else vars(module)
+            for call in ast.walk(node):
+                if not isinstance(call, ast.Call):
+                    continue
+                target = _callee(call.func, scope)
+                if not (inspect.isfunction(target) or inspect.isclass(target)):
+                    continue
+                name = target.__name__
+                if target is pass_species.require_species:
+                    for kw in call.keywords:
+                        if kw.arg == "pass_name" and isinstance(kw.value, ast.Attribute):
+                            owner = _callee(kw.value.value, scope)
+                            if inspect.isfunction(owner):
+                                gated.add(owner)
+                if inspect.isfunction(target):
+                    calls[function].add(target)
+                if (
+                    # Creating an upload repository does not provision a reference.
+                    (name.startswith("ensure_") and target is not ensure_repo)
+                    or (name.startswith("resolve_") and name.endswith("_reference"))
+                    or (inspect.isclass(target) and name.endswith("Client"))
                 ):
-                    calls.add(target)
-                    if target is enrich:
-                        todo.append(_run_enrichment)
-                    elif target is enrich_frequencies:
-                        todo.append(target)
-        local.update(calls & _LOCAL_IO)
-        passes = calls - _LOCAL_IO
-        # A command doing its own spec IO (vrs mint) has no pass behind it.
-        if calls and not passes:
-            passes.add(command)
-        for function in passes:
-            name = function.__name__
-            assert found.setdefault(name, function) is function, f"two public passes share {name}"
-    assert local == _LOCAL_IO
-    return found
+                    reaches.add(function)
+    # A CLI wrapper merely invoking a checked pass is covered by the early-read
+    # test below. Still walk a command's own lookups, even if it also calls a pass.
+    delegates = gated | _NEUTRAL.keys()
+    while (
+        more := {
+            f
+            for f, targets in calls.items()
+            if (targets - delegates if f.__module__.startswith(cli.__name__ + ".") else targets) & reaches
+        }
+        - reaches
+    ):
+        reaches.update(more)
+    found: dict[str, Callable[..., object]] = {}
+    exemptions = set()
+    assert (paths & reaches) - gated >= _NEUTRAL.keys()
+    for function in gated | (paths & reaches):
+        if function not in gated and function not in _NEUTRAL:
+            key = f"{function.__module__}.{function.__name__}".removeprefix("just_dna_enricher.")
+            exemptions.add(key)
+            continue
+        assert found.setdefault(function.__name__, function) is function
+    return found, exemptions
+
+
+def _called_passes() -> dict[str, Callable[..., object]]:
+    return _pass_walk()[0]
 
 
 def test_every_cli_pass_declares_species() -> None:
-    assert _called_passes().keys() == PASS_SPECIES.keys()
+    found, exemptions = _pass_walk()
+    assert exemptions == _EXEMPT.keys()
+    assert all(reason.strip() for reason in _EXEMPT.values())
+    assert found.keys() == PASS_SPECIES.keys()
+    assert {found[name] for name, entry in PASS_SPECIES.items() if entry.taxa is None} == _NEUTRAL.keys()
+
+
+def test_hla_checks_refuse_dog_before_reading_names(tmp_path: Path) -> None:
+    spec = shutil.copytree(_EXAMPLES / "hla_alleles", tmp_path / "hla")
+    path = spec / "module_spec.yaml"
+    fields = yaml.safe_load(path.read_text())
+    fields.update(species=9615, genome_build="ROS_Cfam_1.0")
+    path.write_text(yaml.safe_dump(fields))
+    with pytest.raises(SpeciesMismatch, match="IPD-IMGT/HLA"):
+        ipd_imgt_hla.check_module_names(spec, offline=True, download=False)
+    with pytest.raises(SpeciesMismatch, match="IPD-IMGT/HLA"):
+        ipd_imgt_hla.check_names(spec, {"A*02:01"}, offline=True, download=False)
 
 
 def _catches(clause: ast.expr | None, error: type[Exception], scope: dict[str, object]) -> bool:
@@ -1127,6 +1165,9 @@ def _pass_arguments(spec: Path, name: str, *, gene: str) -> dict[str, object]:
     values: dict[str, object] = {
         "spec": spec,
         "spec_dir": spec,
+        "directory": spec,
+        "download": False,
+        "names": {"A*02:01"},
         "client": None,
         "error": EnrichmentError,
         "offline": True,
@@ -1563,7 +1604,7 @@ def test_stated_species_still_refuses_without_the_warning(
 
 
 @pytest.mark.parametrize("build", ["GRCh38", "GRCh37", "T2T-CHM13", "NotAnAssembly", None, "[ROS_Cfam_1.0]"])
-def test_no_warning_off_a_known_animal_build(
+def test_warn_once_only_for_unverifiable_species(
     tmp_path: Path, snapshot: Path, caplog: pytest.LogCaptureFixture, build: str | None
 ) -> None:
     spec = _spec(tmp_path, species=None, gene="BRCA1")
@@ -1572,7 +1613,12 @@ def test_no_warning_off_a_known_animal_build(
     path.write_text(text if build is None else text + f"genome_build: {build}\n")
     with caplog.at_level("WARNING"):
         metrics = enrich_gene_metrics(spec, offline=True, constraint_cache=snapshot)
-    assert _species_warnings(caplog) == []
+    if build in ASSEMBLIES:
+        assert _species_warnings(caplog) == []
+    else:
+        (warning,) = _species_warnings(caplog)
+        assert "The format cannot verify the species for this build" in warning
+    assert sidecar_path(spec, "gene_metrics.csv", error=ValueError).is_file()
     assert {row.gene for row in metrics.rows} == {"BRCA1"}
 
 
@@ -1610,3 +1656,16 @@ def test_every_animal_build_names_its_taxon_and_a_name_ncbi_gives_it(
     taxon = ASSEMBLIES[build].taxon
     assert any(f"NCBI taxon {taxon} ({name})." in message for name in SPECIES_NAMES[taxon])
     assert f"genome_build {build} is an assembly" in message and f"Add 'species: {taxon}'" in message
+
+
+@pytest.mark.parametrize("species,build", [(9606, "ROS_Cfam_1.0"), (9615, "GRCh38")])
+def test_contradiction_stops_before_any_write(tmp_path: Path, species: int, build: str) -> None:
+    spec = _spec(tmp_path, species)
+    path = spec / "module_spec.yaml"
+    path.write_text(path.read_text().replace("CanFam3.1", build))
+    before = _files(spec)
+    for run in (enrich_gene_metrics, enrich):
+        with pytest.raises(SpeciesDeclarationError) as caught:
+            run(spec, offline=True)
+        assert "disagrees with genome_build" in str(caught.value)
+        assert _files(spec) == before

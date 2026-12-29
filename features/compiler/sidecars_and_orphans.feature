@@ -442,3 +442,12 @@ Feature: Derived sidecars, their arithmetic, and their orphans
     # the archive having moved on, and an unorderable group is the archive not having said enough to
     # tell. Picking a winner from an identifier is the repair that was refused
     # (`@a-source-recuring-is-not-a-strict-matter`).
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _check_derived_species
+  @code:derived_rows_of_another_species @actionable @both_modes
+  Scenario: human gene metrics remain after a module declares a dog assembly
+    Given gene_metrics.csv holds gnomAD rows and the module now states taxon 9615
+    When the module is validated or compiled
+    Then the module remains valid
+    And one warning fires whose text contains "derived rows of another species"

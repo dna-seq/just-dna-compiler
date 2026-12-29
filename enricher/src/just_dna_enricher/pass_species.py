@@ -1,5 +1,6 @@
 """Which species each spec-directory pass can answer for (RM667)."""
 
+import logging
 from pathlib import Path
 from typing import NamedTuple
 
@@ -8,7 +9,7 @@ from just_dna_compiler.compiler.load import spec_csv_reader
 from just_dna_compiler.compiler.resolution_step import RESOLUTION_CSV
 from just_dna_format.layout import VERIFICATION_JSON, resolve_sidecar
 from just_dna_format.spec import ModuleInfo, ModuleSpecConfig
-from just_dna_format.spelling import ASSEMBLIES
+from just_dna_format.spelling import module_taxon
 from just_dna_format.verification import read_verification
 from just_dna_format.vocab import check_vocab
 from pydantic import TypeAdapter, ValidationError
@@ -16,6 +17,8 @@ from pydantic import TypeAdapter, ValidationError
 from just_dna_enricher.ensembl_species import ENSEMBL_SPECIES
 from just_dna_enricher.producers import DERIVED_PRODUCERS
 from just_dna_enricher.verification import examples
+
+_logger = logging.getLogger(__name__)
 
 
 # The gate is also imported by clients used to build enrich.outcome. Keep the base here so
@@ -87,6 +90,8 @@ PASS_SPECIES: dict[str, _Coverage] = {
         "Ensembl, ClinVar, ClinVar-GKM, gnomAD, dbSNP, PGS Catalog, CIViC, PubMind, GRCh38 reference sequence and IPD-IMGT/HLA",
         _HUMAN,
     ),
+    "check_module_names": _Coverage("enrich", "IPD-IMGT/HLA", _HUMAN),
+    "check_names": _Coverage("enrich", "IPD-IMGT/HLA", _HUMAN),
     "prepare_catalog_terms": _Coverage("enrich", "PGS Catalog", _HUMAN),
     "enrich_frequencies": _Coverage("frequencies", "gnomAD", _HUMAN),
     "model_frequencies": _Coverage("frequencies", "gnomAD", _HUMAN),
@@ -192,9 +197,9 @@ _OTHER_CHECKS: dict[str, tuple[str, ...]] = {
 def _pass_outputs(pass_name: str) -> tuple[set[str], set[str]]:
     """The tables a human-only pass can write and the checks it can attest."""
     coverage = PASS_SPECIES[pass_name]
-    # Two helpers share their caller's command. The frequency helper only reads,
+    # Helpers share their caller's command. The frequency and HLA helpers only read,
     # and Catalog preparation contributes only its own part of the enrich run.
-    if coverage.taxa != _HUMAN or pass_name == "model_frequencies":
+    if coverage.taxa != _HUMAN or pass_name in {"model_frequencies", "check_module_names", "check_names"}:
         return set(), set()
     tables: set[str] = set()
     checks = set(_OTHER_CHECKS.get(pass_name, ()))
@@ -277,6 +282,16 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
         return
     except (OSError, ValueError, yaml.YAMLError) as exc:
         raise SpeciesDeclarationError(f"Cannot read species from {path}: {exc}") from exc
+    # A malformed build is the compiler's to report. A contradictory declaration
+    # must stop even enrich, which can continue after an ordinary coverage decline.
+    raw_build = raw.get("genome_build")
+    build = raw_build if isinstance(raw_build, str) else None
+    build_taxon = module_taxon(None, build)
+    taxon = module_taxon(species, build)
+    if build_taxon is not None and taxon != build_taxon:
+        raise SpeciesDeclarationError(
+            f"{path}: species {species} disagrees with genome_build {build!r} (NCBI taxon {build_taxon})."
+        )
     if species is not None and species not in coverage.taxa:
         raise SpeciesMismatch(
             f"{_label(pass_name)} cannot use {coverage.source} for stated species {species!r}.",
@@ -287,17 +302,18 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
     # The words claim a human source, so they apply only to a pass whose coverage is human alone.
     if species is not None or coverage.taxa != _HUMAN:
         return
-    build = raw.get("genome_build")
-    # A malformed build is the compiler's to report. Only a known animal assembly needs a declaration.
-    assembly = ASSEMBLIES.get(build) if isinstance(build, str) else None
-    if assembly is not None and assembly.taxon not in _HUMAN:
+    if taxon is None:
+        _logger.warning(
+            "%s: The format cannot verify the species for this build. Continuing with human sources.", path
+        )
+    elif taxon not in _HUMAN:
         # The scientific name is read off Ensembl's production name, which covers every non-human
         # taxon ASSEMBLIES names (an equality test_ensembl_species holds); SPECIES_NAMES marks none.
-        name = ENSEMBL_SPECIES[assembly.taxon].replace("_", " ").capitalize()
+        name = ENSEMBL_SPECIES[taxon].replace("_", " ").capitalize()
         raise SpeciesMismatch(
             f"{_label(pass_name)} uses {coverage.source}, which covers humans only. "
             f"{path} states no species, but its genome_build {build} is an assembly of NCBI taxon "
-            f"{assembly.taxon} ({name}). Add 'species: {assembly.taxon}' to module_spec.yaml.",
+            f"{taxon} ({name}). Add 'species: {taxon}' to module_spec.yaml.",
             cause="species_unstated",
             advice=_sidecar_advice(path.parent, pass_name=pass_name),
         )

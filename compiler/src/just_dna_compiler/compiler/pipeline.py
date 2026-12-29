@@ -157,6 +157,7 @@ from just_dna_compiler.compiler.subjects import (
 )
 from just_dna_compiler.compiler.sv_extent_checks import check_sv_extents, sv_extent_frame
 from just_dna_compiler.compiler.table_checks import (
+    _check_derived_species,
     _diplotype_ambiguities,
     _diplotype_ambiguities_field,
     _diplotype_pairs,
@@ -940,6 +941,13 @@ def compile_module(
         all_warnings.extend(w for w in check_warnings if w not in all_warnings)
         fact_tables.append((parquet_name, build, rows))
 
+    all_warnings.extend(
+        w
+        for w in _check_derived_species(
+            fact_rows, resolution=injected.asserted, species=config.species, genome_build=config.genome_build
+        )
+        if w not in all_warnings
+    )
     reference_rows = _model_rows(non_kind[SCORE_REFERENCES_CSV][0], ScoreReferenceRow)
     scores = _check_scores(
         meta_rows,

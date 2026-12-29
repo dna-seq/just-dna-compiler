@@ -48,6 +48,23 @@ A JPEG named `logo.png` now draws `logo_magic_mismatch` once from each command, 
 gives authors notice of the 1.0 refusal. The format tier now publishes `manifest.IMAGE_MAGIC`,
 and the compiler's `LOG_IMAGE_MAGIC` still names the same table.
 
+## 2026-12-29 — RM743: direct HLA name checks respect the module's species (a minor, for 0.16)
+
+Both public IPD-IMGT/HLA name checks refuse an animal module before consulting a human
+reference. The pass registry test follows calls to references and clients through helpers.
+
+## 2026-12-29 — RM741: validation and compilation flag derived rows of another species (a minor, for 0.16)
+
+A dog module can still carry human gene metrics from before the author declared the dog.
+Both modes now warn once per affected table with `derived_rows_of_another_species`, naming
+the sources and module taxon. No row is removed. Attestation records remain outside the check.
+
+## 2026-12-29 — RM742: the three tiers read an unstated species consistently (a minor, for 0.16)
+
+`spelling.module_taxon` takes the stated taxon first and otherwise reads the assembly.
+When neither answers, the compiler withholds human advice and human-only passes warn before
+continuing. A stated taxon that contradicts the build stops those passes.
+
 ## 2026-12-28 — `v0.15.3`: format, compiler, enricher 0.15.3 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.3` off `main`, merged at `4ff43042`, **published** to PyPI on 2026-12-29 from `653ed3bb` (the

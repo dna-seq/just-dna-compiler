@@ -36,9 +36,10 @@ from just_dna_format.pgx import (
     HaplotypeRow,
     is_hla_gene,
 )
-from just_dna_format.resolution import authored_coordinate_key
+from just_dna_format.resolution import ResolutionRow, authored_coordinate_key
+from just_dna_format.sources import SourceRow
 from just_dna_format.spec import StudyRow, VariantRow, citation_key, cited_as
-from just_dna_format.spelling import ASSEMBLIES, gene_key
+from just_dna_format.spelling import gene_key, module_taxon, source_taxa
 from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RECOMMENDED_PHENOTYPE_CLASSES
 from pydantic import BaseModel
 
@@ -55,6 +56,7 @@ from just_dna_compiler.compiler.tables import (
     _TABLE_DUPE_KEYS,
     _TABLE_KIND_CSVS,
     AUTHORED_NON_KIND_TABLES,
+    _fact_rows,
     _key_fields,
     _model_rows,
     _RowKey,
@@ -1354,9 +1356,56 @@ def _check_phenotype_classes(studies: list[StudyRow]) -> list[str]:
     ]
 
 
-def _check_population_without_ancestry(studies: list[StudyRow], *, species: int | None) -> list[str]:
+def _check_derived_species(
+    fact_rows: Mapping[type[BaseModel], list[BaseModel]],
+    *,
+    resolution: Sequence[ResolutionRow],
+    species: int | None,
+    genome_build: str,
+) -> list[str]:
+    """Report incompatible sources once per occupied table, without discarding any rows."""
+    taxon = module_taxon(species, genome_build)
+    if taxon is None:
+        return []
+    incompatible: dict[str, set[str]] = defaultdict(set)
+    # Resolution records a link in source. Its authority is the licence key, and
+    # an animal Ensembl placement carries its own assembly (RM683).
+    for row in resolution:
+        source = row.authority or row.source
+        if source:
+            taxa = source_taxa(source, placement_build=row.genome_build)
+            if taxa is not None and taxon not in taxa:
+                incompatible["resolution.csv"].add(source)
+    licences = _fact_rows(fact_rows, SourceRow)
+    for table, _, model in _FACT_TABLES:
+        rows = fact_rows.get(model)
+        if model is SourceRow or not rows:
+            continue
+        if "source" in model.model_fields:
+            sources = {source for r in rows if (source := getattr(r, "source", None))}
+        else:
+            # The concordance and the calls behind it share one licence layer.
+            sources = {r.source for r in licences if r.layer == "clin_sig_authority_call"}
+        for source in sources:
+            taxa = source_taxa(source)
+            if taxa is not None and taxon not in taxa:
+                incompatible[table].add(source)
+    return [
+        CodedWarning(
+            "derived_rows_of_another_species",
+            f"{table} contains derived rows of another species. {len(names)} source(s) "
+            f"({_examples(sorted(names))}) do not cover module taxon {taxon}. "
+            "Check the species and remove stale rows before publishing.",
+        )
+        for table, names in sorted(incompatible.items())
+    ]
+
+
+def _check_population_without_ancestry(
+    studies: list[StudyRow], *, species: int | None, genome_build: str
+) -> list[str]:
     """Count uncoded study lines in authored order without inferring ancestry from prose (RM557)."""
-    if species is not None and species != 9606:
+    if module_taxon(species, genome_build) != 9606:
         return []
     missing = [
         f"{row.variant_key or 'module'} (PMID {cited_as(row.pmid, row.doi)})"
@@ -1386,12 +1435,7 @@ def _check_breed_on_human_module(
     since absent means unstated. A warning in both modes and never a refusal: the author fixes one of
     two cells, and which one is theirs to say. Counted in authored order so the message is stable.
     """
-    if species is not None:
-        taxon: int | None = species
-    else:
-        assembly = ASSEMBLIES.get(genome_build)
-        taxon = assembly.taxon if assembly is not None else None
-    if taxon != 9606:
+    if module_taxon(species, genome_build) != 9606:
         return []
     stated = [
         f"{row.variant_key or 'module'} (PMID {cited_as(row.pmid, row.doi)})" for row in studies if row.breed

@@ -29,7 +29,7 @@ from just_dna_compiler.resolution import site_verdicts
 from just_dna_format.alleles import strand_flip_explains
 from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.resolution import ResolutionRow
-from just_dna_format.spelling import ASSEMBLIES
+from just_dna_format.spelling import ASSEMBLIES, module_taxon
 
 from just_dna_enricher.enrich.leftovers import _leftovers
 from just_dna_enricher.enrich.outcome import EnrichmentError, EnrichmentResult, _subject_key
@@ -152,9 +152,8 @@ def place_species_rsids(
     stated taxon (a `genome_build="GRCh38"` override on a dog spec stays declined), when the taxon has no
     Ensembl species, or when no subject asks for an rsID's coordinate.
     """
-    assembly = ASSEMBLIES.get(genome_build)
     species = ensembl_species(genome_build)
-    if assembly is None or species is None or assembly.taxon != species_taxon:
+    if species is None or module_taxon(None, genome_build) != species_taxon:
         return None
     subjects = _deduplicated(authored)
     constraints: dict[str, list[str | None]] = {}
@@ -202,7 +201,7 @@ def place_species_rsids(
             client,
             species=species,
             genome_build=genome_build,
-            accession=assembly.accession,
+            accession=ASSEMBLIES[genome_build].accession,
             asking=asking,
             rsids=rsids,
             constraints=constraints,

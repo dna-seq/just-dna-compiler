@@ -7,25 +7,32 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+import yaml
+from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
 from just_dna_compiler.compiler.resolution_step import RESOLUTION_CSV
 from just_dna_enricher import pass_species
 from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import EnrichmentError, enrich, spec_genome_build
 from just_dna_enricher.gene_metrics import enrich_gene_metrics
 from just_dna_enricher.pass_species import PASS_SPECIES, SpeciesMismatch, require_species
-from just_dna_enricher.producers import DERIVED_PRODUCERS
+from just_dna_enricher.producers import ALL_PRODUCER_SOURCES, DERIVED_PRODUCERS
 from just_dna_enricher.verification import CHECK_WITNESSES, examples, record_verification, skipped
+from just_dna_format import spelling
 from just_dna_format.layout import DERIVED_SUBDIR, VERIFICATION_JSON
 from just_dna_format.verification import read_verification
 from typer.testing import CliRunner
 
+from enricher.tests import test_clingen as dosage
+from enricher.tests import test_ensembl_species as animal
 from enricher.tests import test_expression as expr
+from enricher.tests import test_gene_validity as validity
 from enricher.tests import test_gwas_sumstats as stats
 from enricher.tests import test_ld_pairs as ld
 from enricher.tests import test_opentargets as ot
 from enricher.tests.conftest import CheckWalk
 from enricher.tests.test_pass_species import _EXAMPLES, _called_passes, _files, _pass_arguments, _spec
 from enricher.tests.test_pass_species import fgf5_snapshot as fgf5_snapshot
+from enricher.tests.test_pass_species import snapshot as snapshot
 
 _HUMAN_ONLY = sorted(name for name, coverage in PASS_SPECIES.items() if coverage.taxa == {9606})
 
@@ -91,7 +98,7 @@ def test_refusal_names_only_this_pass_outputs(
     assert "existing sidecar" not in str(refused.value)
     assert "Delete files" not in str(refused.value)
     advice = refused.value.advice
-    # The two nested calls share a CLI command with their caller, but only the Catalog
+    # Nested calls share a CLI command with their caller, but only the Catalog
     # helper prepares a table. Mint updates placements in place without producing them.
     producers = [
         p
@@ -99,7 +106,7 @@ def test_refusal_names_only_this_pass_outputs(
         for p in group
         if p.command == PASS_SPECIES[name].command
         and (name != "prepare_catalog_terms" or p.module == "catalog_terms")
-        and name != "model_frequencies"
+        and name not in {"model_frequencies", "check_module_names", "check_names"}
     ]
     tables = {p.table for p in producers}
     if name == "vrs_mint_":
@@ -235,3 +242,114 @@ def test_colliding_copies_cannot_mask_the_species_refusal(tmp_path: Path, output
     assert "stated species 9615" in str(collision.value)
     assert "gene_metrics.csv" not in str(collision.value)
     assert collision.value.advice == ""
+
+
+_CODE = "derived_rows_of_another_species"
+_WRITERS = [
+    producer
+    for group in DERIVED_PRODUCERS.values()
+    for producer in group
+    if producer.command in {PASS_SPECIES[name].command for name in _HUMAN_ONLY}
+]
+
+
+def test_coverage_matches_producers() -> None:
+    assert {source for source, taxa in spelling.SOURCE_TAXA.items() if taxa == {9606}} == {
+        source for producer in _WRITERS for source in producer.sources
+    }
+    assert set(spelling.SOURCE_TAXA) == ALL_PRODUCER_SOURCES
+
+
+@pytest.mark.parametrize("table", sorted({p.table for p in _WRITERS}))
+def test_earlier_human_facts_warn_on_dog(tmp_path: Path, outputs: dict[str, Path], table: str) -> None:
+    spec = validity._spec(tmp_path, ["RYR1"])
+    config = spec / "module_spec.yaml"
+    config.write_text(config.read_text() + "species: 9606\n")
+    shutil.copyfile(outputs[table], spec / table)
+    with outputs[table].open() as stream:
+        rows = list(csv.DictReader(stream))
+    if "source" not in rows[0]:
+        shutil.copyfile(_EXAMPLES / "pathogenic_clinvar" / "licensing.csv", spec / "sources.csv")
+    human = validate_spec(spec)
+    assert human.valid and _CODE not in human.warnings_summary
+    config.write_text(config.read_text().replace("GRCh38", "CanFam3.1").replace("9606", "9615"))
+    checked = validate_spec(spec)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert checked.valid, checked.errors
+    assert compiled.success, compiled.errors
+    for result in (checked, compiled):
+        assert result.warnings_summary.get(_CODE) == 1
+        (message,) = [w for w in result.warnings if "derived rows of another species" in w]
+        assert table in message and "9615" in message
+        if "source" in rows[0]:
+            assert any((r.get("authority") or r["source"]) in message for r in rows if r["source"])
+        else:
+            assert "clinvar" in message and "pubmind" in message and "ensembl" not in message
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_species_warning_survives_reverse(tmp_path: Path, strict: bool, fgf5_snapshot: Path) -> None:
+    spec = shutil.copytree(_EXAMPLES / "fgf5_dog_long_hair", tmp_path / "spec")
+    config = spec / "module_spec.yaml"
+    original = config.read_text()
+    human = yaml.safe_load(original)
+    human.pop("species_name")
+    human.update(species=9606, genome_build="GRCh38")
+    config.write_text(yaml.safe_dump(human))
+    enrich_gene_metrics(spec, offline=True, constraint_cache=fgf5_snapshot)
+    config.write_text(original)
+    checked = validate_spec(spec, strict=strict)
+    first = compile_module(spec, tmp_path / "out", strict=strict)
+    assert first.success and first.manifest, first.errors
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    again = compile_module(tmp_path / "rev", tmp_path / "again", strict=strict)
+    assert again.success and again.manifest, again.errors
+    assert first.manifest.artifact.digest == again.manifest.artifact.digest
+    for result in (checked, first.manifest.compilation, again.manifest.compilation):
+        assert result.warnings_summary.get(_CODE) == 1
+        assert any("gene_metrics.csv" in w and "gnomad" in w and "9615" in w for w in result.warnings)
+
+
+@pytest.mark.parametrize("source,build", [("manual", "CanFam3.1"), ("gnomad", "ros_cfam_1.0")])
+def test_unknown_species_or_source_withholds(tmp_path: Path, source: str, build: str) -> None:
+    spec = _spec(tmp_path, species=None)
+    shutil.copyfile(_EXAMPLES / "grch37_build" / "studies.csv", spec / "studies.csv")
+    path = spec / "module_spec.yaml"
+    path.write_text(path.read_text().replace("CanFam3.1", build))
+    metrics = (_EXAMPLES / "hboc_palb2" / "gene_metrics.csv").read_text()
+    (spec / "gene_metrics.csv").write_text(metrics.replace(",gnomad,", f",{source},"))
+    (spec / "sources.csv").write_text("source,layer\ngnomad,gene_metrics\n")
+    result = validate_spec(spec)
+    assert result.valid and _CODE not in result.warnings_summary
+
+
+def test_shared_tables_report_each_writer_once(tmp_path: Path, snapshot: Path) -> None:
+    spec = validity._spec(tmp_path, ["BRCA1", "RYR1", "HTT"])
+    config = spec / "module_spec.yaml"
+    config.write_text(config.read_text() + "species: 9606\n")
+    enrich_gene_metrics(spec, offline=True, constraint_cache=snapshot)
+    dosage.enrich_dosage_sensitivity(spec, curation_text=dosage._CURATION_TSV)
+    validity.enrich_gene_validity(spec, export_text=validity._CLINGEN_CSV)
+    validity.enrich_gene_validity(spec, source="gencc", export_text=validity._GENCC_CSV)
+    validity.enrich_strchive_validity(
+        spec, catalogue=_EXAMPLES.parent / "assets" / "strchive_loci_slice.json", offline=True
+    )
+    config.write_text(config.read_text().replace("GRCh38", "CanFam3.1").replace("9606", "9615"))
+    result = compile_module(spec, tmp_path / "out")
+    assert result.success, result.errors
+    tables = {"gene_metrics.csv", "gene_validity.csv"}
+    assert result.warnings_summary[_CODE] == len(tables)
+    for table in tables:
+        expected = {source for p in _WRITERS if p.table == table for source in p.sources}
+        (warning,) = [w for w in result.warnings if table in w and "derived rows of another species" in w]
+        assert all(source in warning for source in expected)
+
+
+def test_ensembl_placement_uses_the_rows_assembly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    animal._install(monkeypatch, animal._ensembl({"rs851828354": animal._FGF5}))
+    spec = animal._spec(tmp_path)
+    shutil.copyfile(_EXAMPLES / "fgf5_dog_long_hair" / "studies.csv", spec / "studies.csv")
+    placement = enrich(spec)
+    assert {r.authority for r in placement.rows} == {"ensembl"}
+    checked = validate_spec(spec)
+    assert checked.valid and _CODE not in checked.warnings_summary

@@ -34,7 +34,14 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import RESERVED_FLAGS, StudyRow, VariantRow
-from just_dna_format.spelling import ASSEMBLIES, ASSEMBLY_CONTIGS, distinct_spellings, fold_chrom, gene_key
+from just_dna_format.spelling import (
+    ASSEMBLIES,
+    ASSEMBLY_CONTIGS,
+    distinct_spellings,
+    fold_chrom,
+    gene_key,
+    module_taxon,
+)
 from just_dna_format.sv_extents import SvExtentRow
 from pydantic import BaseModel
 
@@ -123,6 +130,7 @@ from just_dna_compiler.compiler.sv_extent_checks import check_sv_extents
 from just_dna_compiler.compiler.table_checks import (
     _KNOWN_SPEC_FILES,
     _check_breed_on_human_module,
+    _check_derived_species,
     _check_misspelled_tables,
     _check_phenotype_classes,
     _check_population_without_ancestry,
@@ -604,8 +612,7 @@ def _validate_spec(
             all_warnings,
         )
     if config is not None:
-        assembly = ASSEMBLIES.get(declared_build)
-        taxon = assembly.taxon if assembly is not None else None
+        taxon = module_taxon(None, declared_build)
         if config.species is None:
             advice = (
                 f"Add 'species: {taxon}' or the NCBI taxon id for your organism."
@@ -935,6 +942,11 @@ def _validate_spec(
             # entirely from a no-sale source compiles right up to the gate.
             all_errors.extend(_check_license_gate(source_rows))
 
+    all_warnings.extend(
+        _check_derived_species(
+            fact_rows, resolution=injected.asserted, species=species, genome_build=declared_build
+        )
+    )
     # After the loop, because it needs to know which covered tables were actually present.
     all_warnings.extend(_overlay_targets_missing(overrides, overlaid))
     # And `sources.csv` against the sources the other derived tables name — after the loop for the same
@@ -1500,7 +1512,9 @@ def _validate_spec(
     # (RM47) beside a table kind and no `variants.csv` is legal, and its classes need the same check.
     all_warnings.extend(_check_phenotype_classes(studies))
     # RM557, beside it and outside `if variants:` for the same reason.
-    all_warnings.extend(_check_population_without_ancestry(studies, species=species))
+    all_warnings.extend(
+        _check_population_without_ancestry(studies, species=species, genome_build=declared_build)
+    )
     # RM687, beside it for the same reason; it reads the build too, because a module stating no
     # species is human only when its assembly is.
     all_warnings.extend(_check_breed_on_human_module(studies, species=species, genome_build=declared_build))

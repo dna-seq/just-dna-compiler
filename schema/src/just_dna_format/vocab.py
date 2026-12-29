@@ -1833,6 +1833,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "source_terms_unrecorded",  # a source the fact tables cite with no sources.csv row
         "declared_license_disagrees",  # the module's licence and its sources report differently
         # ── the injected fact tables ──
+        "derived_rows_of_another_species",  # a derived source does not cover this module’s taxon
         "derived_row_orphan",  # a fact row about something no variant in the module names
         "fact_rows_contradict",  # two rows under one merge key stating different values (RM275)
         "faf95_exceeds_frequency",  # a 95% CI lower bound above its own point estimate

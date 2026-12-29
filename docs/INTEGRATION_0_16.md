@@ -25,6 +25,8 @@ The table is checked against the closed vocabularies of 0.15.0 (the `v0.15.0` ta
 Readers that validate `compilation.warnings_summary` against the closed codes need the 0.16
 vocabulary before reading a manifest that carries `logo_magic_mismatch`.
 
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM741) | `derived_rows_of_another_species` |
+
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
@@ -33,6 +35,11 @@ it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-
 `just_dna_format.manifest.IMAGE_MAGIC` maps logo extensions to their leading bytes (RM764).
 `just_dna_compiler.compiler.LOG_IMAGE_MAGIC` still names the same dictionary.
 
+Format adds `spelling.module_taxon(species, genome_build)` (RM742), which returns the stated NCBI
+taxon, the exact assembly's taxon when unstated, or `None`. Keep using `manifest.module_species`
+for a compiled artifact, since it also handles the legacy human default. `spelling.SOURCE_TAXA` and
+`spelling.source_taxa(source, *, placement_build=None)` describe derived source coverage (RM741).
+
 ### Behaviour changes
 
 `validate` and `compile` each warn once when the selected logo lacks the prefix its extension
@@ -40,13 +47,22 @@ requires (RM764). Even under `strict` the compiler ships and hashes the original
 `artifact.digest` nor `content_signature` changes. A matching prefix cannot establish that the
 image decodes. A mismatch becomes a refusal at 1.0.
 
+- RM742. Human-only passes warn and continue when a spec gives no verifiable taxon. A conflicting
+  species and assembly stop them. The compiler withholds human-specific advice on an unknown taxon.
+- RM741. Both compiler modes warn once per derived table with facts outside the module's species.
+  The check leaves rows intact and excludes `verification.json`.
+- RM743. Direct IPD-IMGT/HLA name checks now refuse animal modules before reading a reference.
+
 ### Corrected derivations
 
 None yet.
 
 ## 2. Per-consumer check / change lists
 
-None yet.
+- Manifest readers should upgrade format before reading the new warning code (RM741).
+  Publishers should check the species and remove stale human rows before distributing an animal module.
+- Enricher callers should handle `SpeciesDeclarationError` for contradictory declarations (RM742)
+  and `SpeciesMismatch` on direct HLA checks outside human coverage (RM743).
 
 ## 3. Known issues
 

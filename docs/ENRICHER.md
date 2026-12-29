@@ -418,7 +418,10 @@ raises `pass_species.SpeciesMismatch` before it processes inputs or consults a s
 In 0.14 it warned and could still write human facts. The refusal names the pass, source,
 file, assembly and taxon, and gives the line to add. For example, for `ROS_Cfam_1.0`
 it asks for `species: 9615` (Canis lupus familiaris). The gate leaves the spec untouched.
-A missing, unknown or human build does not trigger this refusal. A build override
+Since 0.16 (RM742), a human-only pass reading a spec with neither a stated taxon nor a known
+build logs “The format cannot verify the species for this build” once at the gate and continues.
+A stated taxon contradicting a known build raises `SpeciesDeclarationError` even in `enrich`.
+A build override
 neither supplies a species nor replaces the spec's build for this check.
 
 For either cause, the gate looks for the pass's earlier output at the spec root or
@@ -438,6 +441,10 @@ Delete sidecars left by human runs before compiling an animal module. Save manua
 animal placements first. Deleting `verification.json` also removes other passes' checks
 and any closure. The refusal changes no files. Check the outputs of passes you have
 not rerun too, as described in [the upgrade note](INTEGRATION_0_15.md#3-known-issues).
+
+Since 0.16 (RM741), validation and compilation also report
+`derived_rows_of_another_species` for incompatible sources in derived CSVs.
+This includes tables left by passes the author has yet to rerun.
 
 Since 0.15 (RM728), a Python caller can read `SpeciesMismatch.cause` to decide how to
 handle a refusal. The gate supplies one of the two members of
@@ -460,6 +467,9 @@ source and covered NCBI taxon ids (`taxa`). A set containing only `9606` means h
 `litvar coverage` compares human alleles. Coverage applies to the whole pass, even if
 some checks are disabled. `check-identifiers` covers HGNC, PGS Catalog and OLS4/EFO.
 `draft-model-terms` reads the supplement and checks strand against human Ensembl.
+Since 0.16 (RM743), both `ipd_imgt_hla.check_module_names` and `ipd_imgt_hla.check_names`
+apply the human-only gate on direct calls. The former checks before reading the module's
+alleles and the latter before consulting even an installed IPD-IMGT/HLA release.
 The registry includes `vrs mint`, which owns its file operations, and excludes local
 helpers that only read, locate or record data.
 

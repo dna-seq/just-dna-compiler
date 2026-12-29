@@ -23,6 +23,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import inspect_ipd_imgt_hla_reference
 from just_dna_enricher.net import could_not_ask_reason
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import DETAIL_LIMIT, examples
 
 #: Reports HLA allele-name findings and checks skipped for lack of readable input.
@@ -163,6 +164,13 @@ def check_names(
 
     A roster with no usable reference returns a check with findings=None and the reason it was skipped.
     """
+    require_species(directory, pass_name=check_names.__name__)
+    return _check_names(directory, names, offline=offline, download=download)
+
+
+def _check_names(
+    directory: Path, names: set[str] | dict[str, list[str]], *, offline: bool, download: bool
+) -> HlaAssignmentCheck | None:
     if not names:
         return None
     try:
@@ -189,6 +197,7 @@ def check_names(
 
 def check_module_names(directory: Path, *, offline: bool, download: bool) -> HlaAssignmentCheck | None:
     """Report the actual roster alongside its answer, including why an input could not be read."""
+    require_species(directory, pass_name=check_module_names.__name__)
     tables: list[str] = []
     try:
         names = _read_name_locations(directory, error=IpdHlaUnavailable, tables_read=tables)
@@ -197,7 +206,7 @@ def check_module_names(directory: Path, *, offline: bool, download: bool) -> Hla
         logger.warning("%s", detail)
         check: HlaAssignmentCheck | None = HlaAssignmentCheck(0, None, detail, skipped="unsupported")
     else:
-        check = check_names(directory, names, offline=offline, download=download)
+        check = _check_names(directory, names, offline=offline, download=download)
     if check is None or not tables:
         return check
     return replace(check, detail=f"Names read from {', '.join(tables)}.\n{check.detail}")
