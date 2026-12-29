@@ -13,12 +13,14 @@ import httpx
 import pytest
 from just_dna_compiler.compiler import compile_module, load_csv_rows, reverse_module
 from just_dna_enricher.cli import app
-from just_dna_enricher.enrich import EnrichmentError, enrich, species_placement
+from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich, species_placement
+from just_dna_enricher.enrich.outcome import VALID_SPECIES_WITHHELD_REASONS
 from just_dna_enricher.ensembl_species import (
     ENSEMBL_SPECIES,
     SPECIES_LINK_OUTCOMES,
     EnsemblSpeciesClient,
     SpeciesLink,
+    SpeciesPlacement,
     ensembl_species,
 )
 from just_dna_enricher.licensing import ENSEMBL_TERMS, resolution_authority, sources_path
@@ -294,6 +296,7 @@ def test_rederive_keeps_the_recorded_substitution_on_a_sequence_outage(
     result = enrich(spec, rederive=True)
     assert result.rows == _resolution(spec) == recorded
     assert not result.unresolved
+    assert result.withheld_rsids == {"ref_unreadable": [_FGF5["name"]]}
 
 
 def test_a_bad_ref_costs_only_its_placement(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -649,6 +652,7 @@ def test_a_base_read_from_another_assembly_withholds_the_anchor(
     _install(monkeypatch, _ensembl({"rs3389636921": _INSERTION}, species=_MOUSE, bases=base))
     spec = _spec(tmp_path, "GRCm39", rows="rs3389636921,T/TA")
     result = enrich(spec)
+    assert result.withheld_rsids == {"unanchored": [_INSERTION["name"]]}
     assert result.unanchored_rsids == ["rs3389636921"] and _resolution(spec) == []
     assert "only as indels whose anchor base on GRCm39" in caplog.text
 
@@ -820,7 +824,11 @@ def test_partial_withholding_counts_by_reason_and_shares_a_span(
         ),
     )
     spec = _spec(tmp_path)
-    enrich(spec)
+    result = enrich(spec)
+    assert result.withheld_rsids == {}
+    assert result.partially_withheld_rsids == {
+        key: [_FGF5["name"]] for key in ("ref_mismatch", "ref_unreadable")
+    }
     [row] = _resolution(spec)
     assert f"{row.ref}/{row.alts}" == _FGF5_MAPPING["allele_string"]
     assert "withheld 2 substitution(s) whose reference base disagrees" in caplog.text
@@ -843,3 +851,50 @@ def test_length_change_alone_keeps_its_existing_no_read_path(
     assert not any(p.startswith("/sequence/") for p in asked)
     [row] = _resolution(spec)
     assert (row.ref, row.alts) == ("G", "GT")
+
+
+def test_species_withheld_causes_are_closed_and_aggregate_by_rsid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    bad = _fgf5(
+        {**_FGF5_MAPPING, "assembly_name": "CanFam3.1"},
+        {**_FGF5_MAPPING, "seq_region_name": "JAAHUQ010000123.1"},
+        {**_FGF5_MAPPING, "strand": -1},
+        {**_FGF5_MAPPING, "allele_string": "G/dbSNP_novariation"},
+        {**_FGF5_MAPPING, "allele_string": "A/T"},
+    )
+    records = {
+        "rs9": {**bad, "name": "rs9"},
+        "rs1": {**bad, "name": "rs1"},
+        "rs2": {**_FGF5, "name": "rs2", "mappings": []},
+        "rs3": {**_fgf5({**_FGF5_MAPPING, "allele_string": "G/dbSNP_novariation"}), "name": "rs3"},
+    }
+    _install(monkeypatch, _ensembl(records))
+    result = enrich(_spec(tmp_path, rows=";".join(f"{rsid},T/T" for rsid in records)))
+    causes = ("other_assembly", "off_contig", "other_strand", "ref_mismatch", "non_nucleotide")
+    assert result.withheld_rsids == {**dict.fromkeys(causes, ["rs1", "rs9"]), "no_mapping": ["rs2"]}
+    assert not result.partially_withheld_rsids
+    assert result.non_nucleotide_rsids == ["rs3"]
+    assert "withheld 2 mapping(s) on the reverse strand" in caplog.text
+    assert "across 2 rsID(s)" in caplog.text
+
+
+def test_every_species_reason_has_one_public_key() -> None:
+    # Walk every counter on the client's answer, plus the foreign-assembly and empty answers.
+    empty = SpeciesPlacement(())
+    reasons = set(species_placement._withheld_reasons(empty))
+    for name in vars(empty).keys() - {"loci"}:
+        placement = SpeciesPlacement((), **{name: ("CanFam3.1",) if name == "other_assemblies" else 1})
+        [reason] = species_placement._withheld_reasons(placement)
+        assert reason not in reasons
+        reasons.add(reason)
+    assert reasons == VALID_SPECIES_WITHHELD_REASONS
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_unknown_species_reason_is_refused(partial: bool) -> None:
+    bad = {"outage": ["rs851828354"]}
+    with pytest.raises(ValueError, match="unknown species withholding reason"):
+        EnrichmentResult(
+            rows=[], withheld_rsids={} if partial else bad, partially_withheld_rsids=bad if partial else {}
+        )

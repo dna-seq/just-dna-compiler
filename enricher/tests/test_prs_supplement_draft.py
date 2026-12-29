@@ -10,7 +10,7 @@ import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
 from just_dna_compiler.draft import DraftError, PartialRow, append_partial_rows
-from just_dna_enricher import download, ensembl, prs_supplement_draft
+from just_dna_enricher import download, ensembl, licensing, prs_supplement_draft
 from just_dna_enricher.cli import app
 from just_dna_enricher.clients import LookupClients
 from just_dna_enricher.drafting import DRAFT_PROVIDERS
@@ -1306,3 +1306,114 @@ def test_class_preview_caps_names_and_marks_proposed_appends(spec: Path, wide: P
     assert f"columns dropped: {len(unused)} ({examples(unused)})" in output
     counts = next(line for line in output.splitlines() if line.startswith("class terms:"))
     assert "would be added" in counts and "intermediate" in counts and "brown" in counts
+
+
+_LONG = (
+    "--long-class-column",
+    "outcome",
+    "--long-class",
+    "intermediate",
+    "--long-class",
+    "brown",
+    "--column",
+    "rsid=variant_id",
+    "--column",
+    "coefficient=estimate",
+    *_EYE_FLAGS[4:],
+    "--intercept-row",
+    "offset",
+)
+
+
+@pytest.fixture
+def long_eye(wide: Path) -> Path:
+    path = wide.with_name("long.tsv")
+    with wide.open() as source, path.open("w", newline="") as target:
+        rows = csv.DictReader(source, delimiter="\t")
+        writer = csv.writer(target, delimiter="\t")
+        writer.writerow(["variant_id", "ea", "oa", "outcome", "estimate"])
+        for row in rows:
+            for binding in reversed(_EYE_COLUMNS):
+                label, header = binding.split("=")
+                if row["variant_id"] != "offset":
+                    label = label.upper()
+                writer.writerow([row["variant_id"], row["ea"], row["oa"], label, row[header]])
+    return path
+
+
+@pytest.mark.parametrize("sign", ["class-vs-reference", "reference-vs-class"])
+def test_long_draft_is_the_wide_draft(
+    spec: Path, wide: Path, long_eye: Path, sign: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stamp = licensing.now_utc_iso()
+    monkeypatch.setattr(licensing, "now_utc_iso", lambda: stamp)
+    other = spec.parent / "other"
+    other.mkdir()
+    (other / "module_spec.yaml").write_bytes((spec / "module_spec.yaml").read_bytes())
+    expected = _draft_eye(spec, wide, sign)
+    long_eye.write_text(long_eye.read_text().replace("5.412669", "5.412669 (5,6)"))
+    for lap in range(2):
+        result = draft_model_terms(
+            other,
+            long_eye,
+            model="hirisplex_eye",
+            source="Walsh 2014",
+            citation="pmid:24528593",
+            declared_use="non-commercial",
+            reference_class="blue",
+            class_sign=sign,
+            intercept_row="offset",
+            long_class_column="outcome",
+            long_class=["intermediate", "brown"],
+            column=["rsid=variant_id", "coefficient=estimate"],
+            packed=["coefficient"],
+        )
+        assert result.packed_cells == 1 and not result.dropped_columns
+        assert result.rows_read == len(long_eye.read_text().splitlines()) - 1
+        assert result.added == (expected.added if lap == 0 else 0)
+        assert contents(spec) == contents(other)
+
+
+def test_long_declarations(spec: Path, long_eye: Path) -> None:
+    before = contents(spec)
+
+    def refused(*options: str) -> str:
+        output = invoke(spec, long_eye, *options, success=False)
+        assert contents(spec) == before
+        return output
+
+    assert "would be added" in invoke(spec, long_eye, *_LONG, "--dry-run")
+    assert "cannot mix" in refused(*_LONG, *_EYE_FLAGS[:2])
+    assert "--reference-class is required" in refused(*_LONG[:10], *_LONG[12:])
+    assert "--class-sign is required" in refused(*_LONG[:12], *_LONG[14:])
+    assert "duplicate class" in refused(*_LONG, "--long-class", "BROWN")
+    assert "missing --long-class-column" in refused(_LONG[0], "missing", *_LONG[2:])
+    assert "requires --long-class" in refused(*_LONG[:2], *_LONG[6:])
+    assert "explicit --column" in refused(*_LONG[:6], *_LONG[8:])
+    assert "requires --intercept-row" in refused(*_LONG[:-2])
+    assert "no rows for class" in refused(*_LONG, "--long-class", "green")
+    assert "undeclared class" in refused(*_LONG[:4], *_LONG[6:])
+    assert "one intercept per class" in refused(*_LONG[:-1], "missing")
+
+
+@pytest.mark.parametrize("case", ["absent", "twice", "duplicate", "invalid"])
+def test_long_class_refuses_incomplete_equations(spec: Path, long_eye: Path, case: str) -> None:
+    lines = long_eye.read_text().splitlines()
+    if case == "absent":
+        lines.pop(1)
+    elif case == "twice":
+        lines.append(lines[1])
+    elif case == "duplicate":
+        lines.append(lines[-1].lower().replace("rs", "RS"))
+    else:
+        lines[1] = lines[1].rsplit("\t", 1)[0] + "\t?"
+    long_eye.write_text("\n".join(lines) + "\n")
+    before = contents(spec)
+    output = invoke(spec, long_eye, *_LONG, success=False)
+    assert contents(spec) == before
+    if case == "duplicate":
+        assert "duplicate variant" in output
+    elif case == "invalid":
+        assert "invalid intercept" in output
+    else:
+        assert "one intercept per class" in output

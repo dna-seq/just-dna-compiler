@@ -1259,7 +1259,7 @@ _SHAPE_SITES = {
         "literature._yes_no",
         "eutils.EutilsClient.db_build.probe",
         "ensembl.ensembl_data_release",
-        "ensembl_species.EnsemblSpeciesClient._base",
+        "ensembl_species.EnsemblSpeciesClient._read_span",
         "strchive._evidence_by_locus",
     },
     "continue": {

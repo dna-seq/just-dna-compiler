@@ -5,8 +5,9 @@ matter, what each one means, where the claim came from, and who may redistribute
 documents the format those modules are written in, the compiler that turns an authored spec into a
 verifiable artifact, and the network tier that fills in what an author could not know by hand.
 
-A module carries **annotation only** — tables and bounded rules. It holds no sample data, no genotype
-under test and no measured value; the consumer supplies the measurement at query time.
+A module carries **annotation only** — tables and bounded rules. It holds nothing about
+the genome being annotated: no genotype under test and no measured value. The consumer supplies the
+measurement at query time. Published reference data about a cohort, a group or a reference person is annotation.
 
 ## Pick the tier you need
 
