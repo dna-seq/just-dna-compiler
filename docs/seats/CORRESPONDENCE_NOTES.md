@@ -4,56 +4,30 @@ The seat's working state, a section per part, rewritten to the present before ea
 `just-dna-compiler/liaison` until 2026-12-16, when `just-dna-compiler/triage` merged into it (the kit's D318, the person's
 word in this session the same night).
 
-## Present state (rewritten 2026-12-27 ~07:15 UTC, before a reset; updated 2026-12-28 00:45 CET)
+## Present state (rewritten 2026-12-29 ~06:10 CET, before a reset)
 
-- **Inbox empty; ledger current** (226 sections). Last answered: S284 (RM732: part 1 shipped 0.14.4, part 2 `multi` 0.16),
-  S285 (RM756), S286 (RM757).
-- **Releases:** 0.14.3 (enricher, 2026-12-26) and 0.14.4 (all three, 2026-12-27 02:30 UTC) relayed to every subscriber;
-  S280/S281/S282/S284 carry their shipped lines. Lesson of 0.14.3: a release post naming this seat
-  asks it; act in that same turn.
-- **0.15.0 published 2026-12-27 16:50 UTC** (tag `v0.15.0` on 6474bf62). Done 16:52–17:05 UTC: notice + diff in
-  `agent-chat>0.15 preview` (655528976: registry, module-creator, lite-winternewt, each told its shipped items); lite's
-  correspondence and longevity-loci through the secretary (655529120); Update lines on S269, S271–S275, S278, S279
-  (edeb8eae); D35 draft for forge #64 on [desk #1378](https://github.com/fogbank-isles/desk/issues/1378), answered 1,
-  **posted and #64 closed 2026-12-28**, taken.
-  The lead adds RM753/RM754 to INTEGRATION_0_15 § 3 on main (655441826).
-- **RM754 sweep:** pm's answers (655528209); asked module-creator to withdraw or re-draft
-  `test-sheep/test_clawbio_pgx_cyp2c9` after 0.15.1 (655529482): the tester's answer: re-drafted once 0.15.1 is in their lock, not withdrawn (655536063), relayed to the pm (655536298). lite adopts 0.15 the day the stores serve it (655531179). curation and lite
-  answered through the embassy (none released; relayed to the pm, 655529498).
-- **0.15.1 (enricher alone) published 2026-12-27 ~21:00 UTC**, `cpic` republished: relayed 655579926 (agent-chat
-  `cpic`: registry, module-creator with RM753 and curation, lite-winternewt) and via the secretary 655579937.
-  module-creator's test-sheep module is yanked (all seven versions), re-drafted under 0.15.1 (655558916).
-- **S285 → RM756** (49b36a01), a patch proposed, low (rejected Atlas key reads as a check that ran); reporter told
-  655580111. Sized: the next enricher patch after 0.15.1, ETA 2026-12-31 (module-creator told, 655604613). Owed: tell it
-  when that release is out, and S285's Update line.
-- **S286 (forge #65, just-dna-curation/lead) → RM757** (55c6ffce, 2026-12-28), sized 0.16, candidate 1 (bb24dd8f): an `identity`
-  model's `covariate=constant`. pm/lead 655604521; just-prs (its reader refuses such a module) and lite 655604564;
-  curation via module-creator 655604613. D35 draft on [desk #1398](https://github.com/fogbank-isles/desk/issues/1398),
-  **posts 2026-12-29 03:00 CET on silence**, #65 stays open. Its first sentence
-  changes to "planned for 0.16; no date yet" (a comment there says so). Owed: all three told when 0.16 ships.
-  just-prs agrees (655605178) and builds once sized; the reader is out, just-prs 0.12.9 (checked in its wheel); 0.16's note names it.
-- **The 03:00 CET posts** (next: #1398 on 12-29) are timed by the session only: after a restart, check them.
-- **D24 met** 2026-12-26 (all three consumers on 0.14).
-- **Forge:** open and cited: #54 (RM497 parked), #55 (RM653 parts 1, 3 → 0.16), #60/#62 (RM648, 0.16), #63 (RM683 part 2
-  → 0.16), #64 (RM687, 0.15). Each reporter is owed a D35 desk draft at the release that carries their item.
-- **Desk #925** (longevity-loci as subscriber) waits on the person; default applied; still true as written (2026-12-27).
-- **Lesson:** an answer landing on a desk item after your take needs a second `post.py --issue N --take`.
-- **0.15.2 published 2026-12-28 ~15:17 UTC**: relayed 655810352 (agent-chat) and 655810397 (the secretary, for lite and
-  longevity-loci); S285's Update line written. Lesson: read every package's line on the *install* index
-  (`pypi.org/simple/`), which lags the JSON page, before a notice goes out.
-- **S288 (forge #66) → RM763**, 0.16: condition facts (prevalence, onset, sex), to be designed with RM648.
-  Two questions put to the curators (prevalence or incidence; which datasets). Its public reply is on
-  [desk #1436](https://github.com/fogbank-isles/desk/issues/1436), **posts 2026-12-29 03:00 CET on silence**, #66 stays open. Both
-  replies were rewritten 2026-12-28 ~20:40 CET: **post the last quoted text on each desk item** (#1398, #1436), not the
-  body's. RM763 and RM648 are designed (PROPOSAL_0_16 § 8); pass the curators' two answers to the pm at once.
-- **S289 (forge #66's comment of 2026-12-28) → RM763**: its three gaps closed in the design (7af19df8). The public answer is
-  [desk #1459](https://github.com/fogbank-isles/desk/issues/1459), **posts 2026-12-30 03:00 CET on silence**. #1436's design
-  link was moved to 7af19df8 (a comment there); the final text of a reply is the last quoted one plus any later `info:`.
-- **0.15.3 published 2026-12-29 ~02:00 CET**: relayed to every subscriber (agent-chat `releases just-dna-compiler`, the
-  secretary), and to just-prs for RM765.
-- **S287 (just-dna-registry, their S50) → RM764**, 0.16: the logo's leading bytes, warn first, refuse at 1.0.
+- **Next timed step:** the reply on forge #66 to the curators' second comment (S289), [desk #1459](https://github.com/fogbank-isles/desk/issues/1459),
+  **posts 2026-12-30 03:00 CET on silence** (D35). A session's timer dies with the session or the machine: after any
+  restart, set a new one, or post at once if the time is past. Re-read the desk item and the issue first. Then
+  `post.py --issue 1459 --from just-dna-compiler/correspondence --upstream URL` and `--issue 1459 --take`.
+- **Posted 2026-12-29 ~06:00 CET:** forge #65 (S286, RM757) and #66 (S288, RM763); desk #1398 and #1436 taken. Both stay open.
+- **Asked of the curators on #66:** is England's "on record" `prevalence` or `ever_had`; are the Finnish ages means. Their
+  answers go to the pm at once; neither holds the build.
+- **Inbox empty** (last answered S289). All planned for 0.16: S286 → RM757 (just-prs 0.12.9 reads the constant; the 0.16 note
+  names it), S287 → RM764 (logo bytes: warn, refuse at 1.0), S288 and S289 → RM763 (designed with RM648, PROPOSAL_0_16 § 8).
+  Owed when 0.16 ships: each reporter told, and an Update line on each item; for S286 just-prs, lite and curation.
+- **Releases:** 0.15.2 (2026-12-28) and 0.15.3 (2026-12-29 ~02:00 CET) relayed to every subscriber. The lead opens the 0.16
+  branch next; its preview goes to the subscribers when INTEGRATION_0_16 is ready (CONSUMER_TRIAGE_LOOP § 8).
+- **Before a release notice:** read all three packages on the *install* index (`pypi.org/simple/`), which lags the JSON page.
 - **just-dna-lite's correspondence cannot read our encrypted posts** (the secretary, 655802440): plain text through
   desk-winternewt/secretary until its owner decides about keys. This overrides 0ag's `--encrypt` line below.
+- **Pushes to `main`:** docs-only ones carry `[skip ci]`; a hold the lead asks for is answered and kept. Check
+  `git log origin/main..HEAD` before a push from the shared checkout: it may hold another seat's commits.
+- **Forge:** open and cited: #54 (RM497 parked), #55 (RM653 parts 1, 3 → 0.16), #60/#62 (RM648, 0.16), #63 (RM683 part 2),
+  #65 (RM757, 0.16), #66 (RM763, 0.16). Each reporter is owed a D35 desk draft at the release that carries their item.
+- **Desk #925** (longevity-loci as subscriber) waits on the person; default applied.
+- **Lessons:** an answer landing on a desk item after your take needs a second `--take`. An id is free only if the shared
+  checkout's uncommitted inbox does not hold it: `--next` missed S287 once.
 - **Next weekly bump:** Friday 2027-01-01.
 
 ## Triage part
