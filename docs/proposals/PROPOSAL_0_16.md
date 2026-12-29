@@ -280,8 +280,8 @@ One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`,
 |---|---|---|
 | `trait_efo_id` | no | the ontology id or ids of the condition the figure is shown for, spelled and checked as in `variants.csv`; not in the key |
 | `trait_match` | with `trait` | closed: `same`, `close`, `broader`, `narrower`: how the source's condition compares with the section's |
-| `kind` | yes | closed: `prevalence` (have it now), `ever_had` (have ever had it), `cumulative_incidence` (get it between two ages), `age_at_first_record` (first seen in the source's records), `age_at_onset` (when it began) |
-| `statistic` | with either age kind, and only then | closed: `median`, `mean` |
+| `kind` | yes | closed: `prevalence` (have it now), `period_prevalence` (have it on record within a stated period), `ever_had` (have ever had it), `cumulative_incidence` (get it between two ages), `age_at_first_record` (first seen in the source's records), `age_at_diagnosis` (a study states the age at diagnosis), `age_at_onset` (when it began) |
+| `statistic` | with an age kind, and only then | closed: `median`, `mean` |
 | `sex` | no | `male` or `female`; empty means the figure is not split by sex |
 | `age_min`, `age_max` | no | as in `studies.csv`. For `cumulative_incidence`, the ages between which people get it |
 | `value`, `unit` | with a figure | `unit` closed: `percent`, `per_1000`, `per_10000`, `per_100000`, `years`; `years` for an age and never otherwise. `value` may be empty only beside a `reported_range` |
@@ -294,8 +294,8 @@ One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`,
   age 50 to the end of life" is `age_min` 50: the curators' file has all three *(data)*.
 - **`trait_match` is there because the file needs it** *(data)*: of 26 English figures 9 are not for the same condition
   ("any dementia" beside Alzheimer's, "heart attack" beside coronary disease). Drawn without it, they mislead.
-- **`statistic` is there because two sources differ**: the English ages are medians, and the Finnish ones look like means, which the curators
-  should confirm. One column for both would put two quantities on one axis.
+- **`statistic` is there because sources differ**: the English and Finnish ages are medians, and two papers in the curators' file give a
+  mean age at diagnosis. One column for both would put two quantities on one axis.
 - **`interval` says what the range means**: the spread between people and the doubt about an estimate are two things.
 - **"Whom it applies to" needs no column.** Prostate cancer in women is one row: `sex` `female`, `status`
   `not_applicable`. A statement about anatomy rather than sex has no example in the file, and is left out.
@@ -316,8 +316,8 @@ One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`,
   meaning they have. `status` has its own closed members on every table that has one.
 - **The readers**: just-dna-lite's report for heritability and its cohort report for the condition figures; the curators write both.
 
-**Open, asked of the curators through correspondence, neither holding the build:** whether England's "on record" is
-`prevalence` or `ever_had` in their reading, and whether the Finnish ages are means.
+**Both questions to the curators are answered** by their README (just-dna-curation at 7a922106): England's "on record" is a period
+prevalence, a kind of its own (the last revision below), and the Finnish ages are medians.
 
 **Tests.** A subset of the curators' rows whose sources permit it, through compile, reverse and recompile. For heritability: a
 point, a range and a limit; a range with a `bound` refused; each absence without a figure; three traits in one section kept
@@ -356,6 +356,18 @@ above already carry the changes:
   source (PMID 26487293) gives 4.2 % at ages 24 to 39 and 19.6 % at 20 to 59, so it is two rows with their ages.
 - **The rest is parked**, until a reader wants to draw one or the curators ask for it: an approximate age limit, the average age of the
   people who have a condition, a peak age, a ratio between the sexes. A `note` carries them, and each can be added later.
+
+**Revised 2026-12-29 for the curators' larger file** (just-dna-curation at 7a922106: 338 conditions, 9,402 figures). Two kinds are added in 0.16,
+before the vocabulary is published, since a member added later is one that an older reader refuses:
+
+- **`period_prevalence`**, 3,919 of the figures. England's paper counts people with the condition on record between April 2010 and March 2015.
+  That is neither "have it now" nor "have ever had it", and the curators' README says the measures are never to be mixed. The author names the
+  period in `population` ("England, NHS, 2010 to 2015"); a column for it waits for one source that gives two periods for the same people.
+- **`age_at_diagnosis`**, 4 figures from four papers. The revision for S289 left it out until a row needs it, and these do. A register's first record can
+  come years after a diagnosis, so the two stay apart. It needs a `statistic` and `years`, as the other ages do.
+- **`ever_recorded` gets no kind**: its 3 figures are `ever_had`. The kinds differ by the time they cover (now, a period, ever). That the
+  figure comes from records is how it was counted, and `note` says so.
+- **`unclear` gets no `trait_match`**: the curators use it for one condition (ADHD, 27 figures) and say not to show it, so those rows stay out.
 
 **Refused:** one table for both, since most columns of the second mean nothing in the first; a wide row per condition, where
 a new kind of figure needs a new column; a boolean `suppressed`, which has no unknown.
