@@ -2934,7 +2934,7 @@ acceptance run.
 **Accepted (the lead, 2026-12-29).** The curators' whole age series, 1,128 rows at 69e3ee21b, goes through compile, reverse and recompile with every
 condition, sex, age, endpoint, release and value kept, and the same digest and signature.
 
-**Residuals** RM771 · won't fix — the English kind and the Finnish statistic are the curators' to confirm
+**Residuals** RM771 · RM773 · won't fix — the English kind and the Finnish statistic were the curators' to confirm, and are answered in PROPOSAL_0_16 § 8
 
 ## RM764 — a logo is checked by its extension alone, so any bytes named `logo.png` compile under `strict` and ship as the module's picture
 
@@ -3152,6 +3152,21 @@ anchor base beside the event. The deleted bases of a deletion are taken from Ens
 **Tests.** A deletion whose REF disagrees past the anchor is withheld and counted; a matching one is placed; an unreadable span withholds.
 
 **Residuals** none yet.
+
+## RM773 — `condition_facts.csv` cannot tell people on record within a period from people who have a condition now, nor an age at diagnosis from an age at first record
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (sized by the pm, 2026-12-29; a residual of RM763) · **Owner** format (`trait_facts.ConditionFactRow`) · *related* RM763, RM771
+
+**What happens.** The curators replaced their file (just-dna-curation at 7a922106: 338 conditions, 9,402 figures). 3,919 of the figures count people with the condition on record between April 2010 and March 2015, which is neither
+"have it now" nor "have ever had it", and their README says never to mix the measures. Four more, from four papers, are an age at diagnosis. `kind` has a member for neither, and one added after 0.16 is published is an old-reader break.
+
+**What a fix does.** Two members of `VALID_CONDITION_KINDS` (PROPOSAL_0_16 § 8, its last revision): `period_prevalence`, a share, whose period the author names in `population`; and `age_at_diagnosis`, which needs `statistic` and `years` as the other ages do.
+
+**Tests.** One row of each kind through compile, reverse and recompile; each age rule on the new age; the two prevalences of one group kept apart.
+
+**Built (2026-12-29, on the `0.16` branch).** The two members, with the age rules read off one set, `trait_facts.CONDITION_AGE_KINDS`. Tested as asked, one row of every kind in one group.
+
+**Residuals** none
 
 # Not format scope
 

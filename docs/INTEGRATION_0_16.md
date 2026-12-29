@@ -27,10 +27,12 @@ The table is checked against the closed vocabularies of 0.15.0 (the `v0.15.0` ta
 | `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `confidence_95` |
 | `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `middle_half` |
 | `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `reported_range` |
+| `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `age_at_diagnosis` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `age_at_first_record` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `age_at_onset` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `cumulative_incidence` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `ever_had` |
+| `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `period_prevalence` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `prevalence` |
 | `VALID_CONDITION_STATISTICS` (field binding `condition_statistic`) | `mean` |
 | `VALID_CONDITION_STATISTICS` (field binding `condition_statistic`) | `median` |

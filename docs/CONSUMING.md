@@ -738,7 +738,7 @@ name. Keep endpoints, releases and age bands distinct.
 
 Display a number only for `estimated`. Preserve zero, show a stated limit in its direction,
 and keep missing and withheld figures blank. Heritability uses shares from zero to one.
-Condition figures use the supplied unit. A `reported_range` can have two ends and no `value`: draw the ends, never a midpoint. Neither table estimates an individual's risk.
+Say which `kind` a condition figure is: `prevalence`, `period_prevalence` and `ever_had` count different people. Condition figures use the supplied unit. A `reported_range` can have two ends and no `value`: draw the ends, never a midpoint. Neither table estimates an individual's risk.
 
 ## Read a compiled prediction model
 

@@ -633,8 +633,18 @@ VALID_HERITABILITY_KINDS: frozenset[str] = frozenset(
     {"twin_or_family", "common_variants", "share_of_heritable", "one_region"}
 )
 VALID_TRAIT_MATCHES: frozenset[str] = frozenset({"same", "close", "broader", "narrower"})
+# The shares differ by the time they cover: now, a stated period, ever, between two ages. The rest are ages
+# (`trait_facts.CONDITION_AGE_KINDS`).
 VALID_CONDITION_KINDS: frozenset[str] = frozenset(
-    {"prevalence", "ever_had", "cumulative_incidence", "age_at_first_record", "age_at_onset"}
+    {
+        "prevalence",
+        "period_prevalence",
+        "ever_had",
+        "cumulative_incidence",
+        "age_at_first_record",
+        "age_at_diagnosis",
+        "age_at_onset",
+    }
 )
 VALID_CONDITION_STATISTICS: frozenset[str] = frozenset({"median", "mean"})
 VALID_CONDITION_UNITS: frozenset[str] = frozenset({"percent", "per_1000", "per_10000", "per_100000", "years"})

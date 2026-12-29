@@ -6,6 +6,8 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, content_signature, reverse_module, validate_spec
+from just_dna_format.trait_facts import CONDITION_AGE_KINDS
+from just_dna_format.vocab import VALID_CONDITION_KINDS
 
 _H = "heritability.csv"
 _C = "condition_facts.csv"
@@ -195,7 +197,19 @@ def test_facts_keep_their_values_order_and_citations(tmp_path: Path) -> None:
         (_C, _RATE, {"trait": "Any"}, "trait_match"),
         (_C, _RATE, {"trait_efo_id": "EFO_0004340|bad"}, "CURIE"),
         (_C, _RATE, {"kind": "age_at_first_record", "statistic": "median", "unit": "percent"}, "years"),
-        (_C, _RATE, {"kind": "age_at_onset", "unit": "years"}, "statistic"),
+        *[
+            (_C, _RATE, {"kind": kind, **cells}, fragment)
+            for kind in sorted(CONDITION_AGE_KINDS)
+            for cells, fragment in (
+                ({"unit": "years", "value": "61"}, "statistic"),
+                ({"statistic": "mean", "value": "61"}, "years"),
+            )
+        ],
+        *[
+            (_C, _RATE, {"kind": kind, **cells}, fragment)
+            for kind in sorted(VALID_CONDITION_KINDS - CONDITION_AGE_KINDS)
+            for cells, fragment in (({"unit": "years"}, "years"), ({"statistic": "mean"}, "statistic"))
+        ],
         (_C, _RATE, {"statistic": "mean"}, "statistic"),
         (_C, _RATE, {"unit": "years"}, "years"),
         (_C, _RATE, {"unit": ""}, "unit"),
@@ -264,6 +278,29 @@ def test_every_scale_and_a_range_without_a_middle_value_survive_the_round_trip(t
     assert second.success, second.errors
     assert first.manifest.artifact.digest == second.manifest.artifact.digest
     assert content_signature(back) == content_signature(spec)
+
+
+def test_every_kind_is_kept_apart_through_the_round_trip(tmp_path: Path) -> None:
+    """RM773: one section, population and source, one figure per kind. No two kinds are one group."""
+    spec = _spec(tmp_path / "spec")
+    age = {"unit": "years", "value": "61.0", "statistic": "mean"}
+    rows = [
+        dict(
+            _RATE,
+            kind=kind,
+            population="England, NHS, 2010 to 2015",
+            **(age if kind in CONDITION_AGE_KINDS else {}),
+        )
+        for kind in sorted(VALID_CONDITION_KINDS)
+    ]
+    _write(spec / _C, rows)
+    first = compile_module(spec, tmp_path / "out")
+    assert first.success, first.errors
+    stored = pl.read_parquet(tmp_path / "out" / "condition_facts.parquet")
+    assert stored["kind"].to_list() == sorted(VALID_CONDITION_KINDS)
+    second = compile_module(reverse_module(tmp_path / "out", tmp_path / "back"), tmp_path / "second")
+    assert second.success, second.errors
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
 
 
 def test_units_do_not_split_a_group(tmp_path: Path) -> None:
