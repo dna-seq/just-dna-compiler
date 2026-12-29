@@ -788,7 +788,7 @@ nothing.
 
 Static checking has an upper bound here, and the analogue of dynamic analysis lives elsewhere. The
 compiler is not a runtime verifier: it never runs a module against a genotype, because a module carries
-no sample data and the measurement is supplied by the consumer at query time. The ecosystem's
+nothing about the genome being annotated and the measurement is supplied by the consumer at query time. The ecosystem's
 "valgrind" is the **consumer-side verification harness** — run a panel against N VCFs and diff a
 report-card — which is deliberately *not* a format feature ([USE_CASES.md](USE_CASES.md) §3b / RM7).
 The format's contribution to it is the properties it already froze: `artifact.digest` makes the

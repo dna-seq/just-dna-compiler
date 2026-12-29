@@ -3165,7 +3165,7 @@ through compile, reverse and recompile. **Still parked:** approximate age limits
 
 ## RM772 — a non-human insertion or deletion is placed after a check of its anchor base only, so a REF longer than one base is never compared with the assembly
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM745, the lead, 2026-12-29) · **Owner** enricher (`ensembl_species.EnsemblSpeciesClient`) · *related* RM745, RM700, `@ref-mismatch-causes`
+**Severity** low · **Status** open — **a minor, parked** (the pm, 2026-12-29; a residual of RM745, filed by the lead 2026-12-29) · **Owner** enricher (`ensembl_species.EnsemblSpeciesClient`) · *related* RM745, RM700, `@ref-mismatch-causes`
 
 **What happens.** Since RM745 a non-human substitution of any length is written only when Ensembl's sequence agrees with its whole REF. An rsID whose ALTs all change the length gets one read, the
 anchor base beside the event. The deleted bases of a deletion are taken from Ensembl's `allele_string` and not compared with the assembly.
@@ -3175,6 +3175,11 @@ anchor base beside the event. The deleted bases of a deletion are taken from Ens
 **What a fix would do.** Read `start..start+len(REF)-1` for a length-changing locus too, through the same cached span reader, and withhold on a disagreement or an unreadable span as a substitution does. One request more per such locus.
 
 **Tests.** A deletion whose REF disagrees past the anchor is withheld and counted; a matching one is placed; an unreadable span withholds.
+
+**Parked (the pm, 2026-12-29)**, until a non-human deletion is found placed with a REF that differs from the assembly past its anchor base, or that
+reader is changed for another reason. Measured the same day on Ensembl's own data: 1,467 deletions from 12 regions of mouse, dog, cow, pig, rat and
+chicken, each one's reference allele compared with the assembly over its whole length, and none differs. The check would cost one more request per
+locus to find what did not occur once.
 
 **Residuals** none yet.
 
@@ -3788,6 +3793,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM769** — human-only checks kept in `verification.json` after a change of species (parked 2026-12-29) | a module that states another species carries a verification record made while it read as human | **Sound.** An author can do this today, with the fix unbuilt. |
 | **RM771** — condition figures with no cell yet, such as a peak age or a ratio between the sexes (parked 2026-12-29) | a reader wants to draw one, or the curators ask for it | **Sound.** Both can happen with the rest unbuilt: a `note` carries the figure meanwhile. |
 | **RM653 part 1** — a link for a one-versus-rest model (parked 2026-12-29) | somebody wants to carry a published one-versus-rest model that prints every intercept | **Sound.** Such a model can be published and asked for with the member unbuilt; the set is refused meanwhile, never read wrongly. |
+| **RM772** — a non-human deletion's bases past the anchor are not compared with the assembly (parked 2026-12-29) | one is found placed with a REF that differs from the assembly past its anchor base, or the species reader is changed for another reason | **Sound.** Such a placement can be found today by comparing a written row with the assembly, with the check unbuilt. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel
