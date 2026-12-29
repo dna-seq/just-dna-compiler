@@ -8,5 +8,5 @@ feature release. Its build starts now; the lead expects its last planned piece a
 
 **Next** (dates are estimates)
 1. Lead: open 0.16 and build it, among it two tables of facts about a trait, how inherited it is and how common ([the design](https://github.com/dna-seq/just-dna-compiler/blob/main/docs/proposals/PROPOSAL_0_16.md)).
-2. You: desk [#1402](https://github.com/fogbank-isles/desk/issues/1402), may a module carry a table of reference people (default 2026-12-30: 0.16 goes without).
+2. Lead: ancestry panels with their reference people, which the maintainer allowed on 2026-12-29.
 3. You: desk [#1455](https://github.com/fogbank-isles/desk/issues/1455), AlphaMissense in modules (default 2026-12-31: no).
