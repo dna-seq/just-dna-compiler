@@ -2033,7 +2033,7 @@ snapshot lane the compile path may read, the second by any report.
 
 ## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class
 
-**Severity** low · **Status** open — **a minor, decided: part 2 in 0.14, parts 1 and 3 in the even minor after it (0.16)** (sized by the pm 2026-12-23: the call floor is one optional column and rides the `meta.csv` lane; no published model in hand can use the other two) · proposed (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`
+**Severity** low · **Status** open — **a minor, decided: part 2 in 0.14, part 3 in 0.16; part 1 parked (the pm, 2026-12-29)** until somebody wants to carry a published one-versus-rest model that prints every intercept (sized by the pm 2026-12-23: the call floor is one optional column and rides the `meta.csv` lane; no published model in hand can use the other two) · proposed (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`
 
 **What 0.13.0 holds, probed 2026-12-23.** `multinomial_logit` is one softmax over equations each fitted against one
 reference class: exactly one outcome row has empty `versus` and every other `versus` names it. A set where every
@@ -2069,15 +2069,11 @@ a call floor. Both commands check its range and agreement across stated values, 
 the ordinary meta parquet carries it through reverse. No existing example gained a
 floor. Parts 1 and 3 remain open for 0.16.
 
-**Residuals** none for part 2.
+**Decided, the pm (2026-12-29), on the lead's question (ROADMAP_0_16.md).** Part 1 is parked: the skin model is not one-versus-rest (its paper, PMID 28500464, says it is
+"based on multinomial logistic regression"; only the separate betas of its Table 2 are). Part 3 is built in 0.16 on `score_references.csv`: an optional `phenotype` in the key, and
+`statistic` gains `auc`, whose `value` lies in [0, 1] and which has no `level`.
 
-
-
-
-
-
-
-
+**Residuals** none
 
 ## RM660 — `draft_model_terms` reads a class (multinomial) model only from a wide table; a supplement printing one class, variant and coefficient per row cannot be drafted
 
@@ -2363,6 +2359,11 @@ description). Part 2 stays open for 0.16.
 **Tests.** Part 1: the description phrase pinned. Part 2, if taken: the member accepted on `score_references.csv` and
 refused on every other table that reads `ancestry`, so the shared vocabulary does not widen.
 
+**Built, part 2 (2026-12-29, on the `0.16` branch).** `score_references.csv`'s `ancestry` binds the set `pgs.csv` already uses, the five codes plus `multi`. The set is defined in `scoring` now, since `pgs`
+imports that module, and `pgs.VALID_TRAINING_ANCESTRY` is still its name. No other table's `ancestry` widened. `rs334_dosage`'s four gnomAD joint rows state `multi`, so that example's content moves in 0.16.
+
+**Residuals** none
+
 ## RM741 — the compiler checks no derived table against the module's species, so human rows written before the species was stated publish under a strict compile
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (a coverage map keyed by the licence table's `source`, a new `VALID_WARNING_CODES` member) + compiler (the check) · *related* RM667, RM699, RM706, `@licensing-as-data`, `@warning-code-names-the-finding`, `@roster-is-as-wide-as-the-tables-it-reads`
@@ -2615,7 +2616,13 @@ insertion's ALT edit. A row whose ALT did not change keeps its verdict.
 
 **Built, the symbolic half (2026-12-27, on the `0.15` branch, 81cd2912).** `authored_coordinate_key` takes an optional `alts`; when any member is symbolic the key carries the whole ALT list, each member keyed and the list sorted (D5), so a reordered list is the same claim. The enricher's `authored_event` and the compiler's `recorded_verdicts` pass the row's `alts` through that one helper; spelled alleles and every three-argument call keep their key byte for byte. A `resolution.csv` written by 0.14.4 reads as never judged for a symbolic row, so strict refuses it and names `enrich --rederive` (no compatibility path, the pm, 655393016). One departure from the Tests paragraph: after a rederive, a `<DEL:500>` edited against the real 926-base deletion stays `undecided` and strict still refuses, as RM730 decides; strict passes once the rsID's own deletion is 500 bases (tested on a stand-in snapshot). `ResolutionRow.judged_coordinate`'s description names the new key (c71c0f52).
 
-**Still open:** the insertion half (a spelled-out insertion's ALT, `A>AT` to `A>ATT`), placed in 0.16 by the pm.
+**Built (2026-12-29, on the `0.16` branch).** The insertion half binds every stated ALT through
+`authored_coordinate_key`. Even with the same REF a substitution can change its target and a deletion
+can become a replacement. Reordering keeps the verdict. The compiler also accepts the exact coordinate
+alone for a spelled row. An ordinary merge preserves that older record without guessing what it judged.
+Only a fresh answer from `enrich --rederive` can bind its ALTs. No column or version check was added.
+
+**Residuals** none
 
 ## RM748 — `spec_tables` still hashes an unreadable `module_spec.yaml` under GRCh38 while `content_signature` now refuses it
 
@@ -2687,7 +2694,15 @@ is nothing for an extent to describe, so an extent on it could not be checked. I
 and the pm re-checks it at each minor's scoping (the parking-condition gate audit). No ETA is set here: the lead dates
 0.16's items when it accepts the minor's scope.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** An extent now describes a defining `haplotypes.csv`
+allele under the same checks as a `variants.csv` allele, after both tables have their placements.
+One site can appear in both tables and under several haplotype names. Reverse keeps the authored
+extent and recompilation derives the key and place again. The call matcher is unchanged.
+Copy-number rows remain parked with RM65 until they have coordinates.
+
+The copy-number half stays parked with RM65.
+
+**Residuals** none
 
 ## RM752 — `sv_extents`' duplication, inversion and insertion thresholds are unmeasured, and its tests use one ClinVar deletion rather than the seven § 9 measured
 
@@ -2897,7 +2912,17 @@ people's table.
 **Decided 2026-12-29 ([D43](DECISIONS.md)).** A module may carry rows about published reference people, in a table of its own, so
 the three tables are one item. Each panel's terms are read for that use before it is published.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** Loadings can lead a module with axes, reference people
+and groups, or accompany markers without people. The compiler checks the dependencies, list lengths,
+population membership and shared alleles. The six tables round-trip, including the optional
+`source_group`. Tests use invented people. No reader, method, real panel or reference example was added.
+
+A made-up panel of the real `1000g` size (53,526 sites, 40 axes, 2,575 people) compiles in 19 s of CPU and 0.72 GB at the peak.
+
+**Added at review (the lead, 2026-12-29), on just-vcf's request (PROPOSAL_0_16 § 5).** With people present, each axis must be a unit vector over all sites and over all
+people within 1e-6, and `source_group` is on every group or on none. Each has a code of its own. The unit check runs only on a panel read whole with nothing else wrong.
+
+**Residuals** none
 
 ## RM763 — a module can say how much a variant changes the odds of a condition and nothing about the condition itself: how common it is, at what age, in whom
 
@@ -2960,7 +2985,7 @@ acceptance run.
 **Accepted (the lead, 2026-12-29).** The curators' whole age series, 1,128 rows at 69e3ee21b, goes through compile, reverse and recompile with every
 condition, sex, age, endpoint, release and value kept, and the same digest and signature.
 
-**Residuals** RM771 · won't fix — the English kind and the Finnish statistic are the curators' to confirm
+**Residuals** RM771 · RM773 · won't fix — the English kind and the Finnish statistic were the curators' to confirm, and are answered in PROPOSAL_0_16 § 8
 
 ## RM764 — a logo is checked by its extension alone, so any bytes named `logo.png` compile under `strict` and ship as the module's picture
 
@@ -3176,6 +3201,70 @@ anchor base beside the event. The deleted bases of a deletion are taken from Ens
 **What a fix would do.** Read `start..start+len(REF)-1` for a length-changing locus too, through the same cached span reader, and withhold on a disagreement or an unreadable span as a substitution does. One request more per such locus.
 
 **Tests.** A deletion whose REF disagrees past the anchor is withheld and counted; a matching one is placed; an unreadable span withholds.
+
+**Residuals** none yet.
+
+## RM773 — `condition_facts.csv` cannot tell people on record within a period from people who have a condition now, nor an age at diagnosis from an age at first record
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (sized by the pm, 2026-12-29; a residual of RM763) · **Owner** format (`trait_facts.ConditionFactRow`) · *related* RM763, RM771
+
+**What happens.** The curators replaced their file (just-dna-curation at 7a922106: 338 conditions, 9,402 figures). 3,919 of the figures count people with the condition on record between April 2010 and March 2015, which is neither
+"have it now" nor "have ever had it", and their README says never to mix the measures. Four more, from four papers, are an age at diagnosis. `kind` has a member for neither, and one added after 0.16 is published is an old-reader break.
+
+**What a fix does.** Two members of `VALID_CONDITION_KINDS` (PROPOSAL_0_16 § 8, its last revision): `period_prevalence`, a share, whose period the author names in `population`; and `age_at_diagnosis`, which needs `statistic` and `years` as the other ages do.
+
+**Tests.** One row of each kind through compile, reverse and recompile; each age rule on the new age; the two prevalences of one group kept apart.
+
+**Built (2026-12-29, on the `0.16` branch).** The two members, with the age rules read off one set, `trait_facts.CONDITION_AGE_KINDS`. Tested as asked, one row of every kind in one group.
+
+**Residuals** none
+
+## RM774 — a supplement packed in `.tgz` or `.zip` is left unread, and some publishers pack every one, so their articles are never searched
+
+**Severity** low · **Status** open — **a minor, decided: 0.16, candidate 1** (S290, just-dna-registry's correspondence, 2026-12-29; sized by the pm the same day) · **Owner** enricher (`literature`, `_SupplementReport`) · *related* RM670, RM767, `@quote-attestation`, `@unreachable-not-absent`
+
+**What happens.** `_SupplementReport._read` looks a file's suffix up in `_READABLE_FILES`, and an archive is not in it. Reproduced on
+`0.16` (dc9bbfda) with the reporter's three articles: each `.tgz` is `unsupported type` and gives no text. Each holds one file, a PDF or an
+`.xlsx`, and one file from each of the four archives of the newest versions, handed to the same reader, is read whole. Nothing false is
+reported: the article stays `fulltext` and its misses stay open.
+
+**Why RM670's decision is worth a second look.** It left nested archives unread because 2 of the 51 articles our examples cite had one.
+That count is right for those articles and does not describe other publishers. Sampled 2026-12-29 from PMC's open store, the first
+results of a Europe PMC search for open-access articles with supplements, so a sample and not a survey:
+
+| Articles | with supplement files | with nothing but archives |
+|---|---|---|
+| F1000Research | 80 | 80 |
+| Wellcome Open Research | 30 | 25 |
+| association or genotype, 2024 | 59 | 13 |
+| the same, 2012, 2016 and 2020 | 171 | 2 |
+
+Opened, for 78 such articles (up to six archives each, newest version): in 48 every file is of a type already read, in 65 at least one is.
+Most archives hold a single file (155 of 165 opened), 13 hold another archive, and the most one grew was 32 times.
+
+**Candidates.**
+
+1. **(recommended) Read one level of `.tgz`, `.tar.gz` and `.zip`** by the same list of types, with the standard library and nothing written
+   to disk. Each file inside is a supplement of its own in the report, named `ARCHIVE/MEMBER`. Its bounds: every unpacked byte counts against the
+   article's allowance (100 MB), read as a stream, since a tar's own list is only known by unpacking it; a cap on the number of files; regular files
+   only, never a link or a device; an encrypted or broken archive is unreadable, and an archive inside an archive stays unread.
+2. **A reason of its own** ("archive, not opened") and no reader, the reporter's fallback. It tells the author what to open by hand, and
+   the articles above stay unsearched.
+
+**Where.** Both routes meet in `_read`, so an archive inside Europe PMC's own ZIP is covered as well. It is a new ability, so a minor;
+the reader it extends is unpublished until 0.16.
+
+**Not measured.** How many real quote misses this settles, as for RM670 and RM767.
+
+**Tests.** A one-file and a many-file archive of each kind; a readable file beside an unreadable one; a file that unpacks past the
+allowance; a link, a nested archive, an encrypted ZIP and a truncated one, each named as unread; the count cap; a hit inside an archive.
+
+**Decided, the pm (2026-12-29): candidate 1, in 0.16**, as bounded above, with the cap at 200 files an article. RM670's count was of the articles our
+examples cite, and it does not hold for publishers that pack every supplement. Candidate 2 costs the author the work a standard-library
+reader does. The cap is chosen, not measured: most archives opened hold one file. Files past the cap or the allowance are named as unread, so
+a miss there never reads as "not in the supplements".
+
+**Evidence** outside the repository: `/data/just-dna-repro/s290/`.
 
 **Residuals** none yet.
 
@@ -3724,6 +3813,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM766** — a licence edited while a publish runs (parked 2026-12-29) | a real publish goes out with a licence its record does not describe, or the publish function is changed for another reason | **Sound.** Both can happen with the fix unbuilt. |
 | **RM769** — human-only checks kept in `verification.json` after a change of species (parked 2026-12-29) | a module that states another species carries a verification record made while it read as human | **Sound.** An author can do this today, with the fix unbuilt. |
 | **RM771** — condition figures with no cell yet, such as a peak age or a ratio between the sexes (parked 2026-12-29) | a reader wants to draw one, or the curators ask for it | **Sound.** Both can happen with the rest unbuilt: a `note` carries the figure meanwhile. |
+| **RM653 part 1** — a link for a one-versus-rest model (parked 2026-12-29) | somebody wants to carry a published one-versus-rest model that prints every intercept | **Sound.** Such a model can be published and asked for with the member unbuilt; the set is refused meanwhile, never read wrongly. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel

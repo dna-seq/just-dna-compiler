@@ -32,11 +32,13 @@ from pydantic import BaseModel
 
 from just_dna_compiler.compiler import _TABLE_KIND_CSVS
 from just_dna_compiler.compiler.tables import (
-    _GROUPS_CSV,
-    _MARKERS_CSV,
-    _PARAMETERS_CSV,
+    _AXES_CSV,
+    _PANEL_FILES,
+    _PEOPLE_CSV,
     META_CSV,
     SCORE_REFERENCES_CSV,
+    _missing_partners,
+    _partner_message,
 )
 from just_dna_compiler.draft import field_category, model_for, stub_template
 
@@ -44,6 +46,17 @@ logger = logging.getLogger(__name__)
 
 #: The spec file every module has.
 MODULE_SPEC = "module_spec.yaml"
+
+
+def _panel_additions(present: set[str]) -> tuple[str, ...]:
+    """Fill the first unsatisfied requirement and its dependencies. Each step adds a file.
+    Prefer the shortest completion, breaking ties by the declared order of alternatives."""
+    missing = _missing_partners(present)
+    if not missing:
+        return ()
+    _, options = missing[0]
+    return min(((name, *_panel_additions(present | {name})) for name in options), key=len)
+
 
 #: Table kinds that drag another kind in with them, so a scaffold is never invalid for a reason
 #: unrelated to the stubs the author was asked to fill. Pinned against the compiler's real rules by a
@@ -75,9 +88,7 @@ COMPANION_KINDS: dict[str, tuple[str, ...]] = {
     "studies.csv": ("variants.csv",),
     "model_terms.csv": (META_CSV,),
     SCORE_REFERENCES_CSV: ("model_terms.csv", META_CSV),
-    _MARKERS_CSV: (_GROUPS_CSV,),
-    _GROUPS_CSV: (_MARKERS_CSV,),
-    _PARAMETERS_CSV: (_MARKERS_CSV, _GROUPS_CSV),
+    **{name: _panel_additions({name}) for name in _PANEL_FILES},
 }
 
 #: The kinds whose companions are a local model's, withheld when the requested kinds say it is bound.
@@ -110,10 +121,13 @@ def companions_for(kinds: Sequence[str]) -> list[str]:
     requested** beside them, the author's signal that the model is bound (S231).
     """
     requested = list(dict.fromkeys(kinds))
-    grounded_by_another_table = bool(_RECOGNIZED_TABLES & set(requested))
+    panel = _panel_additions(set(requested))
+    grounded_by_another_table = bool(_RECOGNIZED_TABLES.intersection(requested + list(panel)))
     bound = _BINDING_TABLE in requested
     companions: list[str] = []
     for kind in requested:
+        if kind in _PANEL_FILES:
+            continue
         for companion in COMPANION_KINDS.get(kind, ()):
             if companion in requested or companion in companions:
                 continue
@@ -122,7 +136,7 @@ def companions_for(kinds: Sequence[str]) -> list[str]:
             if kind in _MODEL_KINDS and bound:
                 continue
             companions.append(companion)
-    return companions
+    return [*companions, *panel]
 
 
 def _outcome_stub(rows: int) -> str:
@@ -229,22 +243,36 @@ def scaffold_module(
 
     companions = companions_for(requested)
     plan = ScaffoldPlan(spec_dir=spec_dir)
+    planned = requested + companions
+    # Explain each addition from the tables which prompted it. Later additions may
+    # also depend on it, but citing them here can make the explanation circular.
+    present = set(requested)
     for companion in companions:
+        if companion in _PANEL_FILES:
+            users, options = _missing_partners(present)[0]
+            present.add(companion)
+            plan.warnings.append(f"{companion} added. {_partner_message(users, options)}")
+            continue
         plan.warnings.append(
             f"{companion} added: a module carrying {', '.join(k for k in requested if companion in COMPANION_KINDS.get(k, ()))}"
             f" does not compile without it."
         )
 
-    planned = requested + companions
     local_model = bool(_MODEL_KINDS & set(planned)) and _BINDING_TABLE not in planned
     targets: list[tuple[Path, str]] = [(spec_dir / MODULE_SPEC, module_spec_template(name=name))]
-    targets.extend(
-        (
-            spec_dir / kind,
-            _outcome_stub(rows) if kind == META_CSV and local_model else stub_template(kind, rows=rows),
-        )
-        for kind in planned
-    )
+    for kind in planned:
+        text = _outcome_stub(rows) if kind == META_CSV and local_model else stub_template(kind, rows=rows)
+        if kind == _AXES_CSV and _PEOPLE_CSV in planned:
+            # An axis alone has no required scale. With people every axis needs one.
+            header, *body = text.splitlines()
+            index = header.split(",").index("singular_value")
+            lines = [header]
+            for line in body:
+                cells = line.split(",")
+                cells[index] = TEMPLATE_PLACEHOLDER
+                lines.append(",".join(cells))
+            text = "\n".join(lines) + "\n"
+        targets.append((spec_dir / kind, text))
 
     for path, content in targets:
         if _exists(path):

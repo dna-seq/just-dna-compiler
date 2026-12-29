@@ -54,11 +54,13 @@ from just_dna_format.base import (
 )
 from just_dna_format.findings import CodedRefusal
 from just_dna_format.keys import _render_int, _render_number, _render_rsid, cell_key, render, row_key
+
+# This module is the set's published home; `scoring`, which this module imports, binds it too since 0.16 (RM732).
+from just_dna_format.scoring import VALID_TRAINING_ANCESTRY as VALID_TRAINING_ANCESTRY
 from just_dna_format.scoring import validate_unit_double
 from just_dna_format.spelling import ChromCell
 from just_dna_format.vocab import (
     MULTI_SEP,
-    VALID_SUPERPOPULATIONS,
     canonical_double,
     check_vocab,
     validate_allele,
@@ -66,10 +68,6 @@ from just_dna_format.vocab import (
 )
 
 PGS_ID_PATTERN: re.Pattern[str] = re.compile(r"^PGS\d+$")
-# 1000G superpopulation codes + `multi` for multi-ancestry scores (closed-validated, additive). Derived
-# from `vocab.VALID_SUPERPOPULATIONS` since 0.8 (RM328), which `StudyRow.ancestry` binds: one list of five
-# codes, so a sixth superpopulation reaches both tables at once.
-VALID_TRAINING_ANCESTRY: frozenset[str] = VALID_SUPERPOPULATIONS | {"multi"}
 
 #: The fingerprint algorithms a `scoring_digest` may name, closed (P6). `jdf1` is the format's own
 #: logical fingerprint of a bound Catalog score's terms as the enricher materializes them (amends D14:

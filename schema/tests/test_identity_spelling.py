@@ -94,6 +94,8 @@ _FIXTURES = {
     "MetaRow": "hirisplex/meta.csv",
     "GeneValidityRow": "hboc_palb2/gene_validity.csv",
     "GwasEffectRow": "hfe_hemochromatosis/gwas_effects.csv",
+    # No example module carries this table yet. The row is Kuan 2019 (PMID 31650125, CC BY 4.0).
+    "ConditionFactRow": "../compiler/tests/fixtures/condition_facts.csv",
 }
 
 

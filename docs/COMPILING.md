@@ -459,7 +459,11 @@ and the consumer's side in [Use a compiled module](CONSUMING.md#matching-a-struc
 
 ## Compiling an ancestry panel in 0.16
 
-A panel needs `ancestry_markers.csv` and `ancestry_groups.csv` beside the module spec. Add
+For frequencies, put `ancestry_markers.csv` and `ancestry_groups.csv` beside the module spec.
+For PCA, pair `ancestry_loadings.csv` with `ancestry_axes.csv`. Without markers, include
+`ancestry_people.csv` and the groups table too. With people, supply a singular value on every axis.
+Before publishing, check the source terms for use of the reference people and record them in
+`sources.csv`. Check reference alleles against the assembly for both site tables. Add
 `ancestry_parameters.csv` only for panel-specific settings. An older compiler can ignore files
 it does not recognize, so use 0.16 or later even when the directory also contains a familiar table.
 

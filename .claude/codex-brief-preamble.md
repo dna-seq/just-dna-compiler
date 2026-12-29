@@ -54,7 +54,9 @@ Rules for this build:
   `enricher/tests/test_sequence_readers.py`, `enricher/tests/test_every_new_text_is_pinned.py`,
   `schema/tests/test_new_public_names.py`, `schema/tests/test_private_tier_imports.py` (a tier imports only another
   tier's public names), `enricher/tests/test_compiler_invariants.py`,
-  `schema/tests/test_no_shipped_asserts.py` (no `assert` in shipped source), and every test that walks the reference examples (find them by grep). Each
+  `schema/tests/test_no_shipped_asserts.py` (no `assert` in shipped source); for a new model, column or module also
+  `schema/tests/test_first_seen.py`, `schema/tests/test_identity_spelling.py`, `schema/tests/test_workspace_versions.py` and
+  `compiler/tests/test_uncarried_files.py`, which RM648 and RM761 turned red on CI; and every test that walks the reference examples (find them by grep). Each
   of these has turned an acceptance red after a build that did not run it.
 - **An unsettled question is decided, never a stop**: where this brief leaves something open, decide it by the house
   rules (the Constitution, then CLAUDE.md and its AGENT_NOTES entry, then the nearest precedent in the code), build

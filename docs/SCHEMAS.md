@@ -67,7 +67,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `trait_facts` | `HeritabilityRow` and `ConditionFactRow`, cited claims about a report section (0.16) |
-| `ancestry_panel` | One ancestry reference panel per module, including its group index and optional fitted parameters (0.16, RM761). | `base`, `findings`, `spec`, `spelling`, `vocab` |
+| `ancestry_panel` | One ancestry reference panel per module, with group frequencies, PCA data or both (0.16, RM761 and RM762). | `base`, `findings`, `spec`, `spelling`, `vocab` |
 | `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature; `override_rows` reads them from `model_terms.parquet` (0.16, RM746); `term_locus` is the key an override addresses a term by (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
@@ -175,14 +175,17 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `model_organisms.csv` | `model_organisms.ModelOrganismRow` | model-organism lifespan evidence about a human gene (0.8, RM335) — annotation only, never a lead table |
 | `heritability.csv` | `trait_facts.HeritabilityRow` | a share, range, limit or stated absence for a trait (0.16, RM648) |
 | `condition_facts.csv` | `trait_facts.ConditionFactRow` | one population figure or stated absence for a condition (0.16, RM763) |
-| `sv_extents.csv` | `sv_extents.SvExtentRow` | how exactly a paper placed one structural allele of a `variants.csv` row, and whether a larger call covering it counts (0.15, RM688) — never a lead table |
+| `sv_extents.csv` | `sv_extents.SvExtentRow` | how exactly a paper placed one structural allele in `variants.csv` or `haplotypes.csv`, and whether a larger call covering it counts (0.15, RM688) — never a lead table |
 | `ancestry_markers.csv` | `ancestry_panel.AncestryMarkerRow` | one reference site per `chrom`, `start` |
 | `ancestry_groups.csv` | `ancestry_panel.AncestryGroupRow` | group labels keyed by `population_index` |
 | `ancestry_parameters.csv` | `ancestry_panel.AncestryParameterRow` | fitted values keyed by `method`, `parameter` |
+| `ancestry_loadings.csv` | `ancestry_panel.AncestryLoadingRow` | one PCA site per `chrom`, `start` |
+| `ancestry_axes.csv` | `ancestry_panel.AncestryAxisRow` | one axis per `axis_index` |
+| `ancestry_people.csv` | `ancestry_panel.AncestryPersonRow` | one published reference person per `person_id` |
 
 ## Ancestry reference panels (0.16, RM761)
 
-`ancestry_markers.csv` and `ancestry_groups.csv` travel together. A panel can constitute a module on its own. Each marker gives a
+A frequency panel needs `ancestry_markers.csv` and `ancestry_groups.csv`. A panel can constitute a module on its own. Each marker gives a
 chromosome, a VCF position, `ref` and one `alt` in the module's build. Its `rsid` is optional. A second
 alternate at that position would let a reader count one absent site twice. Use the same shape throughout
 the file, with one pipe-separated member per group in increasing `population_index` order.
@@ -196,9 +199,31 @@ the file, with one pipe-separated member per group in increasing `population_ind
 
 Number the groups from one without gaps. Give each a unique `population` token as in `frequencies.csv`
 and keep the original spelling in `source_label`. Leave `ancestry` empty if no member of
-`VALID_SUPERPOPULATIONS` fits. Leave `n_people` empty if the source gives no sample size.
+`VALID_SUPERPOPULATIONS` fits. Keep the source’s broader label verbatim in the optional `source_group`,
+even if the group has no fold onto those five, and state it for every group or for none. Leave `n_people` empty if the group size is unknown.
 A parameter row gives an open method name, a parameter name, a finite `value` and its `basis`
 (measured on what, or chosen). A refit changes the panel's content.
+
+### Principal component analysis (RM762)
+
+A PCA panel pairs `ancestry_loadings.csv` with `ancestry_axes.csv`. It also needs reference people
+or markers. Either half can use `ancestry_parameters.csv`. Groups require markers or people.
+
+- A loading row identifies a site just as a marker does. Where the two tables share a position,
+  both must agree on `ref` and `alt`. A diploid genome carries zero, one or two copies of `alt`,
+  so the centring `mean` lies in [0, 2]. The scale `std` must be positive.
+- Number axes from one without gaps. Each axis can carry a positive `singular_value` and an optional
+  positive projection `correction`. With `ancestry_people.csv`, every axis needs a singular value.
+  Each `loadings` and `axis_values` cell holds one number per axis in increasing `axis_index` order,
+  separated by pipes. Empty members are refused. All PCA numbers must be finite.
+- Reference people require loadings and groups. Each row holds only the published `person_id`,
+  a `population` found in the groups table after the same normalization, and `axis_values`.
+  IDs retain their spelling after the usual cell trim. Uniqueness ignores case and collapses whitespace
+  runs as for other text keys. Each vector entry times its axis's singular value gives the person's
+  position on that axis.
+- With people present, `loadings` and `axis_values` are the two factors of one decomposition. On every axis the
+  squares sum to 1 over all sites, and to 1 over all people. A panel off by more than 1e-6 is refused, since a table that lost
+  rows or was scaled otherwise places people wrongly with no error. Loadings without people are not held to it.
 
 ### Cited facts about a section (0.16, RM648 and RM763)
 
@@ -220,8 +245,11 @@ you name a source trait. The optional ontology IDs describe the section even whe
 counts a broader condition. An empty sex means no split by sex. The optional age limits are in
 years and may be open at either end. Lifetime incidence uses `cumulative_incidence` with an open end.
 
-A figure needs a citation or a named source. Give a statistic exactly for ages at first record
-or onset, and report those figures in years. Shares keep the scale the source prints
+Three prevalences count different people and are never added or compared: `prevalence` (have it now), `period_prevalence` (on record
+within a stated period, which the author names in `population`) and `ever_had` (RM773).
+
+A figure needs a citation or a named source. Give a statistic exactly for ages at first record,
+diagnosis or onset (`trait_facts.CONDITION_AGE_KINDS`), and report those figures in years. Shares keep the scale the source prints
 (`percent`, `per_1000`, `per_10000`, `per_100000`), each up to a full share. A limit takes just `value`. An interval needs
 both ends and its meaning, with `value_low <= value <= value_high`. Only a `reported_range`, two ends the source gives
 with no more said, may leave `value` empty; its ends still need a unit and a citation or source. The middle half of a population describes spread,
@@ -383,7 +411,7 @@ whereas a confidence interval describes uncertainty in an estimate.
   | `VALID_VERIFICATION_SKIPS` | 11 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
   | `VALID_CONDITION_INTERVALS` | 3 (closed) | meaning of the two interval ends |
-  | `VALID_CONDITION_KINDS` | 5 (closed) | which condition measure the source reports |
+  | `VALID_CONDITION_KINDS` | 7 (closed) | which condition measure the source reports |
   | `VALID_CONDITION_STATISTICS` | 2 (closed) | summary of an age distribution |
   | `VALID_CONDITION_UNITS` | 5 (closed) | reported scale of a condition figure |
   | `VALID_HERITABILITY_KINDS` | 4 (closed) | what the share measures |
@@ -391,7 +419,7 @@ whereas a confidence interval describes uncertainty in an estimate.
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
   | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
   | `VALID_WARNING_CODES` | 121 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 83 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_ERROR_CODES` | 90 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -723,9 +751,9 @@ a matching duplication unknown because its row states more. The numbers are name
 because a per-module tolerance would give one row two meanings in two modules.
 
 **`sv_extents.csv` replaces a part of the rule with the paper's own precision.** `SvExtentRow` names the
-variant as `variants.csv` does (`rsid`, or `chrom` + `start`) and the allele by its token (`allele`, e.g.
-`<DEL:1500>`, written as the variant row states it); variant and allele are the key, and the key folds the
-allele's case. `start_min`/`start_max` is the range
+variant by `rsid` or `chrom` + `start` and the allele by its token (e.g. `<DEL:1500>`). Since 0.16 (RM751)
+the token can also come from the defining `allele` in `haplotypes.csv`. Several haplotypes and a
+`variants.csv` row can share one extent. The key folds the allele's case. `start_min`/`start_max` is the range
 the paper gives for `start` and `length_min`/`length_max` the range for the length, each both-or-neither; the
 call must fall inside a stated range after its own `cipos`/`ciend` widen it. For `INS` each range replaces its
 own default part. For `DEL`/`DUP`/`INV` both ranges together replace step 3. With one range alone, the call
@@ -745,8 +773,8 @@ range; min above max; a range that leaves out the row's own `start` or the token
 `rsid`, one not stating both `chrom` and `start`, it is the described variant row's `start`, checked by the compiler); for a row matched by `rsid`, a lone `start` that is no start of the variant its rsID names (the compiler, `sv_extent_start_contradicts_variant`: a lone `start` places nothing, and one that agrees is valid), and a lone `chrom` naming no chromosome of it (`sv_extent_chrom_contradicts_variant`, the same reading); a row stating nothing
 beyond its key (`REQUIRED_ANY_OF` spells that as six groups: the variant, and one of `contained_counts`, the
 start range or the length range). **Warned** (`sv_extent_describes_nothing`, both modes): an extent whose allele no
-`variants.csv` row carries at that variant. Only `variants.csv` rows are described for now; `haplotypes.csv`
-(CYP2D6 `*5`) and RM65's copy-number rows can join under the same key later.
+`variants.csv` or `haplotypes.csv` row carries at that variant. Copy-number rows have no site to
+describe (RM65).
 
 ## Row models — key fields
 
@@ -2719,8 +2747,9 @@ training frequency. `ScoreReferenceRow` in `score_references.csv` names the mode
 deviation must be positive. A published `mean` or `quantile` already includes the constant. Add it
 once when computing an analytic mean or a mean over matched terms. The `sd` is unchanged.
 Ancestry, cohort and citation identify the reference population and source.
-An empty `ancestry` is not stated as one superpopulation (a pooled cohort or an unstated one, alike), never
-a match for every ancestry.
+`ancestry` takes one superpopulation, or `multi` for a cohort pooled over several (since 0.16, RM732; the set is
+`pgs.VALID_TRAINING_ANCESTRY`). Empty is unstated, and before 0.16 could also be a pooled cohort. Neither `multi` nor an empty
+cell matches any one person's ancestry.
 `canonical_double` rejects non-finite numbers and folds signed zero. `validate_unit_double` also
 checks that proportions fall in [0, 1].
 
@@ -3179,9 +3208,11 @@ are compiler-filled `pl.List(RESOLUTION_LOCUS_DTYPE)` in `locus_index` order. Ne
   anchor). Written only where the authored `chrom`, `start` or `ref` differs from the row's; empty where
   they agree, and on a row written before 0.8. **`judged_coordinate`** beside it (a pair: both or
   neither) is the coordinate judged. `authored_coordinate_key(chrom, start, ref, alts=None)` gives
-  `chrom:start[:ref]` (the contig empty for a half coordinate). Since 0.15 (RM747), if any ALT is symbolic,
-  the key is `chrom:start:ref:alts`, with each comma-separated ALT trimmed and uppercased, the list sorted (a reordered list is the same claim, as in `derive_variant_key`).
-  Any member can establish agreement. Omitting `alts` or passing only spelled alleles keeps the old key.
+  `chrom:start[:ref]` without ALTs (the contig empty for a half coordinate). With ALTs it gives
+  `chrom:start:ref:alts`, since 0.15 for lists containing a symbolic allele and since 0.16 for spelled
+  alleles too (RM747). Each comma-separated member is trimmed and uppercased and the list sorted.
+  Any member can establish agreement. Reordering leaves the claim unchanged. An older record with
+  the coordinate alone still applies to a spelled row at that coordinate, even after an ALT edit.
   The compiler reads `same_event` as agreement only for a row still authoring that key and judges nothing
   itself (P2). Unlike the two verdicts above, **reverse carries it**: the parquets'
   `resolution_loci` struct has both fields, so the second lap reads the verdict the first did.

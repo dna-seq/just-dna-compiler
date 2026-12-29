@@ -52,7 +52,7 @@ def _logged(caplog: pytest.LogCaptureFixture) -> list[str]:
 def test_validate_prints_one_relative_roster(spec: Path, strict: bool) -> None:
     clean = validate_spec(spec, strict=strict)
     assert clean.valid and not any(_NOTICE in line for line in clean.info)
-    names = {"notes.md", "heritability.csv", "derived/notes.md"}
+    names = {"notes.md", "pedigree.csv", "derived/notes.md"}
     for name in names:
         (spec / name).write_bytes(b"\xff")
     (spec / "scratch").mkdir()
@@ -91,7 +91,7 @@ def test_compile_logs_once_and_preserves_identity(
     caplog.set_level(logging.INFO, logger=_LOGGER)
     clean = compile_module(spec, tmp_path / "clean", strict=strict)
     assert clean.success and clean.manifest is not None and not _logged(caplog)
-    names = {"published.json", "derived/notes.md", "heritability.csv"}
+    names = {"published.json", "derived/notes.md", "pedigree.csv"}
     notices = [_line(names)]
     if with_draft:
         records = sorted(path.as_posix() for path in sidecar_candidates(Path(), DRAFT_ROWS_CSV))
@@ -161,11 +161,11 @@ def test_misplaced_and_misspelled_files_keep_their_warnings(spec: Path) -> None:
 def test_roster_names_every_file_and_leaves_hidden_ones_out(spec: Path) -> None:
     # S261's file sorts after the author's notes: a roster capped at a few examples hid it.
     notes = [f"Note-{index}.md" for index in reversed(range(9))]
-    for name in (*notes, "heritability.csv", ".gitignore", ".DS_Store", "derived/.keep"):
+    for name in (*notes, "pedigree.csv", ".gitignore", ".DS_Store", "derived/.keep"):
         (spec / name).touch()
     roster = [line for line in validate_spec(spec).info if _NOTICE in line]
-    assert roster == [_line({*notes, "heritability.csv"})]
-    assert roster[0].endswith("heritability.csv")
+    assert roster == [_line({*notes, "pedigree.csv"})]
+    assert roster[0].endswith("pedigree.csv")
 
 
 def test_a_filename_cannot_start_another_line(spec: Path) -> None:

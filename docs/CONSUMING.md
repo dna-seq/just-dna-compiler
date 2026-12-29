@@ -80,11 +80,16 @@ haplotypes = pl.read_parquet(module / "haplotypes.parquet")
 
 ### Reading an ancestry panel (0.16)
 
-Discovery can return a module led by `ancestry_markers.parquet` with no personal variant findings.
-Join its list members to `ancestry_groups.parquet` by the one-based `population_index`, regardless of
+Discovery can return a module led by `ancestry_markers.parquet` or `ancestry_loadings.parquet`
+with no personal variant findings. Join marker list members to `ancestry_groups.parquet` by the one-based `population_index`, regardless of
 file order. Withhold a frequency for a null member or zero called alleles. A reader needing counts
 cannot recover them from the frequency-only shape. Check `ref` against the declared build when you
 have its sequence. Read any fitted numbers from `ancestry_parameters.parquet` by method and parameter.
+
+Read both PCA lists in `axis_index` order from `ancestry_axes.parquet`. The mean and scale apply
+to the count of `alt`. When `ancestry_people.parquet` is present, multiply each `axis_values` member
+by that axis's `singular_value` for the reference person's position. Join people to groups by
+`population`. A source's `source_group` may still identify a broader group when `ancestry` is null; it is on every group or on none.
 
 ### Identity
 
@@ -247,7 +252,9 @@ Pass the call's POS, not its first deleted base, and its length as `FORMAT/LEN` 
 else `abs(INFO/SVLEN)`, else `END - POS`.
 
 When the module carries `sv_extents.parquet`, select the row with the same non-null `variant_key` as the
-`weights.parquet` row and the same allele. Compare `keys.key_allele("allele", row["allele"])` with
+`weights.parquet` row and the same allele. Since 0.16 the same join works for `haplotypes.parquet`.
+Use the haplotype's defining `allele` even when `alts` lists several possibilities. Several haplotypes
+can share the row. Skip a null key, which may mean that several keys or placements matched. Compare `keys.key_allele("allele", row["allele"])` with
 `keys.key_allele("allele", allele)` for the single ALT you are asking about (`from just_dna_format import keys`).
 The parquet keeps the author's spelling, so `<del:926>` can describe `<DEL:926>`. The row's
 `variant_chrom` and `variant_start` give the described position when known. Pass the matching row's
@@ -738,7 +745,7 @@ name. Keep endpoints, releases and age bands distinct.
 
 Display a number only for `estimated`. Preserve zero, show a stated limit in its direction,
 and keep missing and withheld figures blank. Heritability uses shares from zero to one.
-Condition figures use the supplied unit. A `reported_range` can have two ends and no `value`: draw the ends, never a midpoint. Neither table estimates an individual's risk.
+Say which `kind` a condition figure is: `prevalence`, `period_prevalence` and `ever_had` count different people. Condition figures use the supplied unit. A `reported_range` can have two ends and no `value`: draw the ends, never a midpoint. Neither table estimates an individual's risk.
 
 ## Read a compiled prediction model
 

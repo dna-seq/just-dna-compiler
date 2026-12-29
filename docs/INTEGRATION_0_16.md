@@ -8,8 +8,9 @@ still change. It is written in the shape of [INTEGRATION_0_15.md](INTEGRATION_0_
 [ROADMAP_0_16.md](ROADMAP_0_16.md). Everything 0.15 changed, its patches included, is in
 [INTEGRATION_0_15.md](INTEGRATION_0_15.md) and is not repeated here.
 
-**Versions on the branch.** All three packages stay at 0.15.3 until one needs a surface of another's that no published
-version carries; the cut moves all three by one number.
+**Versions on the branch.** `just-dna-format` and `just-dna-compiler` are 0.16.0 on the branch, and the floors on them are `>=0.16.0`: the compiler imports
+`just_dna_format.ancestry_panel` and `trait_facts`, and the enricher imports `subjects.names_module_sites` from the compiler, none of which a published version carries.
+The enricher stays at 0.15.3 until the cut, which moves all three by one number.
 
 ## 1. The surface delta
 
@@ -27,10 +28,12 @@ The table is checked against the closed vocabularies of 0.15.0 (the `v0.15.0` ta
 | `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `confidence_95` |
 | `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `middle_half` |
 | `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `reported_range` |
+| `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `age_at_diagnosis` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `age_at_first_record` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `age_at_onset` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `cumulative_incidence` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `ever_had` |
+| `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `period_prevalence` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `prevalence` |
 | `VALID_CONDITION_STATISTICS` (field binding `condition_statistic`) | `mean` |
 | `VALID_CONDITION_STATISTICS` (field binding `condition_statistic`) | `median` |
@@ -61,11 +64,12 @@ vocabulary before reading a manifest that carries any of these codes.
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
-Two other changes matter to readers outside that field-bound vocabulary check.
+Three other changes matter to readers outside that field-bound vocabulary check.
 
 | Reader | New input | Upgrade |
 | --- | --- | --- |
 | Identity score consumers (RM757) | One `covariate=constant` row beside local locus terms | Use `just-prs>=0.12.9`. Version 0.12.8 and earlier refuse the entire module. The 0.15 compiler refuses the spec. |
+| Score reference consumers (RM732) | `multi` in `score_references.csv` and its parquets, column `ancestry`, for a pooled cohort | Accept it, and match it to no single ancestry. A 0.15 model refuses the row. An empty cell is unstated, and in an older module may also be a pooled cohort. |
 | Compiler result consumers (RM768) | `logo_unreadable` in `VALID_ERROR_CODES` | Accept the new refusal in `errors_summary`. It never appears in a manifest. |
 
 ### New public names and fields
@@ -104,9 +108,11 @@ replays, so a consumer no longer clears a filled `ref` by hand (RM746).
 
 `just_dna_compiler.compiler.table_checks.SILENT_PAIR_PHRASE` is the sentence RM750 adds to two warnings.
 
-**RM761.** Format adds `ancestry_panel.AncestryMarkerRow`, `AncestryGroupRow` and `AncestryParameterRow`.
-The compiler accepts `ancestry_markers.csv` with `ancestry_groups.csv` and optional
-`ancestry_parameters.csv`. Each yields a parquet of the same stem. The compiler's
+**RM761 and RM762.** Format adds `ancestry_panel.AncestryMarkerRow`, `AncestryGroupRow` (including
+optional `source_group`), `AncestryParameterRow`, `AncestryLoadingRow`, `AncestryAxisRow` and
+`AncestryPersonRow`. The compiler accepts `ancestry_markers.csv` with `ancestry_groups.csv`,
+or `ancestry_loadings.csv` with `ancestry_axes.csv`, `ancestry_people.csv` and groups.
+A combined panel can omit people. Both halves can use `ancestry_parameters.csv`. Each yields a parquet of the same stem. The compiler's
 `subjects.names_module_sites(model)` excludes reference sites from subject discovery.
 See the [compiler refusal catalogue](COMPILER.md#error-codes-014-rm378) for the new `ancestry_` codes.
 
@@ -127,6 +133,13 @@ See the [compiler refusal catalogue](COMPILER.md#error-codes-014-rm378) for the 
   non-commercial declaration. The Python equivalent is `draft_gene(..., definitions=False)` or
   `definitions=True`. Omit the choice to retain the previous behaviour.
 
+- **RM747.** New `resolution.csv` verdicts bind every supplied ALT in `judged_coordinate`, including
+  spelled insertions, deletions and substitutions. Reordering the list keeps the verdict. A changed
+  list leaves a coordinate disagreement without that verdict and `strict` refuses it. A pre-0.16
+  coordinate-only key still works for a spelled row. Ordinary enrichment preserves it.
+- **RM751.** `sv_extents.csv` can describe a symbolic `haplotypes.csv` allele. The existing range,
+  chromosome and duplicate checks now include those rows. `sv_extent_describes_nothing` names
+  both tables. The parquet columns and `sv_call_verdict` are unchanged.
 - **RM748.** `spec_tables` raises `SpecError` where `module_spec.yaml` is missing, unreadable or invalid, as `content_signature` has since
   0.15. It used to return rows read under GRCh38 with no defaults folded. `SpecError` is a `ValueError`, so a caller that already
   catches that for a bad table needs no change.
@@ -173,12 +186,18 @@ A previously unique positional fill can become ambiguous. Check the
 
 ## 2. Per-consumer check / change lists
 
+- **Publishers (RM747)** should upgrade the compiler before refreshing verdicts with the 0.16
+  enricher. A 0.15 compiler cannot recognize a spelled ALT in the key and may refuse a strict build.
+  Run `enrich --rederive` to refresh old verdicts or after an ALT edit. A fresh answer can still disagree.
+- **Structural call readers (RM751)** can join `sv_extents.parquet` to `haplotypes.parquet` by
+  non-null `variant_key` and case-folded `allele`. Several definitions can share one extent.
 - Report readers can display `heritability.parquet` and `condition_facts.parquet` by section.
   Respect the source unit and show numbers only for `estimated`, including zero. A `condition_facts` row whose `interval` is
   `reported_range` can have no `value`: draw its two ends, never a midpoint.
 
-- **Discovery and registry readers (RM761)** should accept `ancestry_markers.parquet` as a lead table
-  even when the module has nothing to report about a person's variants. Join lists by population index.
+- **Discovery and registry readers (RM761 and RM762)** should accept either `ancestry_markers.parquet` or
+  `ancestry_loadings.parquet` as a lead table even when the module has nothing to report about a
+  person's variants. Join marker lists by population index and PCA lists by axis index.
 - Manifest readers should upgrade format before reading the new warning code (RM741).
   Publishers should check the species and remove stale human rows before distributing an animal module.
 - Enricher callers should handle `SpeciesDeclarationError` for contradictory declarations (RM742)

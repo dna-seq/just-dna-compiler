@@ -633,8 +633,18 @@ VALID_HERITABILITY_KINDS: frozenset[str] = frozenset(
     {"twin_or_family", "common_variants", "share_of_heritable", "one_region"}
 )
 VALID_TRAIT_MATCHES: frozenset[str] = frozenset({"same", "close", "broader", "narrower"})
+# The shares differ by the time they cover: now, a stated period, ever, between two ages. The rest are ages
+# (`trait_facts.CONDITION_AGE_KINDS`).
 VALID_CONDITION_KINDS: frozenset[str] = frozenset(
-    {"prevalence", "ever_had", "cumulative_incidence", "age_at_first_record", "age_at_onset"}
+    {
+        "prevalence",
+        "period_prevalence",
+        "ever_had",
+        "cumulative_incidence",
+        "age_at_first_record",
+        "age_at_diagnosis",
+        "age_at_onset",
+    }
 )
 VALID_CONDITION_STATISTICS: frozenset[str] = frozenset({"median", "mean"})
 VALID_CONDITION_UNITS: frozenset[str] = frozenset({"percent", "per_1000", "per_10000", "per_100000", "years"})
@@ -1884,7 +1894,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "trait_category_unused",  # no annotation row uses the report section
         "condition_source_terms_unknown",  # no commercial verdict for a named condition source
         # ── structural-variant extents (sv_extents.csv, 0.15, RM688) ──
-        "sv_extent_describes_nothing",  # an extent row whose allele no variants.csv row carries at that variant
+        "sv_extent_describes_nothing",  # an extent row whose allele no variant or haplotype row carries at that variant
         # ── keys (RM543, D9) ──
         "duplicate_row_by_spelling",  # two rows of a pre-0.8 table that are one key spelled two ways; refused at 1.0
         # ── verification and closure ──
@@ -2014,10 +2024,17 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "ancestry_list_length",
         "ancestry_half_known_count",
         "ancestry_count_above_number",
-        "ancestry_number_above_sample",
+        "ancestry_number_above_people",
         "ancestry_repeated_position",
         "ancestry_markers_missing",
         "ancestry_groups_missing",
+        "ancestry_axes_missing",
+        "ancestry_loadings_missing",
+        "ancestry_population_missing",
+        "ancestry_singular_value_missing",
+        "ancestry_alleles_disagree",
+        "ancestry_axis_not_unit",
+        "ancestry_source_group_partial",
         "ancestry_index_gap",
         "ancestry_population_repeated",
         # ── structural-variant extents (sv_extents.csv, 0.15, RM688) ──

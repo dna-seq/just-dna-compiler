@@ -5,6 +5,8 @@ MSH2 deletion rs1667266283 at 2:47475521. The extent rows describe it; the funct
 the model's own refusals, are `schema/tests/test_sv_extents.py`.
 """
 
+import csv
+import shutil
 from pathlib import Path
 
 import polars as pl
@@ -115,6 +117,7 @@ def test_an_extent_for_an_allele_no_variant_row_carries_is_warned_in_both_comman
     assert validation.valid and compiled.success, compiled.errors
     found = [w for w in validation.warnings if "describe nothing the module matches" in w]
     assert len(found) == 1 and "2:47475521 <DEL:500>" in found[0]
+    assert "variants.csv" in found[0] and "haplotypes.csv" in found[0]
     assert [w for w in compiled.warnings if "describe nothing the module matches" in w] == found
 
 
@@ -303,3 +306,95 @@ def test_a_lone_chrom_is_refused_only_when_it_is_no_chromosome_of_the_variant_it
     assert "(2, X)" in errors[0] and warnings == []
     unplaced = _variant(genotype="<DEL:926>/G", effect_allele="<DEL:926>")
     assert check_sv_extents([contradicting], [unplaced]) == ([], [])
+
+
+def test_haplotypes_share_one_deletion_extent_and_reverse_it(tmp_path: Path) -> None:
+    source = Path(__file__).resolve().parents[2] / "reference_examples" / "cyp2d6_structural"
+    spec = shutil.copytree(source, tmp_path / "spec")
+    # The example mentions *5 but supplies only the duplication's span. Mirror that span for this test.
+    with (spec / "variants.csv").open() as stream:
+        dup = next(row for row in csv.DictReader(stream) if row["alts"].startswith("<DUP:"))
+    allele = dup["alts"].replace("DUP", "DEL")
+    site = f"{dup['chrom']},{dup['start']}"
+    (spec / "haplotypes.csv").write_text(
+        "haplotype_name,chrom,start,ref,allele,gene\n"
+        + "".join(f"{star},{site},{dup['ref']},{allele},{dup['gene']}\n" for star in ("*5", "*5.001"))
+    )
+    (spec / "sv_extents.csv").write_text(_EXTENT_HEADER + f",chr{site},{allele.lower()},,,,,true\n")
+    validation = validate_spec(spec)
+    result = compile_module(spec, tmp_path / "out")
+    assert validation.valid and result.success, (validation.errors, result.errors)
+    assert not [w for w in validation.warnings + result.warnings if "describe nothing" in w]
+    hap = pl.read_parquet(tmp_path / "out" / "haplotypes.parquet")
+    extent = pl.read_parquet(tmp_path / "out" / SV_EXTENTS_PARQUET)
+    assert (
+        extent.select("variant_key", "variant_chrom", "variant_start").rows()
+        == hap.select("variant_key", "chrom", "start").unique().rows()
+    )
+    assert extent["variant_key"][0] is not None
+    back = reverse_module(tmp_path / "out", tmp_path / "back")
+    assert content_signature(spec) == content_signature(back)
+    second = compile_module(back, tmp_path / "again")
+    assert second.success and second.manifest.artifact.digest == result.manifest.artifact.digest
+
+
+def _placed_haplotype(tmp_path: Path, extents: str) -> Path:
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_SPEC_YAML)
+    (spec / "haplotypes.csv").write_text("haplotype_name,rsid,allele,gene\n*5,rs1667266283,<DEL:926>,MSH2\n")
+    (spec / "resolution.csv").write_text(
+        "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status\n"
+        "rs1667266283,rs1667266283,2,47475521,G,<DEL:926>,GRCh38,0,cache,resolved\n"
+    )
+    (spec / "sv_extents.csv").write_text(_EXTENT_HEADER + extents)
+    return spec
+
+
+def test_haplotype_extent_uses_the_filled_place_but_only_the_defining_allele(tmp_path: Path) -> None:
+    spec = _placed_haplotype(tmp_path, "," + _BY_POSITION)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert compiled.success, compiled.errors
+    assert not [w for w in compiled.warnings if "describe nothing" in w]
+    frame = pl.read_parquet(tmp_path / "out" / SV_EXTENTS_PARQUET)
+    assert frame.select("variant_key", "variant_chrom", "variant_start").rows() == [
+        ("rs1667266283", "2", 47475521)
+    ]
+    back = reverse_module(tmp_path / "out", tmp_path / "back")
+    assert (back / "sv_extents.csv").read_text() == (spec / "sv_extents.csv").read_text()
+    assert content_signature(spec) == content_signature(back)
+    assert (
+        compile_module(back, tmp_path / "again").manifest.artifact.digest == compiled.manifest.artifact.digest
+    )
+    (spec / "haplotypes.csv").write_text("haplotype_name,rsid,allele,gene\n*1,rs1667266283,G,MSH2\n")
+    assert any("describe nothing" in w for w in validate_spec(spec).warnings)
+
+
+@pytest.mark.parametrize(
+    ("extents", "code"),
+    [
+        ("rs1667266283,,,<DEL:926>,1,2,,,\n", "sv_extent_start_outside_range"),
+        ("rs1667266283,,995,<DEL:926>,,,,,true\n", "sv_extent_start_contradicts_variant"),
+        ("rs1667266283,7,,<DEL:926>,,,,,true\n", "sv_extent_chrom_contradicts_variant"),
+        ("rs1667266283,,,<DEL:926>,,,,,false\n," + _BY_POSITION, "duplicate_row_key"),
+    ],
+)
+def test_haplotype_extent_checks_after_resolution(tmp_path: Path, extents: str, code: str) -> None:
+    spec = _placed_haplotype(tmp_path, extents)
+    checked = validate_spec(spec)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert set(checked.errors_summary) == set(compiled.errors_summary) == {code}, checked.errors
+
+
+@pytest.mark.parametrize("rsid", ["rs1667266283", ""])
+def test_extent_in_both_tables_requires_one_unambiguous_key(tmp_path: Path, rsid: str) -> None:
+    spec = _spec(tmp_path / "spec", "," + _BY_POSITION)
+    (spec / "haplotypes.csv").write_text(
+        f"haplotype_name,rsid,chrom,start,ref,allele,gene\n*5,{rsid},2,47475521,G,<DEL:926>,MSH2\n"
+    )
+    result = compile_module(spec, tmp_path / "out")
+    assert result.success, result.errors
+    assert not [w for w in result.warnings if "describe nothing" in w]
+    row = pl.read_parquet(tmp_path / "out" / SV_EXTENTS_PARQUET).row(0, named=True)
+    expected = (rsid, "2", 47475521) if rsid else (None, None, None)
+    assert (row["variant_key"], row["variant_chrom"], row["variant_start"]) == expected

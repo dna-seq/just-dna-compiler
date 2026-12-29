@@ -76,7 +76,7 @@ that order explicit. This is an authored table at full price (Principle 9), but 
 | `population` | yes, unique | the token (`africa_west`), the same column as in `frequencies.csv` |
 | `source_label` | yes | the source's own spelling (`Africa (West)`), verbatim |
 | `ancestry` | no | one of the five in `VALID_SUPERPOPULATIONS`; empty where none fits |
-| `source_group` | no | the source's own broader label, verbatim (`MID`); § 5 says why |
+| `source_group` | on all rows or none | the source's own broader label, verbatim (`MID`); § 5 says why |
 | `n_people` | no | people the group's numbers were counted on; empty where the source does not say |
 
 - **`population_index` is a column, not the row order, and that is a correctness point.** `content_signature` sorts rows before
@@ -160,6 +160,11 @@ optional tables, read against just-vcf's layout and its two real panels, `1000g`
 
 - **A person's position on an axis is `axis_values` times that axis's `singular_value`.** The table holds the vector, not the product, because
   just-vcf recomputes the axes on the sites a genome was read at and needs the vector for it.
+- **With people present, both lists are unit vectors, and the compile checks it** (asked by just-vcf, 2026-12-29). `loadings` and `axis_values` are
+  then the two factors of one decomposition, so on each axis the squares sum to 1 over all sites, and to 1 over all people. A module where either
+  sum is off by more than 1e-6 on any axis is refused: a table that lost rows, or was scaled otherwise, would place people wrongly with no
+  error. just-vcf measured 1 within 4e-15 on all 40 axes of both real panels; the tolerance is chosen, not measured. An average site carries
+  about 2e-5 of the sum in `1000g`, so losing one shows, though a site with almost no loading can go unseen. Loadings without people are not held to it.
 - **What each table needs.** Loadings and axes need each other. People need loadings, a groups table and a `singular_value` on every axis.
   Loadings need people or `ancestry_markers.csv`: with neither, no known method can use them. `ancestry_groups.csv` now needs markers or
   people, and `ancestry_parameters.csv` needs markers or loadings (§ 3 said markers for both).
@@ -172,6 +177,7 @@ optional tables, read against just-vcf's layout and its two real panels, `1000g`
 **One column added to `ancestry_groups.csv` (§ 3): `source_group`**, optional: the source's own broader label, verbatim (`MID`, `CSA`). just-vcf votes
 on the broad label by default, and `hgdp_1kg` has six of them. Four of its populations, 157 people, are `MID`, which `ancestry` cannot hold: empty
 there says only "none of the five", so a reader could no longer name the group those people form. `ancestry` stays the fold onto our five.
+It is stated for every group of a panel or for none, else the module is refused: a vote over a half-filled column has no meaning.
 
 **Size.** *Measured* with the real `1000g` panel: 53,526 sites and 40 axes take 19 s of CPU, 0.6 GB at the peak, CSV 50 MB, parquet 22 MB
 (the lists stored as text). The people are small beside it: just-prs's own file for them is 0.8 MB.
@@ -190,8 +196,11 @@ use, person rows included, and stand in `sources.csv`. The tests use made-up peo
   No licence is named and commercial use is not mentioned: attribution, and unknown terms that warn.
 - **The PGS Catalog's processed panels, read 2026-12-29.** The [README beside them](http://ftp.ebi.ac.uk/pub/databases/spot/pgs/resources/README) states no terms, so
   EMBL-EBI's apply.
-- **So both real panels may be published as modules** with those rows in `sources.csv`. AADR's present-day people, just-vcf's third panel,
-  are not read; a module of them waits for that.
+- **So both real panels may be published as modules** with those rows in `sources.csv`.
+- **AADR, read 2026-12-29** (just-vcf's third panel takes its present-day people). The [DOI's record](https://api.datacite.org/dois/10.7910/DVN/FFIDCW) for version 14.0, its v66.p1, says
+  CC0 1.0 and open access, so commercial use is allowed. It asks for two citations, the release and its paper (PMID 38341426), and for the papers that first
+  reported the people used, listed in its `anno` file. Read from the DOI's record and the paper, neither of which names a limit on the present-day
+  people; the Dataverse page itself did not answer that day, so whoever builds the module reads its terms tab and `anno` file first.
 
 ## 6. Size, and what stays a file
 
@@ -220,7 +229,7 @@ groups, or 50,000 by 40 axes. Nothing larger was run, so nothing larger is promi
 **Tests.** Compile, reverse and recompile with the lists, their empty members and row order kept; both shapes; a wrong
 list length, both shapes at once, a half-known count, a count above its number, a number above twice `n_people`, a second `alt` at a
 position, a parameter stated twice, a gap in `population_index` and a missing groups table each refused; two groups swapped
-moves the signature; for § 5, each missing partner table, a wrong list length, an empty or non-finite member, a `std` of 0, a person listed twice, a
+moves the signature; for § 5, each missing partner table, a wrong list length, an empty or non-finite member, a `std` of 0, a squared sum that is not 1 (a lost site, a lost person, a rescaled axis), a `source_group` on some groups only, a person listed twice, a
 population not in the groups table and a position whose alleles differ between the two site tables each refused; the enricher's subject list of a panel module is empty; every existing example compiles to the same
 bytes.
 
@@ -280,8 +289,8 @@ One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`,
 |---|---|---|
 | `trait_efo_id` | no | the ontology id or ids of the condition the figure is shown for, spelled and checked as in `variants.csv`; not in the key |
 | `trait_match` | with `trait` | closed: `same`, `close`, `broader`, `narrower`: how the source's condition compares with the section's |
-| `kind` | yes | closed: `prevalence` (have it now), `ever_had` (have ever had it), `cumulative_incidence` (get it between two ages), `age_at_first_record` (first seen in the source's records), `age_at_onset` (when it began) |
-| `statistic` | with either age kind, and only then | closed: `median`, `mean` |
+| `kind` | yes | closed: `prevalence` (have it now), `period_prevalence` (have it on record within a stated period), `ever_had` (have ever had it), `cumulative_incidence` (get it between two ages), `age_at_first_record` (first seen in the source's records), `age_at_diagnosis` (a study states the age at diagnosis), `age_at_onset` (when it began) |
+| `statistic` | with an age kind, and only then | closed: `median`, `mean` |
 | `sex` | no | `male` or `female`; empty means the figure is not split by sex |
 | `age_min`, `age_max` | no | as in `studies.csv`. For `cumulative_incidence`, the ages between which people get it |
 | `value`, `unit` | with a figure | `unit` closed: `percent`, `per_1000`, `per_10000`, `per_100000`, `years`; `years` for an age and never otherwise. `value` may be empty only beside a `reported_range` |
@@ -294,8 +303,8 @@ One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`,
   age 50 to the end of life" is `age_min` 50: the curators' file has all three *(data)*.
 - **`trait_match` is there because the file needs it** *(data)*: of 26 English figures 9 are not for the same condition
   ("any dementia" beside Alzheimer's, "heart attack" beside coronary disease). Drawn without it, they mislead.
-- **`statistic` is there because two sources differ**: the English ages are medians, and the Finnish ones look like means, which the curators
-  should confirm. One column for both would put two quantities on one axis.
+- **`statistic` is there because sources differ**: the English and Finnish ages are medians, and two papers in the curators' file give a
+  mean age at diagnosis. One column for both would put two quantities on one axis.
 - **`interval` says what the range means**: the spread between people and the doubt about an estimate are two things.
 - **"Whom it applies to" needs no column.** Prostate cancer in women is one row: `sex` `female`, `status`
   `not_applicable`. A statement about anatomy rather than sex has no example in the file, and is left out.
@@ -316,8 +325,8 @@ One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`,
   meaning they have. `status` has its own closed members on every table that has one.
 - **The readers**: just-dna-lite's report for heritability and its cohort report for the condition figures; the curators write both.
 
-**Open, asked of the curators through correspondence, neither holding the build:** whether England's "on record" is
-`prevalence` or `ever_had` in their reading, and whether the Finnish ages are means.
+**Both questions to the curators are answered** by their README (just-dna-curation at 7a922106): England's "on record" is a period
+prevalence, a kind of its own (the last revision below), and the Finnish ages are medians.
 
 **Tests.** A subset of the curators' rows whose sources permit it, through compile, reverse and recompile. For heritability: a
 point, a range and a limit; a range with a `bound` refused; each absence without a figure; three traits in one section kept
@@ -356,6 +365,18 @@ above already carry the changes:
   source (PMID 26487293) gives 4.2 % at ages 24 to 39 and 19.6 % at 20 to 59, so it is two rows with their ages.
 - **The rest is parked**, until a reader wants to draw one or the curators ask for it: an approximate age limit, the average age of the
   people who have a condition, a peak age, a ratio between the sexes. A `note` carries them, and each can be added later.
+
+**Revised 2026-12-29 for the curators' larger file** (just-dna-curation at 7a922106: 338 conditions, 9,402 figures). Two kinds are added in 0.16,
+before the vocabulary is published, since a member added later is one that an older reader refuses:
+
+- **`period_prevalence`**, 3,919 of the figures. England's paper counts people with the condition on record between April 2010 and March 2015.
+  That is neither "have it now" nor "have ever had it", and the curators' README says the measures are never to be mixed. The author names the
+  period in `population` ("England, NHS, 2010 to 2015"); a column for it waits for one source that gives two periods for the same people.
+- **`age_at_diagnosis`**, 4 figures from four papers. The revision for S289 left it out until a row needs it, and these do. A register's first record can
+  come years after a diagnosis, so the two stay apart. It needs a `statistic` and `years`, as the other ages do.
+- **`ever_recorded` gets no kind**: its 3 figures are `ever_had`. The kinds differ by the time they cover (now, a period, ever). That the
+  figure comes from records is how it was counted, and `note` says so.
+- **`unclear` gets no `trait_match`**: the curators use it for one condition (ADHD, 27 figures) and say not to show it, so those rows stay out.
 
 **Refused:** one table for both, since most columns of the second mean nothing in the first; a wide row per condition, where
 a new kind of figure needs a new column; a boolean `suppressed`, which has no unknown.

@@ -607,13 +607,6 @@ def compile_module(
         if w not in all_warnings
     )
 
-    # The extent rows against the variant rows they describe, now that an rsID-named row has its place.
-    # The pre-flight asks the same function over its resolved rows, so the sentences dedupe on the message.
-    sv_errors, sv_warnings = check_sv_extents(extent_rows, variants)
-    all_warnings.extend(w for w in sv_warnings if w not in all_warnings)
-    if sv_errors:
-        return CompilationResult(success=False, errors=sv_errors, warnings=all_warnings)
-
     # Outcome axis (orthogonal to the requested `resolution_mode` policy, Principle 5): did every
     # in-scope variant resolve to a genomic position? Vacuously true for a table-kind-only module —
     # which is why the denominator travels beside it into the manifest (RM44). Both come from the same
@@ -701,6 +694,14 @@ def compile_module(
     # The count must describe the same post-fill rows as the pre-flight's copy (RM596).
     haplotypes = _model_rows(kind_rows.get("haplotypes.csv", []), HaplotypeRow)
     diplotypes = _model_rows(kind_rows.get("diplotypes.csv", []), DiplotypeRow)
+
+    # The extent rows against the variant and haplotype rows they describe, now that an rsID-named row has its place.
+    # The pre-flight asks the same function over its resolved rows, so the sentences dedupe on the message.
+    sv_errors, sv_warnings = check_sv_extents(extent_rows, variants, haplotypes=haplotypes)
+    all_warnings.extend(w for w in sv_warnings if w not in all_warnings)
+    if sv_errors:
+        return CompilationResult(success=False, errors=sv_errors, warnings=all_warnings)
+
     # One computation behind the phase warnings and `compilation.diplotype_ambiguities` (RM266).
     ambiguities = _diplotype_ambiguities(
         haplotypes, diplotypes, open_sites=_open_sites_after_fill(kind_rows, refused), warnings=all_warnings
@@ -1157,7 +1158,7 @@ def compile_module(
     # The structural-variant extent table (0.15, RM688): authored cells verbatim for `reverse_module`, and
     # the key and place of the variant row each extent describes.
     if extent_rows:
-        extent_df = sv_extent_frame(extent_rows, variants, module_name)
+        extent_df = sv_extent_frame(extent_rows, variants, module_name, haplotypes=haplotypes)
         extent_df.write_parquet(output_dir / SV_EXTENTS_PARQUET, compression=compression)
         table_rows[SV_EXTENTS_PARQUET] = extent_df.height
     for trait_table in _TRAIT_TABLES:

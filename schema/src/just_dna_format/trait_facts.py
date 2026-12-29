@@ -134,6 +134,9 @@ class HeritabilityRow(_TraitFact):
         return self
 
 
+#: The kinds of `VALID_CONDITION_KINDS` that are an age: each needs `statistic` and `years`, and no other kind takes them.
+CONDITION_AGE_KINDS: frozenset[str] = frozenset({"age_at_first_record", "age_at_diagnosis", "age_at_onset"})
+
 #: What a full share is on each scale. `years` has no ceiling.
 _FULL_SHARE: dict[str, float] = {"percent": 100, "per_1000": 1000, "per_10000": 10000, "per_100000": 100000}
 
@@ -174,7 +177,7 @@ class ConditionFactRow(_TraitFact):
     )
     kind: str = Field(
         json_schema_extra={**since("0.16.0"), **vocabulary("condition_kind", VALID_CONDITION_KINDS)},
-        description="What the figure measures. First record and onset differ.",
+        description="What the figure measures. First record, diagnosis and onset differ, and so do now, a period and ever.",
     )
     statistic: str | None = Field(
         None,
@@ -285,7 +288,7 @@ class ConditionFactRow(_TraitFact):
         self._check_figure(present, "value, or both ends of a reported_range")
         if self.unit is not None and not present:
             raise ValueError("a unit needs a value or a reported_range to scale")
-        age = self.kind in {"age_at_first_record", "age_at_onset"}
+        age = self.kind in CONDITION_AGE_KINDS
         if age != (self.statistic is not None):
             raise ValueError("statistic is required for an age kind and forbidden for other kinds")
         if self.age_min is not None and self.age_max is not None and self.age_min > self.age_max:

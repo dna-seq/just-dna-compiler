@@ -229,9 +229,9 @@ statistics for its ancestry and cohort together so the consumer can place a comp
 scale. Keep a mean with its SD and check that quantiles rise or stay level as their probabilities increase.
 The paper’s mean and quantiles already include the starting value. It leaves the SD unchanged.
 The table can accompany a local or bound identity model. A distribution alone cannot lead a module.
-An empty `ancestry` means the reference population is not stated as one superpopulation. That covers a
-pooled, multi-ancestry cohort and an unstated one alike, and nothing in the row tells them apart; `cohort` names
-the population. A reader must not read an empty cell as matching any sample's ancestry.
+Write `multi` in `ancestry` for a cohort pooled over several superpopulations (since 0.16); `cohort` names it.
+An empty `ancestry` means the ancestry of the reference population is unstated. In a module written before 0.16 it can also be
+a pooled cohort, which had no member then. A reader must not read `multi` or an empty cell as matching any one person's ancestry.
 For a model with a placed X, Y or mitochondrial term, 0.12 lacks the sex and dosage coding needed to
 interpret its published distribution.
 
@@ -490,7 +490,9 @@ human study behind it, never here.
 
 ## sv_extents.csv
 
-**One row is one structural allele of a `variants.csv` row, and how exactly its paper placed it.** The row
+**One row describes how precisely a paper placed one structural allele.** The allele can appear in
+`variants.csv` or define a haplotype in `haplotypes.csv` (0.16, RM751). Several star alleles carrying
+the same deletion at the same site share one extent. The row
 names its variant as `variants.csv` does (`rsid`, or `chrom` with `start`) and the allele by its token with
 its length, `<DEL:1500>`. Variant and allele are the key: a row with `alts=<DEL:5>,<DUP:9>` has two
 extents, and two deletions of different lengths at one position are two rows. A row that states nothing
@@ -509,11 +511,11 @@ And a module-level tolerance would let one row mean two things in two modules, s
 default rule (SCHEMAS.md, *When a sample's structural call is the row's allele*) and this table is where a
 paper's own precision overrides it.
 
-**The symptom when it is wrong.** An extent row whose allele no `variants.csv` row carries at that variant
+**The symptom when it is wrong.** An extent row whose allele neither table carries at that variant
 describes nothing the module matches, and draws `sv_extent_describes_nothing`: usually the length in the
-token differs from the variant row's `alts` (`<DEL:1500>` against `<DEL:1550>`), or the row names the
-padding base one off. The parquet beside it carries the described row's `variant_key` and place, empty when
-none or several rows match, so an empty `variant_key` there is the same finding read off the artifact.
+token differs from the variant's `alts` or the haplotype's `allele` (`<DEL:1500>` against `<DEL:1550>`),
+or the row names the padding base one off. The parquet carries the described site's `variant_key` and
+place. They also stay empty when matching rows disagree on the key or place.
 
 ## heritability.csv
 
@@ -543,13 +545,31 @@ observations onto other populations. Check the reference against the assembly be
 
 One row identifies the population at a particular offset in every marker list. Reordering rows is safe.
 Reassigning indices without moving the values in the marker lists relabels the evidence. Keep a source's
-label even when the group fits none of the broad ancestry categories.
+label even when the group fits none of the broad ancestry categories. Reference people join by the
+population token. Keep the source’s broader grouping separately so that a reader can recover it.
 
 ## ancestry_parameters.csv
 
 Record each number fitted or chosen for this panel together with the method that uses it. A temperature
 fitted on another panel can give a different answer even when both panels have the same populations.
 Settings intrinsic to the method stay in the reader.
+
+## ancestry_loadings.csv
+
+Each site contributes one loading per principal component. Check which allele the source counted
+before copying the centring and scaling values. Reversing that choice can change the projection
+even when the position matches a marker.
+
+## ancestry_axes.csv
+
+An axis gives the same list position its meaning across all sites and reference people. Keep the
+published order in the index. A reader needs the singular value to recover a person's position.
+
+## ancestry_people.csv
+
+Each row describes one published reference person. Keep the singular vector entries so a reader
+can recompute the axes on the sites available to it. Storing only the final coordinates would
+lose that information. Check the source's terms for this use before publishing.
 
 ## licensing.csv
 

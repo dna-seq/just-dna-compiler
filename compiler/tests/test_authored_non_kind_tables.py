@@ -157,6 +157,12 @@ def _module_with_every_registry_table(spec: Path) -> Path:
     (spec / "ancestry_markers.csv").write_text(
         "chrom,start,ref,alt,allele_frequencies\n16,23603657,AC,A,0.5\n"
     )
+    (spec / "ancestry_loadings.csv").write_text(
+        "chrom,start,ref,alt,mean,std,loadings\n16,23603657,AC,A,1,1,1\n"
+    )
+    (spec / "ancestry_axes.csv").write_text("axis_index,singular_value\n1,2\n")
+    # Invented reference person.
+    (spec / "ancestry_people.csv").write_text("person_id,population,axis_values\nMadeUp,afr,1\n")
     (spec / "ancestry_groups.csv").write_text("population_index,population,source_label\n1,afr,African\n")
     (spec / "ancestry_parameters.csv").write_text("method,parameter,value,basis\nvote,temperature,1,chosen\n")
     return spec
