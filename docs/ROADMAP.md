@@ -2141,7 +2141,7 @@ of `compare_placements` shares, so it gets its own measurement over the whole sn
 
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
-**Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in 0.16, only by wrapping sources others publish (D38)** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
+**Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in a later even minor, read again at 0.18's scoping, only by wrapping sources others publish (D38); it left 0.16 on 2026-12-30 by its stated default** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
 
 **What happens on 0.14 as built.** RM667's `pass_species` refuses the human-only sources (dbSNP, ClinVar, gnomAD, the
 GWAS Catalog, PharmGKB and the rest) for a module stating another species, and only the literature pass runs. That is
@@ -2238,8 +2238,8 @@ both CLI commands print the link and stop saying "resolution unchanged" when it 
 `EnsemblSpeciesRetired`) and joins the rosters. No new `source` member: it is the same service as the
 human live link, and the row's `genome_build` names the species.
 
-**Residuals** RM683 (its own parts, no new id). These are RM683's own, with no new id. (1) **0.16, after a probe of their files and
-terms**: OMIA, EVA's files, MGI and Animal QTLdb. (2) The compiler's table fill is GRCh38-bound
+**Residuals** RM683 (its own parts, no new id). These are RM683's own, with no new id. (1) **A later even minor, after a probe of their files and
+terms, EVA asked only for an rsID Ensembl does not list**: OMIA, EVA's files, MGI and Animal QTLdb. (2) The compiler's table fill is GRCh38-bound
 (`resolution_skipped_cross_build`), so a compile of an enriched animal module warns and leaves the
 placed rsIDs unfilled. The rows are recorded for when the fill reads another build. (3) Pairs (an
 authored rsID and coordinate) are not compared with Ensembl's placement, and a coordinate-only row gets

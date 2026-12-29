@@ -8,7 +8,7 @@ and opens the next one with what is left. Opened at the 0.15.0 cut (2026-12-27) 
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.16** (the even minor after 0.15) | features | Placed in 0.16 as RM_TOC records each: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 (only by wrapping sources others publish, D38), RM731, RM732 part 2; 0.15's review rounds' placements, RM741 to RM746, RM747's insertion half, RM748, RM750, and RM755, RM723's residual (the pm, 2026-12-26 and 2026-12-27; the rounds are in [history/ROADMAP_0_15.md](history/ROADMAP_0_15.md)). RM751's `haplotypes.csv` half and RM752's part 2, a match threshold of 0.6 for duplications (both RM688's residuals, sized by the pm 2026-12-27; RM751's copy-number half is parked with RM65, RM752's trial is in, [probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md), and its fixtures are a patch). RM757, a constant on an additive score model (sized by the pm 2026-12-28; just-prs's reader ships before any module uses it). RM763, facts about a condition, designed with RM648, and RM764, a warning for a logo that is not an image (both sized by the pm 2026-12-28). RM767, supplements read from PMC's open store, and with it RM670, now a reader for Word files alone (both measured 2026-12-28). RM768, an unreadable logo refused by both commands, and RM770, a workbook's XML read as safely as a Word file's (residuals of 0.16's first wave, sized by the pm 2026-12-29). RM771's first two parts, two units and a range without a middle value; the rest of it parked (sized by the pm 2026-12-29). Two more kinds of condition figure, `period_prevalence` and `age_at_diagnosis`, a residual of RM763 (sized by the pm 2026-12-29). RM774, supplements read inside one level of archive (sized by the pm 2026-12-29). **The ancestry half (D42): RM761**, an ancestry panel as a module, read by just-vcf 0.4.0 (out at the cut if that scope has not taken it), and **RM762**, its PCA half with the reference people, decided 2026-12-29 (D43); design in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) |
+| **0.16** (the even minor after 0.15) | features | Placed in 0.16 as RM_TOC records each: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM731, RM732 part 2; 0.15's review rounds' placements, RM741 to RM746, RM747's insertion half, RM748, RM750, and RM755, RM723's residual (the pm, 2026-12-26 and 2026-12-27; the rounds are in [history/ROADMAP_0_15.md](history/ROADMAP_0_15.md)). RM751's `haplotypes.csv` half and RM752's part 2, a match threshold of 0.6 for duplications (both RM688's residuals, sized by the pm 2026-12-27; RM751's copy-number half is parked with RM65, RM752's trial is in, [probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md), and its fixtures are a patch). RM757, a constant on an additive score model (sized by the pm 2026-12-28; just-prs's reader ships before any module uses it). RM763, facts about a condition, designed with RM648, and RM764, a warning for a logo that is not an image (both sized by the pm 2026-12-28). RM767, supplements read from PMC's open store, and with it RM670, now a reader for Word files alone (both measured 2026-12-28). RM768, an unreadable logo refused by both commands, and RM770, a workbook's XML read as safely as a Word file's (residuals of 0.16's first wave, sized by the pm 2026-12-29). RM771's first two parts, two units and a range without a middle value; the rest of it parked (sized by the pm 2026-12-29). Two more kinds of condition figure, `period_prevalence` and `age_at_diagnosis`, a residual of RM763 (sized by the pm 2026-12-29). RM774, supplements read inside one level of archive (sized by the pm 2026-12-29). **The ancestry half (D42): RM761**, an ancestry panel as a module, read by just-vcf 0.4.0 (out at the cut if that scope has not taken it), and **RM762**, its PCA half with the reference people, decided 2026-12-29 (D43); design in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
@@ -35,8 +35,8 @@ it is tables of its own, RM761, and the survey's precondition, `dataset` in `Fre
   was closed with only its first item answered. Default no, 2026-12-31.
 - **Haplogroups**: not asked again. The person's answer to item 1 ("in just-vcf we have a population detector") says what
   "ancestry" meant.
-- **EVA**, RM683 part 2's only candidate source, leaves 0.16 on 2026-12-30 by that question's stated default, unless the
-  person says otherwise. When it is built, it is asked only for an rsID Ensembl does not list, so the two never disagree; that makes it a
+- **EVA**, RM683 part 2's only candidate source, left 0.16 on 2026-12-30 by that question's stated default. It is read
+  again at 0.18's scoping. When it is built, it is asked only for an rsID Ensembl does not list, so the two never disagree; that makes it a
   scheduling matter and no question for the person.
 
 The paragraph below is the
@@ -57,7 +57,7 @@ branch.
 **The build may start (the pm, 2026-12-28).** Every item in the row is decided except these, which are not built yet:
 
 - RM762 is decided (D43, 2026-12-29); designed in PROPOSAL_0_16 § 5, and may be built after RM761, whose groups table it shares.
-- RM683 part 2 waits for the person, with its default on 2026-12-30.
+- RM683 part 2 is not in 0.16: its default applied on 2026-12-30 (EVA, above).
 
 The nine patches placed after 0.15.0 and in neither 0.15.1 nor 0.15.2 (RM733 to RM740, RM749; cut in 0.15.3) were suggested to the lead as
 0.15.3 on `main`, before 0.16 merges much. RM648 and RM763 are designed
