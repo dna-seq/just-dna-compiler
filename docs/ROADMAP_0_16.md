@@ -8,7 +8,7 @@ and opens the next one with what is left. Opened at the 0.15.0 cut (2026-12-27) 
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.16** (the even minor after 0.15) | features | Placed in 0.16 as RM_TOC records each: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 (only by wrapping sources others publish, D38), RM731, RM732 part 2; 0.15's review rounds' placements, RM741 to RM746, RM747's insertion half, RM748, RM750, and RM755, RM723's residual (the pm, 2026-12-26 and 2026-12-27; the rounds are in [history/ROADMAP_0_15.md](history/ROADMAP_0_15.md)). RM751's `haplotypes.csv` half and RM752's part 2, a match threshold of 0.6 for duplications (both RM688's residuals, sized by the pm 2026-12-27; RM751's copy-number half is parked with RM65, RM752's trial is in, [probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md), and its fixtures are a patch). RM757, a constant on an additive score model (sized by the pm 2026-12-28; just-prs's reader ships before any module uses it). RM763, facts about a condition, designed with RM648, and RM764, a warning for a logo that is not an image (both sized by the pm 2026-12-28). RM767, supplements read from PMC's open store, and with it RM670, now a reader for Word files alone (both measured 2026-12-28). **The ancestry half (D42): RM761**, an ancestry panel as a module, read by just-vcf 0.4.0 (out at the cut if that scope has not taken it), and **RM762**, its PCA half, undecided until desk #1402 (default 2026-12-30); design in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) |
+| **0.16** (the even minor after 0.15) | features | Placed in 0.16 as RM_TOC records each: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 (only by wrapping sources others publish, D38), RM731, RM732 part 2; 0.15's review rounds' placements, RM741 to RM746, RM747's insertion half, RM748, RM750, and RM755, RM723's residual (the pm, 2026-12-26 and 2026-12-27; the rounds are in [history/ROADMAP_0_15.md](history/ROADMAP_0_15.md)). RM751's `haplotypes.csv` half and RM752's part 2, a match threshold of 0.6 for duplications (both RM688's residuals, sized by the pm 2026-12-27; RM751's copy-number half is parked with RM65, RM752's trial is in, [probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md), and its fixtures are a patch). RM757, a constant on an additive score model (sized by the pm 2026-12-28; just-prs's reader ships before any module uses it). RM763, facts about a condition, designed with RM648, and RM764, a warning for a logo that is not an image (both sized by the pm 2026-12-28). RM767, supplements read from PMC's open store, and with it RM670, now a reader for Word files alone (both measured 2026-12-28). RM768, an unreadable logo refused by both commands, and RM770, a workbook's XML read as safely as a Word file's (residuals of 0.16's first wave, sized by the pm 2026-12-29). **The ancestry half (D42): RM761**, an ancestry panel as a module, read by just-vcf 0.4.0 (out at the cut if that scope has not taken it), and **RM762**, its PCA half, undecided until desk #1402 (default 2026-12-30); design in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
@@ -61,6 +61,15 @@ branch.
 The nine patches placed after 0.15.0 and in neither 0.15.1 nor 0.15.2 (RM733 to RM740, RM749; cut in 0.15.3) were suggested to the lead as
 0.15.3 on `main`, before 0.16 merges much. RM648 and RM763 are designed
 together in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 8 and may be built. Where an entry leaves a choice open, its recommended candidate is taken.
+
+**The first wave's residuals (the pm, 2026-12-29)**; the entries are in ROADMAP.md on the `0.16` branch:
+
+- **RM768 in 0.16, not a patch.** `provenance.json` has a code for a file that cannot be read and a logo has none, so the refusal needs a
+  new one, `logo_unreadable`. It goes in `ancillary_errors`, beside RM764's check of the logo's first bytes.
+- **RM770 in 0.16.** RM767 makes far more downloaded files reach this reader, and the safe parser is already there. Without it, whether an entity
+  expands depends on whether `defusedxml` happens to be installed.
+- **RM769 parked**, until a module that states another species carries a verification record made while it read as human. An author can
+  do that today, and no published module is of another species. When it unparks, RM741's warning code is reused if it can name a check.
 
 # After 0.10: the methylation minor, undated
 
