@@ -4,40 +4,59 @@ import re
 DECISION_HEAD = re.compile(r"## D([1-9][0-9]*) — (.+) \(([0-9]{4}-[0-9]{2}-[0-9]{2})((?:[;,][^\r\n]*)?\)[ \t]*\r?\n?)")
 
 
-# A fenced block opens on ``` or ~~~ indented up to three spaces, and closes on a run of the same
-# character at least as long carrying no info string. Everything inside is somebody's snippet.
-FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+# Top-level fences also serve the desk when it must close an unfinished example.
+FENCE_RE = re.compile(r" {0,3}(`{3,}(?!.*`)|~{3,})(.*)$")
+LIST_RE = re.compile(r" {0,3}(?:[-+*]|[0-9]{1,9}[.)]) {1,4}")
+LABEL_RE = re.compile(r"(?:\[[ xX]\] +)?(?:[^`~\n:]+: +)?")
+
+
+def fence_blocks(lines: list[str]):
+    """Yield opener, end of content and first line after the block (None for an open document fence).
+    A list ends at dedent or EOF. Its first content column excludes any task box or introductory label.
+    Work in columns throughout, keeping the original lines for edits and diagnostics.
+    """
+    columns = [0]
+    i = 0
+    while i < len(lines):
+        line = lines[i].expandtabs(4)
+        if not line.strip():
+            i += 1
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        while indent < columns[-1]:
+            columns.pop()
+        while marker := LIST_RE.match(line, columns[-1]):
+            columns.append(marker.end())
+        column = columns[-1]
+        start = LABEL_RE.match(line, column).end() if column else 0
+        found = FENCE_RE.match(line, start)
+        opening = i
+        i += 1
+        if not found:
+            continue
+        fence = found[1]
+        while i < len(lines):
+            line = lines[i].expandtabs(4)
+            rest = line.lstrip(" ")
+            depth = len(line) - len(rest)
+            if rest.strip() and depth < column:
+                yield opening, i, i
+                break
+            if depth <= column + 3 and rest.startswith(fence) and not rest.rstrip().strip(fence[0]):
+                yield opening, i, i + 1
+                i += 1
+                break
+            i += 1
+        else:
+            yield opening, i, i if column else None
 
 
 def fenced_lines(lines: list[str]) -> tuple[set[int], int | None]:
-    """(indices sitting inside a fenced code block, index of an unclosed opening fence or None).
-
-    **A `#` at column 1 inside a fence is a comment in a reporter's snippet, not a heading**, and
-    every span in both tools is bounded by headings. Treating one as a boundary truncates the span
-    — which blinds the ledger to the tail of a section and, because `triage-archive.py` shares
-    `BOUNDARY_RE`, cuts a report in half on the way to the history file. That is not hypothetical:
-    a report can spend a release split across the two documents while the archiver's own
-    verification reports it clean, because a fingerprint covers the reporter's prose and both
-    halves hash the same truncated body. See classes/triage/LOOP.md § 5.
-
-    An unclosed fence is returned rather than raised so the caller can refuse: with no closer the
-    scan swallows the rest of the document, which is a worse failure than the one this fixes.
-    """
-    inside: set[int] = set()
-    fence: str | None = None
-    opened_at: int | None = None
-    for i, line in enumerate(lines):
-        found = FENCE_RE.match(line)
-        if found:
-            run = found.group(1)
-            if fence is None:
-                fence, opened_at = run, i
-                inside.add(i)
-                continue
-            inside.add(i)
-            if run[0] == fence[0] and len(run) >= len(fence) and not found.group(2).strip():
-                fence, opened_at = None, None
-            continue
-        if fence is not None:
-            inside.add(i)
-    return inside, opened_at
+    """Indices inside examples and the opener of any unfinished document fence."""
+    inside = set()
+    for opening, _, stop in fence_blocks(lines):
+        if stop is None:
+            inside.update(range(opening, len(lines)))
+            return inside, opening
+        inside.update(range(opening, stop))
+    return inside, None
