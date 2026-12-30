@@ -98,6 +98,9 @@ and what verdict to write. Asking about the original locus still returns the gro
 `heritability.csv` and `condition_facts.csv` (RM648 and RM763). Their new `vocab` sets appear
 above. Neither CSV can form a module alone. Each adds its own parquet and contributes to
 authored identity. The compiler refuses `condition_source_missing` for an undeclared dataset source.
+`condition_kind` carries two more members from RM773: `period_prevalence`, for a count over a stated
+window rather than at one moment, and `age_at_diagnosis`, which a source records separately from
+`age_at_first_record`. Neither reading can be inferred from the other, so a row states which it is.
 
 `just_dna_format.manifest.IMAGE_MAGIC` maps logo extensions to their leading bytes (RM764).
 `just_dna_compiler.compiler.LOG_IMAGE_MAGIC` still names the same dictionary.
