@@ -3482,6 +3482,10 @@ In the first three rows an authored quote is recorded as absent from an article 
 
 **Repair, as placed.** As the reviewer proposed. An image is left out only when the JATS body names it as a figure (a `graphic` or `inline-graphic` href outside the supplement elements, compared with and without its extension), and every other image is recorded as unread. With no JATS body every image is then unread. `_jats_article` also reads `inline-supplementary-material`. The guard: every key of a listing is searched, unread, the article's own file, or a figure the JATS names. No public surface moves. It leaves more misses open on articles whose body came from BioC, which the pm calls the honest answer.
 
+**Built (2026-12-30, on the `0.16` branch).** The store excludes only images named by JATS graphics outside either kind of supplement. It accepts figure links with or without the extension and reads inline supplement links. Every other image stays unread, all of them for a BioC body. The listing test accounts for each key. No image reader or public API was added.
+
+**Residuals** none.
+
 ## RM788 — a directory entry in a `.tgz` supplement counts as an unread file, so an archive packed from a folder can never complete a search
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (review round 1, literature L3; placed by the pm, 2026-12-30: before the cut) · **Owner** enricher (`literature._archive`) · *related* RM774
@@ -3489,6 +3493,10 @@ In the first three rows an authored quote is recorded as absent from an article 
 **What happens.** `_archive` passes a tar's directory entry to `_accept` as not regular, which records `not a regular file`, so the article's search stays incomplete. `_zip_members` skips an entry ending in `/`. Run by the reviewer on one folder packed both ways: the archive made with `tar czf s.tgz x/` ends as `quote_source=fulltext` with nothing checked and `not a regular file` naming the folder; the ZIP ends as `quote_source=supplement`, checked, with nothing unread. The miss is withheld rather than wrong, but it defeats RM774 for any archive made that way. How many real `.tgz` supplements hold a directory entry is unmeasured.
 
 **Repair, as placed.** Into 0.16, which introduced it: one line, and without it a folder packed the usual way never completes a search. A directory entry is skipped before `_accept` (`if entry.isdir(): continue`), and `DIRTYPE` comes out of `test_packed_tar_special_files`, which pins the present behaviour.
+
+**Built (2026-12-30, on the `0.16` branch).** A tar directory skips the regular-file check. The same folder now settles a miss packed as a tar or a ZIP. Links, devices and sparse entries still leave gaps. No archive limit changed.
+
+**Residuals** none.
 
 ## RM789 — a worksheet whose `<dimension>` is too small loses every cell outside it, and the search counts as complete
 
@@ -3500,7 +3508,9 @@ The opposite tag is a cost. A `<dimension>` of `A1:XFD<n>` makes openpyxl build 
 
 **Repair, as placed.** `reset_dimensions()` on each sheet of both views of the workbook. It is one call, the result it corrects is a wrong absence, and it removes the wide sheet too. The reviewer tried it and the lost cells come back. A test for each of the two tags.
 
-**Residuals.** The parts of a workbook and a PDF the readers do not name as unread, and a reading budget for an article, are placed in 0.17 as their own items.
+**Built (2026-12-30, on the `0.16` branch).** Both workbook views reset every worksheet's dimensions before reading. Tests recover a quote beyond A1 and measure the widths of rows from both views when the range extends to XFD. This changes cell reading only. The remaining workbook and PDF gaps and the article budgets stay with 0.17.
+
+**Residuals** to file: report unread workbook cell comments · report unread workbook text boxes, images, charts and embedded files · report unread PDF attachments · give each article one reading budget and one download deadline
 
 ## RM790 — on Python 3.14 reading a PDF runs an unguarded host script again, and no document says the script needs the `__main__` guard
 
@@ -3509,6 +3519,10 @@ The opposite tag is a cost. A `<dimension>` of `A1:XFD<n>` makes openpyxl build 
 **What happens.** `_bounded` runs a parser in a child process by the platform's default start method, which on Linux is `forkserver` from Python 3.14. That imports the caller's main module again in the child. A script that calls the pass with no `if __name__ == "__main__":` guard therefore runs again from its first line, side effects included, and the time it takes is charged to the 60 s startup allowance. Run by the reviewer with such a script: under 0.16 its top level runs twice, and the child's copy reports the PDF as an unreadable file before the caller's own, correct, answer; with 0.15.3's module it runs once. Regexes already did this in 0.15.3; RM767 extends it to every PDF, which 0.15.3 read in-process. The documents the reviewer searched do not mention the guard.
 
 **Repair, as placed.** Text only. INTEGRATION_0_16 and ENRICHER.md say that a script calling the pass needs the `__main__` guard. INTEGRATION_0_16 also says that the cap of 200 files covers loose files: it mentions archives only, while 250 loose files in Europe PMC's ZIP stay open where 0.15.3 had no such cap.
+
+**Built (2026-12-30, on the `0.16` branch).** Both references give the script guard, explain the child process and count loose files in Europe PMC's ZIP toward the cap. They record the workbook and attachment gaps filed for 0.17 and distinguish the permanent limit on tables printed as images on pages with text. No process, cap or gap reporting changed here.
+
+**Residuals** none.
 
 ## RM791 — a `period_prevalence` row with no `population` loses its period, and nothing says so
 

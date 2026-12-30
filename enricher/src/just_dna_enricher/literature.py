@@ -604,6 +604,7 @@ class ArticleText:
     # A preprint listing's own download address per file name, when it names one on a Europe PMC
     # host (RM671): the `type=FILE` request refuses every PDF with a 403 the listed address serves.
     _supplement_urls: tuple[tuple[str, str], ...] = ()
+    _figure_names: frozenset[str] = field(default=frozenset(), kw_only=True)
 
 
 class _OverCap(FulltextUnavailable):
@@ -1638,17 +1639,28 @@ def _jats_article(xml: str) -> ArticleText | None:
         logger.warning("Fulltext parsed as XML with a <%s> root, not a JATS <article>", root.tag)
         return None
     # An element is positive evidence. Silence in the XML cannot rule out an external supplement.
-    materials = root.findall(".//{*}supplementary-material")
-    links = tuple(
-        (Path(href).name, "")
-        for material in materials
-        for node in material.iter()
-        if (href := node.get("{http://www.w3.org/1999/xlink}href"))
+    materials = [
+        node
+        for node in root.iter()
+        if node.tag.rsplit("}", 1)[-1] in {"supplementary-material", "inline-supplementary-material"}
+    ]
+    xlink = "{http://www.w3.org/1999/xlink}href"
+    # A graphic inside either kind of supplement belongs to that supplement, even
+    # when the material itself has no href. Keep the links in document order.
+    supplement_nodes = dict.fromkeys(node for material in materials for node in material.iter())
+    links = tuple((Path(href).name, "") for node in supplement_nodes if (href := node.get(xlink)))
+    figures = frozenset(
+        Path(href).name
+        for node in root.iter()
+        if node not in supplement_nodes
+        and node.tag.rsplit("}", 1)[-1] in {"graphic", "inline-graphic"}
+        and (href := node.get(xlink))
     )
     return ArticleText(
         _WHITESPACE.sub(" ", " ".join(root.itertext())).strip(),
         True if materials else None,
         _supplement_links=links,
+        _figure_names=figures,
     )
 
 
@@ -1989,15 +2001,23 @@ class _PmcStoreClient:
         return data
 
 
-def _store_supplements(entries: dict[str, int], names: list[str]) -> dict[str, int]:
+def _store_supplements(
+    entries: dict[str, int], names: list[str], *, figures: frozenset[str]
+) -> dict[str, int]:
     files = {}
     for key, size in sorted(entries.items()):
         version, name = key.split("/", 1)
-        suffix = Path(name).suffix.lower()
+        path = Path(name)
+        suffix = path.suffix.lower()
         if suffix in _ARTICLE_EXTENSIONS and name == version + suffix:
             continue
         # A JATS supplement link is stronger evidence than an image extension alone.
-        if suffix in _INLINE_IMAGES and Path(name).name not in names:
+        # Only a named figure can be excluded. Its href may omit the image extension.
+        if (
+            suffix in _INLINE_IMAGES
+            and path.name not in names
+            and (path.name in figures or path.stem in figures)
+        ):
             continue
         files[key] = size
     return files
@@ -2134,6 +2154,9 @@ def _supplement_text(
             closing(load_workbook(BytesIO(data), read_only=True)) as formulas,
         ):
             for sheet, original in zip(book.worksheets, formulas.worksheets, strict=True):
+                # A stale dimension can hide cells or pad every row to the last Excel column.
+                sheet.reset_dimensions()
+                original.reset_dimensions()
                 for row, raw in zip(sheet.iter_rows(values_only=True), original.iter_rows(), strict=True):
                     for value, cell in zip(row, raw, strict=True):
                         if value is not None:
@@ -2290,6 +2313,8 @@ class _SupplementReport:
             tar.stream = True  # Do not cache the headers of all the files beyond the cap.
             found = False
             while (entry := tar.next()) is not None:
+                if entry.isdir():
+                    continue
                 found = True
                 label = f"{name}/{entry.name}"
                 if not self._accept(label, regular=entry.isfile() and entry.sparse is None):
@@ -2455,7 +2480,9 @@ class _SupplementReport:
                 if entries:
                     self.unread["incomplete PMC store listing"] = []
             self.versions = sorted({key.split("/", 1)[0] for key in entries})
-            files = _store_supplements(entries, names)
+            files = _store_supplements(
+                entries, names, figures=article._figure_names if article else frozenset()
+            )
             for key, size in files.items():
                 yield from self._read(key, partial(store.download, key, size=size, max_bytes=self.remaining))
             # Check JATS against the union of the two routes. A missing versioned object stays
