@@ -256,10 +256,10 @@ zero. A reader that treated an absent key as zero sees no difference; one that t
 
 INTEGRATION_0_15 § 3's two items that waited for 0.16 (RM748, RM750) are fixed on this branch.
 
-**Supplement searches in 0.16, filed for 0.17.** The pass skips workbook cell comments,
+**Supplement searches in 0.16 (RM800, placed in 0.17).** The pass skips workbook cell comments,
 text boxes, images, charts and embedded files, and files attached to PDFs, without naming
 them as unread. An otherwise complete search records a quote present only there as absent.
-The 0.17 work will name these gaps. A check of 132 workbooks and 87 PDFs from 50 cited
+RM800 names these gaps. A check of 132 workbooks and 87 PDFs from 50 cited
 articles found one workbook with an image and one with a chart. None had comments, text
 in drawings or a cell lost to the worksheet range. No PDF had an attachment.
 
