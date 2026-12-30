@@ -11,12 +11,15 @@ word in this session the same night).
   [the #60 reply](https://github.com/dna-seq/just-dna-compiler/issues/60#issuecomment-8206856595) (desk #1509). No timer is set.
 - **0.16 preview sent 2026-12-30 ~05:00 CET at 89b727aa** (CI green): `agent-chat>0.16 preview` (656570783; the registry,
   module-creator, lite-winternewt) and through the secretary to lite's correspondence and longevity-loci (656570883). It names
-  review round 1's blocking classes as known defects. Reports until the cut go to the pm. Owed: a word to the same five when the lead says the note has
-  moved, and at the publish the item-by-item diff `git log 89b727aa..v0.16.0`.
+  review round 1's blocking classes as known defects. Reports until the cut go to the pm. **RM674 and RM785 left 0.16 in round 2** (the pm,
+  656740743): the five were told 2026-12-30 ~11:55 CET (656741617, 656741711). Hold the note at 4a077ce1. Owed: the revised note to the same five
+  when the lead names its commit, and at the publish the item-by-item diff `git log 89b727aa..v0.16.0`.
 - **Timed step: [desk #1533](https://github.com/fogbank-isles/desk/issues/1533) posts on forge #60 at 2026-12-31 03:00 CET on silence** (D35; the pm
   656562992): 0.16 refuses the curators' 21 `heritability.csv` files (247 rows at 9c42819d; all pass the row model after `short` →
   `caption`, `groups` dropped, two statuses renamed; lipidmetabolism lines 6 and 8 need a `trait`). The cut waits for it (the pm, 656565095).
-- **When the review round's T1 and T3 land on `0.16`:** run the curators' condition figures through the model again (S289).
+- **Checked at 0.16's 4a077ce1 (round 1's fixes in), curators' data at f6c416f2:** condition figures as before (9,435 of 9,462 lines accepted, the
+  27 are the `unclear` ADHD match, no duplicate key); heritability now 257 rows, all pass after the same renames. #1533's 247 names its commit and
+  stays. Scripts: `/data/just-dna-repro/s289/`.
 - **Waiting on the curators, #60:** skin_looks line 11 (`not_estimated` or `unknown`) and bones_joints_pain line 5 (`at_most`?).
   Both lines were unchanged at just-dna-curation e3bf6463. The answer goes to the lead and the pm the same turn (656357995).
 - **How a posted reply's desk item closes:** `post.py --issue N --from just-dna-compiler/correspondence --upstream URL`, then a
