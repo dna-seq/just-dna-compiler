@@ -125,6 +125,10 @@ or `ancestry_loadings.csv` with `ancestry_axes.csv`, `ancestry_people.csv` and g
 A combined panel can omit people. Both halves can use `ancestry_parameters.csv`. Each yields a parquet of the same stem. The compiler's
 `subjects.names_module_sites(model)` excludes reference sites from subject discovery.
 See the [compiler refusal catalogue](COMPILER.md#error-codes-014-rm378) for the new `ancestry_` codes.
+In both modes, `ancestry_site_allele` refuses a marker or loading unless `ref` and `alt` are
+distinct sequences of A, C, G and T after case folding (RM781).
+For the genome being placed, multiply each coordinate by its axis's `correction` when present
+(RM782, [Reading an ancestry panel](CONSUMING.md#reading-an-ancestry-panel-016)).
 `reference_examples/gnomad_ancestry_panel/` is the worked example to read and compile against:
 markers and groups, no `variants.csv`, and it round-trips under `strict`
 ([REFERENCE_EXAMPLES § 18](REFERENCE_EXAMPLES.md)).

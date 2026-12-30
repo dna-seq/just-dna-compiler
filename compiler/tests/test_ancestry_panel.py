@@ -269,6 +269,57 @@ def _both(tmp_path: Path) -> Path:
     return spec
 
 
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(
+    "pair",
+    ["A,<DEL:50>", "A,<INS:300>", "A,<CNV:TR:30>", "<DEL:50>,A", "A,<DEL>", "A,A", "ac,AC", "N,A"],
+)
+def test_panel_site_allele(tmp_path: Path, pair: str, strict: bool) -> None:
+    spec = _both(tmp_path)
+    for table, original in ((_MARKERS, "AC,A"), (_LOADINGS, "ac,a")):
+        path = spec / table
+        path.write_text(path.read_text().replace(f",{original},", f",{pair},"))
+    out = tmp_path / "out"
+    validation = validate_spec(spec, strict=strict)
+    compilation = compile_module(spec, out, strict=strict)
+    code = "row_rejected" if pair == "N,A" else "ancestry_site_allele"
+    for result in (validation, compilation):
+        assert result.errors_summary == {code: 2}, result.errors
+        assert {message.split()[0] for message in result.errors} == {_MARKERS, _LOADINGS}
+    assert not validation.valid and not compilation.success and not out.exists()
+
+
+def test_panel_site_allele_aggregates_mixed_defects(tmp_path: Path) -> None:
+    source = Path(__file__).resolve().parents[2] / "reference_examples/gnomad_ancestry_panel" / _MARKERS
+    with source.open() as stream:
+        rows = list(csv.DictReader(stream))
+    markers = ""
+    for i, row in enumerate(rows):
+        ref = row["ref"]
+        alt = ref.lower() if i % 2 else "<DEL:50>"
+        markers += f"{row['rsid']},{row['chrom']},{row['start']},{ref},{alt},,,0.5|\n"
+    spec = _panel(tmp_path / "spec", markers)
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert result.errors_summary == {"ancestry_site_allele": 1}, result.errors
+        (message,) = result.errors
+        assert f"{len(rows)} rows (e.g. 2; 3; 4 (+{len(rows) - 3} more) by line)" in message
+
+
+def test_panel_site_allele_preserves_spelled_indels(tmp_path: Path) -> None:
+    spec = _both(tmp_path)
+    for table, original in ((_MARKERS, "AC,A"), (_LOADINGS, "ac,a")):
+        path = spec / table
+        path.write_text(path.read_text().replace(f",{original},", ",a,aC,"))
+    out = tmp_path / "out"
+    result = compile_module(spec, out, strict=True)
+    assert result.success, result.errors
+    back = reverse_module(out, tmp_path / "back")
+    for table in (_MARKERS, _LOADINGS):
+        with (back / table).open() as stream:
+            site = next(csv.DictReader(stream))
+        assert (site["ref"], site["alt"]) == ("a", "aC")
+
+
 def _missing(files: set[str]) -> set[frozenset[str]]:
     required = []
     if files & {_MARKERS, _PEOPLE}:

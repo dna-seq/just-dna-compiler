@@ -53,6 +53,19 @@ Adding a haplotype leaves the three join cells in `sv_extents.parquet` as 0.15 w
 a matching variant. Only an extent with no matching variant takes its key and position from
 haplotypes. Readers match a haplotype by chromosome, start and its defining allele.
 
+## 2026-12-30 — RM782: readers know which coordinate to multiply by an axis's correction (a minor, for 0.16)
+
+The field description and reading guide now say to multiply the coordinate of the genome being
+placed by the published `correction` on that axis. Group centroids and reference people keep their
+positions. The factor is independent of `singular_value`. An empty cell leaves the coordinate alone.
+
+## 2026-12-30 — RM781: ancestry sites require two distinct sequences (a minor, for 0.16)
+
+A panel counts copies of its alternate allele. In both modes, validation and compilation now
+refuse a symbolic allele or an alternate identical to the reference even when their case differs.
+`ancestry_site_allele` reports the affected rows once per table. Insertions and deletions spelled
+in bases still compile.
+
 ## 2026-12-30 — RM761: an ancestry reference panel joins the reference examples (a minor, for 0.16)
 
 `reference_examples/gnomad_ancestry_panel/` is the corpus's first module whose only tables

@@ -91,6 +91,14 @@ to the count of `alt`. When `ancestry_people.parquet` is present, multiply each 
 by that axis's `singular_value` for the reference person's position. Join people to groups by
 `population`. A source's `source_group` may still identify a broader group when `ancestry` is null; it is on every group or on none.
 
+For the genome you are placing, multiply its coordinate on each axis by that axis's `correction`.
+Never apply this factor to a group's centroid or a reference person's position. It is independent
+of `singular_value`. A null `correction` means none was published, so leave the coordinate unchanged.
+
+A genome counts two copies of `alt` and a frequency in `ancestry_markers.parquet` is per copy. To place
+a group from its frequencies, use twice the frequency as its count, then centre and scale it with the
+same `mean` and `std` as the genome.
+
 ### Identity
 
 `variant_key` is the join key, minted as rsID → VRS allele id → `chrom:start:ref[:alts]`, in that
