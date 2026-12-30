@@ -3712,6 +3712,16 @@ It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the
 
 **Parked, and its gate.** No module in hand has such a pair. It unparks when a real module is refused by it; that can happen without this item shipping, since the refusal names the rsID and the genotype.
 
+## RM808 — a row whose respelled coordinate needed judging is never judged when another row of the key states ALTs with nothing to judge
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 2, Class 2; placed by the pm, 2026-12-30: built before the cut) · **Owner** enricher (`enrich/orchestration`, the `alt_claims` judging loop) · *related* RM783, RM806, RM747
+
+**What happens.** RM783 made the enricher judge every distinct authored ALT list under a key. `alt_claims` collects any subject that states ALTs, also one with no `start`, and the judging loop then judges only those claims and never the first subject. When each claim has nothing to judge (no position, or already the table's spelling), `authored_event` returns nothing, `judged_coordinate` stays empty, and the row that states a respelled coordinate and no ALT reads as never judged: `strict` refuses it with `rsid_coordinate_disagrees`, and `enrich --rederive` does not clear it. Run by the reviewer on the repository's NUDT15 fixture (rs761191455, `variants.csv` authored `13:48041104 G` with no `alts`, table `13:48041103 T>TG`) and re-run by the lead: beside a `model_terms.csv` term of the rsID with `ref=T alts=TG` and no position, with `ref=G alts=GG` and no position, or at the table's own coordinate, v0.15.3 and 0.16 at 89b727aa pass `strict` and 0.16 at 4a077ce1 refuses. A scoring term with `ref` and `alts` and no position is the normal way to write a multi-base effect allele.
+
+**Why it holds the cut.** A module 0.15.3 compiles under `strict` is refused, and the fix RM783 introduced it.
+
+**Repair, as placed.** After the claims loop, when nothing was judged, the row is judged as 0.15.3 judged it and its bare coordinate is recorded; a bare record is written only where no stated list produced an answer. The test is the reviewer's matrix: each table that can state ALTs, crossed with no position, the table's spelling and the respelled coordinate, `strict` before and after `--rederive`. RM806's sentence "0.15.3 also gave one verdict per key, so this is no regression" is corrected: for a term beside a variant row, 0.15.3 passes.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
