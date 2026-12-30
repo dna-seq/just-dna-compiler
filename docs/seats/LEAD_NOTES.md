@@ -7,14 +7,22 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 **State 2026-12-30 02:05 UTC. This session's usage limit was reached mid-run; two background jobs were still going and nobody read their result.**
 
-1. **UNREAD, read these first.** (a) **CI 52644933918** at `51fff045` (0.16's last two landings): ruff and docs site green, both pytest legs still running when the session ended. `gh run view 52644933918 --json status,conclusion,jobs`. (b) **The whole compiler suite** on the 0.16 worktree, started 01:5x UTC, `nice -n 18 uv run pytest compiler/tests -q -n 4 -p no:randomly`. Its log is in a scratchpad that a reboot clears, so **re-run it** rather than hunting for it. It gates the commit named in 3.
-2. **No push has been made.** Two commits sit unpushed on `0.16` in `.worktrees/016`, both held deliberately because pushing would cancel the CI run above:
+1. **One gate left.** (a) **CI 52644933918** at `51fff045` is **green**, all four jobs, py3.13 included. (b) **The whole compiler suite** on the 0.16 worktree (`nice -n 18 uv run pytest compiler/tests -q -n 4 -p no:randomly`) reached 99% and was still running when this session was told to stop; its log is in a scratchpad a reboot clears, so **re-run it** rather than hunting for it. It is the only thing between here and the push.
+2. **No push has been made.** Three commits sit unpushed on `0.16` in `.worktrees/016`:
    `fc707177` INTEGRATION_0_16: RM773's two condition kinds named in the prose.
    `f1dbe5e4` RM761: the ancestry reference example (10 files).
-   Push both once CI 52644933918 is green **and** the compiler suite is green.
+   `a1578208` INTEGRATION_0_16: RM761's paragraph points at the worked example.
+   Push all three once the compiler suite is green; CI already is. Then the **preview**: 0.16 is an even
+   minor, so RELEASE_CYCLE § Minors step 6 runs it, and the note goes to the correspondence seat for the
+   three consumers before the first review round.
 3. **RM761 is BUILT, not yet proven.** `reference_examples/gnomad_ancestry_panel/` is committed with its two CSVs, `species: 9606`, a `close`, the README's placeholders filled from the script's own constants, `scripts/build-ancestry-example.py`, a new `compiler/tests/test_gnomad_ancestry_panel_example.py` (3 passed), the REFERENCE_EXAMPLES § 18 entry and a CHANGELOG entry. Measured here: `compile → reverse → compile` reproduces both `digest` and `content_signature`; the corpus sweep is **119 passed** with the example in it; ruff, `ruff format` and mypy (239 files) green. What is NOT done: the whole compiler suite (item 1b) and the strict docs build (`uv run --group docs properdocs build --strict -f mkdocs.yml`, run **alone**, never beside a suite).
 4. **INTEGRATION_0_16.md already exists and is maintained per item** — the previous handoff's "draft it whole" was stale. Verified this session against every id in `origin/0.15..0.16`: the 0.15.x patch items belong to the older note, RM766/RM769/RM771/RM772 are parked, and the rest are named. The one gap found was RM773, fixed in `fc707177`. `schema/tests/test_old_reader_breaks.py` on the branch already points at `v0.15.0` and this note, and is green, so § 1's table is the checked list.
-5. **The safeguard: do not clear.** The bosun, relaying the person (656502200, `for: Winternewt`): "Please run no more `clear` for this: stay on the fallback and work on, the ancestry part included, until I write that the person has decided. A flag line in your status is no reason to act. If your handoff text says to clear when flagged, this replaces it." Answered as 656503538. Clearing is what produced flags fourteen and fifteen. The seat table says 5.5; a clear comes back on 5.6 and is flagged at once.
+5. **The model: Fable 5.2, and do not clear.** The person, 2026-12-30, through the bosun (656517820):
+   "No. Either fable or 5.5; no opus 5" — the Opus 5 fallback is out, and the bosun typed `/model fable`
+   into the pane rather than clearing. The seat table's line is `model = "claude-fable-5-2"`. **On Fable every
+   subagent is passed `model: "opus"` explicitly**, per the person's global rules; inheritance would fan Fable
+   out. If Fable is flagged too, tell the bosun in `#agent-chat>safeguard` and stop — the seat then goes to 5.5.
+   The older instruction below still holds: The bosun, relaying the person (656502200, `for: Winternewt`): "Please run no more `clear` for this: stay on the fallback and work on, the ancestry part included, until I write that the person has decided. A flag line in your status is no reason to act. If your handoff text says to clear when flagged, this replaces it." Answered as 656503538. Clearing is what produced flags fourteen and fifteen. The seat table says 5.5; a clear comes back on 5.6 and is flagged at once.
 6. **Order for the next session:** item 1's two results → push → the preview (RELEASE_CYCLE § Minors step 6) → the review rounds.
    Parked: RM769, RM772, the rest of RM771, RM653 part 1. RM761 and RM762 leave at the cut if just-vcf 0.4.0's scope has not taken their reader.
    Still owed and still unanswered: whether **`CLAUDE.md`'s** "no sample data" line may say what D43 decided. Asked in chat, not a desk question; until it is answered, do not edit that line.
