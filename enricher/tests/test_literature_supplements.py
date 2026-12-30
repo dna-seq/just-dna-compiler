@@ -1,12 +1,15 @@
 """RM496. Recorded article responses with in-memory files at Europe PMC's supplement route."""
 
+import gzip
 import logging
 import multiprocessing
+import stat
+import tarfile
 from collections.abc import Callable, Iterator
 from functools import partial
 from io import BytesIO
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import httpx
 import pytest
@@ -14,6 +17,7 @@ from just_dna_compiler.compiler import compile_module, reverse_module
 from just_dna_enricher import literature
 from just_dna_enricher.cli import app, pass_commands
 from just_dna_enricher.literature import EuropePmcClient, enrich_literature
+from just_dna_enricher.verification import examples
 from just_dna_format import verification
 from typer.testing import CliRunner
 
@@ -1282,7 +1286,7 @@ def test_pdf_startup_has_its_own_reason(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_store_named_image_and_unread_formats(tmp_path: Path) -> None:
     version = _PMC + ".1"
-    names = {"chart.png", "data.xls", "old.doc", "page.html", "more.zip", "extra.xlsm", "extra.docm"}
+    names = {"chart.png", "data.xls", "old.doc", "page.html", "more.rar", "extra.xlsm", "extra.docm"}
     xml = _FULLTEXT_XML.replace(
         "</article>",
         '<supplementary-material xmlns:xlink="http://www.w3.org/1999/xlink">'
@@ -1408,3 +1412,245 @@ def test_store_interrupted_listing_preserves_known_versions(tmp_path: Path) -> N
     assert result.quotes_found == result.quotes_checked == 2
     assert "incomplete PMC store listing" in result.unread_supplements[_REAL]
     assert "PMC store unreachable" in result.coverage and key.split("/")[0] in result.coverage
+
+
+# RM774. Publisher archives can be store objects or files in the delivery ZIP.
+def _pack(name: str, files: dict[str, bytes]) -> bytes:
+    if name.lower().endswith(".zip"):
+        return _zip(files)
+    out = BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz") as tar:
+        for label, content in files.items():
+            entry = tarfile.TarInfo(label)
+            entry.size = len(content)
+            tar.addfile(entry, BytesIO(content))
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("name", ["tables.TGZ", "tables.tar.gz", "tables.zip"])
+@pytest.mark.parametrize("many", [False, True])
+def test_packed_documents(name: str, many: bool) -> None:
+    files = {"../table.csv": b"packed,evidence"}
+    if many:
+        files.update({"/notes.txt": b"other proof", "folder/a.tsv": b"last\tline"})
+    data = _pack(name, files)
+    unpacked = sum(map(len, files.values())) if name.endswith(".zip") else len(gzip.decompress(data))
+    report = literature._SupplementReport(remaining=len(data) + unpacked)
+    assert list(report._read(name, lambda: data)) == [
+        value.decode().replace(",", " ").replace("\t", " ") for value in files.values()
+    ]
+    assert not report.unread and report.remaining == 0
+
+
+@pytest.mark.parametrize("store_first", [False, True])
+def test_packed_route_and_pins(tmp_path: Path, store_first: bool) -> None:
+    name = "proof.zip"
+    key = f"{_PMC}.1/{name}"
+    prefix = key if store_first else name
+    contents = {"book.xlsx": _xlsx("only inside"), "deeper.tgz": _pack("x.tgz", {"q.txt": b"too deep"})}
+    requests: list[str] = []
+
+    def store(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        if request.url.path == "/":
+            return _listing({key: _zip(contents)} if store_first else {})
+        return httpx.Response(200, content=_zip(contents))
+
+    def delivery() -> httpx.Response:
+        assert not store_first
+        return httpx.Response(200, content=_zip({name: _zip(contents)}))
+
+    client = _article(delivery, store=store)
+    spec = _study(tmp_path / "spec", "only inside", "too deep")
+    result = enrich_literature(spec, eutils=_eutils(), europepmc=client, check_doi=False)
+    assert result.unread_supplements == {_REAL: {"nested archive": [f"{prefix}/deeper.tgz"]}}
+    assert result.quotes_found == result.quotes_checked == 1
+    assert result.rows[0].quote_source == "fulltext"
+    requests.clear()
+    contents.pop("deeper.tgz")
+    pinned = enrich_literature(spec, eutils=_eutils(), europepmc=client, check_doi=False)
+    assert not requests and pinned.rows == result.rows
+    healed = enrich_literature(spec, eutils=_eutils(), europepmc=client, check_doi=False, rederive=True)
+    assert requests and healed.rows[0].quote_source == "supplement"
+    assert healed.quotes_found == 1 and healed.quotes_checked == 2
+    first = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert first.success, first.errors
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    second = compile_module(tmp_path / "rev", tmp_path / "again", resolve_with_ensembl=False)
+    assert second.success and second.manifest.artifact.digest == first.manifest.artifact.digest
+
+
+def test_packed_names_and_special_files() -> None:
+    stream = BytesIO()
+    with ZipFile(stream, "w") as package:
+        package.writestr("same.txt", b"one")
+        with pytest.warns(UserWarning, match="Duplicate name"):
+            package.writestr("same.txt", b"two")
+        for kind in (stat.S_IFLNK, stat.S_IFCHR, stat.S_IFDIR):
+            member = ZipInfo(f"{kind}.txt")
+            member.external_attr = kind << 16
+            package.writestr(member, b"never read")
+        package.writestr("../bad\n\x1b[31m.doc", b"no")
+    report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
+    assert list(report._read("proof.zip", stream.getvalue)) == ["one", "two"]
+    assert set(report.unread["not a regular file"]) == {
+        f"proof.zip/{kind}.txt" for kind in (stat.S_IFLNK, stat.S_IFCHR, stat.S_IFDIR)
+    }
+    assert report.unread["unsupported type"] == [r"proof.zip/../bad\n\x1b[31m.doc"]
+
+
+def test_packed_tar_special_files() -> None:
+    stream = BytesIO()
+    kinds = (tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.CHRTYPE, tarfile.DIRTYPE, tarfile.GNUTYPE_SPARSE)
+    with tarfile.open(fileobj=stream, mode="w:gz", format=tarfile.GNU_FORMAT) as tar:
+        for kind in kinds:
+            info = tarfile.TarInfo(kind.decode() + ".txt")
+            info.type = kind
+            info.linkname = "target.txt"
+            tar.addfile(info)
+        info = tarfile.TarInfo("target.txt")
+        info.size = len(b"proof")
+        tar.addfile(info, BytesIO(b"proof"))
+    report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
+    assert list(report._read("files.tgz", stream.getvalue)) == ["proof"]
+    assert set(report.unread["not a regular file"]) == {f"files.tgz/{k.decode()}.txt" for k in kinds}
+
+
+@pytest.mark.parametrize("damage", ["encrypted", "method", "crc", "truncated", "gzip", "header"])
+def test_packed_damage(damage: str) -> None:
+    name = "files.tgz" if damage in {"gzip", "header"} else "files.zip"
+    data = _pack(name, {"first.txt": b"before", "second.txt": b"after"})
+    if damage == "truncated":
+        data = data[:-22]
+    elif damage == "gzip":
+        data = data[:-6]
+    elif damage == "header":
+        raw = gzip.decompress(data)
+        data = gzip.compress(raw[:1024] + b"!" + raw[1025:])
+    elif damage == "crc":
+        data = data.replace(b"after", b"error")
+    else:
+        raw_zip = bytearray(data)
+        for marker, offset in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+            raw_zip[data.rindex(marker) + offset + (2 if damage == "method" else 0)] = (
+                99 if damage == "method" else 1
+            )
+        data = bytes(raw_zip)
+    report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
+    expected = {"truncated": [], "gzip": ["before", "after"]}.get(damage, ["before"])
+    assert list(report._read(name, lambda: data)) == expected
+    assert name in report.unread["unreadable archive"]
+
+
+@pytest.mark.parametrize("name", ["proof.zip", "proof.tgz"])
+def test_packed_oversize(name: str) -> None:
+    content = b"x" * 500_000
+    if name.endswith(".zip"):
+        out = BytesIO()
+        with ZipFile(out, "w", compression=ZIP_DEFLATED) as archive:
+            archive.writestr("big.txt", content)
+        data = out.getvalue()
+    else:
+        data = _pack(name, {"big.txt": content})
+    report = literature._SupplementReport(remaining=len(data) + 4096)
+    assert not list(report._read(name, lambda: data))
+    assert f"{name}/big.txt" in report.unread["size cap"]
+    assert report.remaining >= 0
+
+
+def test_packed_file_cap_is_per_article(tmp_path: Path) -> None:
+    files = {f"{i:03}.txt": b"proof" for i in range(200)}
+    extra = {f"{i}.txt": b"unseen proof" for i in range(12)}
+    data = _zip({"a.zip": _zip(files), "b.tgz": _pack("b.tgz", extra)})
+    result = enrich_literature(
+        _study(tmp_path, "proof", "unseen proof"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=data)),
+        check_doi=False,
+    )
+    names = sorted(f"b.tgz/{key}" for key in extra)
+    assert sorted(result.unread_supplements[_REAL]["file count cap"]) == names
+    assert f"file count cap ({len(names)}): {examples(names)}" in result.coverage
+    assert result.quotes_found == result.quotes_checked == 1
+
+
+def test_packed_pdf_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(literature, "_PDF_TIMEOUT", 0.0)
+    data = _zip({"first.pdf": _pdf(), "next.pdf": _pdf(), "last.txt": b"proof"})
+    report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
+    assert list(report._read("files.zip", lambda: data)) == ["proof"]
+    assert report.unread == {"PDF reading time limit": ["files.zip/first.pdf", "files.zip/next.pdf"]}
+
+
+def test_packed_crc_failure_spends_allowance() -> None:
+    data = _zip({"first.txt": b"before", "bad.txt": b"after"}).replace(b"after", b"error")
+    report = literature._SupplementReport(remaining=len(data) + len(b"beforeafter"))
+    assert list(report._read("proof.zip", lambda: data)) == ["before"]
+    assert report.remaining == 0
+
+
+def test_packed_pdf_clocks_span_archives(monkeypatch: pytest.MonkeyPatch) -> None:
+    data = _zip({"first.pdf": _pdf("found")})
+    report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
+    # Only the time between readiness and the answer spends the extraction allowance.
+    times = iter([0.0, 1.0, 2.0, 2.0 + literature._PDF_TIMEOUT])
+    monkeypatch.setattr(literature, "monotonic", lambda: next(times))
+    assert list(report._read("a.zip", lambda: data)) == ["found"]
+    assert list(report._read("b.zip", lambda: data)) == []
+    assert report.unread == {"PDF reading time limit": ["b.zip/first.pdf"]}
+
+
+def test_packed_preprint_hit_does_not_claim_unread_tail(tmp_path: Path) -> None:
+    files = [f for f in _REPO_METADATA["files"] if f["type"] == "xml"]
+    files.append({"type": "supplement", "filename": "proof.zip", "mimeType": "application/zip"})
+    client = _preprint_listing(files, [])
+    data = _zip({"first.txt": b"packed proof", "last.doc": b"unknown"})
+
+    def download(self: EuropePmcClient, identifier: str, **kwargs: object) -> bytes:
+        return data
+
+    class Preprint(EuropePmcClient):
+        download_supplement = download
+
+    spec = _spec(tmp_path, f"rsid,pmid,doi,provenance_quote\nrs334,NONE,{_PREPRINT},packed proof\n")
+    result = enrich_literature(
+        spec, europepmc=Preprint(_client=client._client, min_request_interval=0), check_doi=False
+    )
+    [citation] = result.doi_citations
+    assert citation.quotes_found == 1
+    assert citation.quote_source == "fulltext"
+    assert "proof.zip/last.doc" in result.coverage
+
+
+def test_delivery_zip_files_and_publisher_files_share_cap(tmp_path: Path) -> None:
+    files = {f"{i}.txt": b"present proof" for i in range(199)}
+    files["packed.zip"] = _zip({"final.txt": b"final proof", "over.txt": b"over proof"})
+    files["later.txt"] = b"later proof"
+    result = enrich_literature(
+        _study(tmp_path, "present proof", "final proof", "over proof", "later proof"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=_zip(files))),
+        check_doi=False,
+    )
+    assert result.unread_supplements == {_REAL: {"file count cap": ["packed.zip/over.txt", "later.txt"]}}
+    assert result.quotes_found == result.quotes_checked == 2
+
+
+def test_packed_office_and_skipped_tar_bytes_share_cap() -> None:
+    parts = _word_files()
+    doc = _zip(parts)
+    data = _pack("notes.tgz", {"figure.png": b"image", "proof.docx": doc})
+    expanded = len(gzip.decompress(data)) + sum(len(part) for part in parts.values())
+    report = literature._SupplementReport(remaining=len(data) + expanded)
+    [text] = report._read("notes.tgz", lambda: data)
+    assert "evidence across runs" in text
+    assert report.remaining == 0
+    assert report.unread == {"unsupported type": ["notes.tgz/figure.png"]}
+
+
+def test_packed_zip_budget_names_every_known_file() -> None:
+    files = {f"data{i}.txt": b"oversize" for i in range(12)}
+    data = _zip(files)
+    report = literature._SupplementReport(remaining=len(data))
+    assert not list(report._read("proof.zip", lambda: data))
+    assert report.unread == {"size cap": [f"proof.zip/{key}" for key in files]}

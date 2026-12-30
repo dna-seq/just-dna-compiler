@@ -184,6 +184,11 @@ image decodes. A mismatch becomes a refusal at 1.0.
   across runs. No new dependency or schema change. Use `literature --rederive` to repeat
   a pinned search with both changes.
 
+- **RM774.** The literature pass searches one level of publisher archives (`.tgz`,
+  `.tar.gz`, `.zip`) on both PMC routes and for preprints. Coverage can now name
+  `ARCHIVE/MEMBER`. The 200-file limit and the two PDF clocks apply across all
+  archives of one article. Use `literature --rederive` to repeat a pinned search.
+
 ### Corrected derivations
 
 **RM674.** Run `enrich --rederive` with the witness snapshots and recompile to replace

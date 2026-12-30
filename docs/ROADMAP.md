@@ -3277,7 +3277,14 @@ a miss there never reads as "not in the supplements".
 
 **Evidence** outside the repository: `/data/just-dna-repro/s290/`.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** The existing readers search regular files one
+level inside publisher archives, including those delivered in Europe PMC's ZIP. Unpacking
+uses the article allowance and the first 200 files across archives share the search.
+Packed PDFs share startup and extraction limits. Coverage names gaps and preserves hits.
+No files are extracted to disk, no deeper archive is opened and no pin is reopened
+without re-derivation. The build did not measure how many real misses this settles.
+
+**Residuals** to file: measure reader outcomes on the S290 archives once the local sample includes the archive bytes.
 
 # Not format scope
 

@@ -56,13 +56,16 @@ import csv
 import logging
 import multiprocessing
 import re
+import stat
+import tarfile
 import xml.etree.ElementTree as ET
+import zlib
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import closing
 from dataclasses import dataclass, field
 from functools import partial
-from io import BytesIO, StringIO
+from io import BytesIO, RawIOBase, StringIO
 from multiprocessing.connection import wait as wait_for
 from pathlib import Path
 from time import monotonic
@@ -1692,21 +1695,40 @@ def _worker(operation: Callable[[], object], sink: _VerdictSink) -> None:
     sink.send(answer)
 
 
-def _bounded[T](operation: Callable[[], T], *, timeout: float) -> T:
+@dataclass
+class _PdfBudget:
+    """Packed PDFs share both clocks. Neither downloads nor matching spend them."""
+
+    startup: float = field(default_factory=lambda: _REGEX_STARTUP_ALLOWANCE)
+    reading: float = field(default_factory=lambda: _PDF_TIMEOUT)
+
+
+def _bounded[T](operation: Callable[[], T], *, timeout: float, budget: _PdfBudget | None = None) -> T:
+    if budget is not None:
+        if budget.startup <= 0:
+            raise _SlowStart
+        if budget.reading <= 0:
+            raise TimeoutError
     # The platform's own start method, as before RM767: `spawn` would run a host program's top-level code again
     # on 3.13, where the default forks.
     verdicts, sink = multiprocessing.Pipe(duplex=False)
     worker = multiprocessing.Process(target=_worker, args=(operation, sink))
     worker.daemon = True
+    ready = None
+    started = monotonic()
     try:
         worker.start()
         sink.close()  # the child holds its own end; ours closed, a child that dies reads as end-of-file
         # Ready, or dead, or neither within the allowance: wait returns on whichever comes first. A child
         # that died has closed its end, so the recv below raises rather than blocks.
-        if not wait_for([verdicts, worker.sentinel], _REGEX_STARTUP_ALLOWANCE):
+        startup = _REGEX_STARTUP_ALLOWANCE if budget is None else budget.startup - (monotonic() - started)
+        if not wait_for([verdicts, worker.sentinel], max(0, startup)):
             raise _SlowStart
         if verdicts.recv() != _REGEX_READY:
             raise EOFError
+        ready = monotonic()
+        if budget is not None:
+            timeout = min(timeout, budget.reading)
         if timeout <= 0 or not verdicts.poll(timeout):
             raise TimeoutError
         answer: T = verdicts.recv()
@@ -1714,6 +1736,11 @@ def _bounded[T](operation: Callable[[], T], *, timeout: float) -> T:
             raise ValueError
         return answer
     finally:
+        if budget is not None:
+            end = monotonic()
+            budget.startup -= (end if ready is None else ready) - started
+            if ready is not None:
+                budget.reading -= end - ready
         sink.close()
         verdicts.close()
         if worker.pid is not None:
@@ -2089,7 +2116,9 @@ def _checked_workbook(data: bytes) -> bytes:
     return checked.getvalue()
 
 
-def _supplement_text(name: str, data: bytes) -> tuple[str, str | None]:
+def _supplement_text(
+    name: str, data: bytes, *, pdf_budget: _PdfBudget | None = None
+) -> tuple[str, str | None]:
     """Return searchable text and any gap. Tabular quotes may span adjacent cells."""
     suffix = Path(name).suffix.lower()
     if suffix == ".docx":
@@ -2114,7 +2143,7 @@ def _supplement_text(name: str, data: bytes) -> tuple[str, str | None]:
         return " ".join(cells), gap
     if suffix == ".pdf":
         try:
-            return _bounded(partial(_pdf_text, data), timeout=_PDF_TIMEOUT)
+            return _bounded(partial(_pdf_text, data), timeout=_PDF_TIMEOUT, budget=pdf_budget)
         except _SlowStart:
             return "", "PDF reader did not start"
         except TimeoutError:
@@ -2128,6 +2157,58 @@ def _supplement_text(name: str, data: bytes) -> tuple[str, str | None]:
     return " ".join(cell for row in rows for cell in row), None
 
 
+_ARCHIVES = (".zip", ".tgz", ".tar.gz")
+_ARCHIVE_FILE_LIMIT = 200
+_CHUNK = 64 * 1024
+
+
+def _display_name(name: str) -> str:
+    """Archive labels are never filesystem paths. Escape controls, including bidi overrides."""
+    return "".join(ch if ch.isprintable() else ascii(ch)[1:-1] for ch in name)
+
+
+class _TarStream(RawIOBase):
+    """Feed tarfile one block at a time, charging even headers, padding and skipped files.
+
+    tarfile's own streaming gzip decoder can expand a compressed chunk without an output
+    bound. Limit zlib itself, and keep its trailer check even after tarfile stops at zeroes.
+    """
+
+    def __init__(self, data: bytes, *, report: "_SupplementReport") -> None:
+        self._source = BytesIO(data)
+        self._gzip = zlib.decompressobj(wbits=31)
+        self._report = report
+        self.last = b""
+
+    def read(self, size: int = -1) -> bytes:
+        if size < 0:
+            raise ValueError
+        block = bytearray()
+        while len(block) < size and not self._gzip.eof:
+            limit = min(size - len(block), self._report.remaining)
+            if not limit:
+                raise _OverCap
+            chunk = self._gzip.unconsumed_tail or self._source.read(_CHUNK)
+            if not chunk:
+                raise EOFError
+            part = self._gzip.decompress(chunk, limit)
+            self._report.remaining -= len(part)
+            block.extend(part)
+        self.last = bytes(block)
+        return self.last
+
+    def finish(self) -> None:
+        # TarFile.next also stops silently on a bad subsequent header or a missing end.
+        zero = bytes(tarfile.BLOCKSIZE)
+        if self.last != zero or self.read(len(zero)) != zero:
+            raise ValueError
+        while padding := self.read(_CHUNK):
+            if any(padding):
+                raise ValueError
+        if self._gzip.unused_data.strip(b"\0") or self._source.read().strip(b"\0"):
+            raise ValueError
+
+
 @dataclass
 class _SupplementReport:
     """Keep only the gaps as the matcher consumes each document separately."""
@@ -2139,9 +2220,32 @@ class _SupplementReport:
     store_status: str = ""
     versions: list[str] = field(default_factory=list)
     store_download_failed: bool = False
+    archive_files: int = 0
+    pdf_budget: _PdfBudget = field(default_factory=_PdfBudget)
 
     def _skip(self, name: str, reason: str) -> None:
-        self.unread.setdefault(reason, []).append(name)
+        self.unread.setdefault(reason, []).append(_display_name(name))
+
+    def _accept(self, name: str, *, regular: bool, container: bool = False) -> bool:
+        if not regular:
+            self._skip(name, "not a regular file")
+            return False
+        if container:
+            return True
+        self.archive_files += 1
+        if self.archive_files > _ARCHIVE_FILE_LIMIT:
+            self._skip(name, "file count cap")
+            return False
+        return True
+
+    @staticmethod
+    def _chunks(read: Callable[[int], bytes], *, size: int) -> bytes:
+        data = bytearray()
+        while chunk := read(_CHUNK):
+            data.extend(chunk)
+        if len(data) != size:
+            raise EOFError
+        return bytes(data)
 
     def _member(self, archive: ZipFile, entry: ZipInfo) -> bytes:
         # The ZIP itself must fit on the wire. Inside it count the actual files, not the
@@ -2149,18 +2253,104 @@ class _SupplementReport:
         if entry.file_size > self.remaining:
             raise _OverCap
         with archive.open(entry) as member:
-            return member.read(self.remaining)
+            # Reserve before inflating. A CRC failure can consume the last chunk without
+            # returning it to us, and must not refund that work to another member.
+            self.remaining -= entry.file_size
+            return self._chunks(member.read, size=entry.file_size)
 
-    def _read(self, name: str, read: Callable[[], bytes]) -> Iterator[str]:
+    def _zip_members(self, archive: ZipFile, *, parent: str | None) -> Iterator[str]:
+        # Europe PMC's ZIP delivers the same files as the store. Only the publisher's
+        # archive consumes the nesting level. Count a container's files, not the wrapper.
+        for entry in archive.infolist():
+            label = entry.orig_filename
+            name = f"{parent}/{label}" if parent else label
+            if label.endswith("/"):
+                continue
+            regular = stat.S_IFMT(entry.external_attr >> 16) in (0, stat.S_IFREG) and not (
+                entry.external_attr & 0x10
+            )
+            container = parent is None and label.lower().endswith(_ARCHIVES)
+            if not self._accept(name, regular=regular, container=container):
+                continue
+            yield from self._read(
+                name, partial(self._member, archive, entry), parent=parent, from_archive=True
+            )
+
+    def _archive(self, name: str, data: bytes) -> Iterator[str]:
+        if name.lower().endswith(".zip"):
+            with ZipFile(BytesIO(data)) as archive:
+                if not any(not entry.orig_filename.endswith("/") for entry in archive.infolist()):
+                    raise BadZipFile
+                yield from self._zip_members(archive, parent=name)
+            return
+        with (
+            _TarStream(data, report=self) as stream,
+            tarfile.open(fileobj=stream, mode="r|", bufsize=tarfile.BLOCKSIZE) as tar,
+        ):
+            tar.stream = True  # Do not cache the headers of all the files beyond the cap.
+            found = False
+            while (entry := tar.next()) is not None:
+                found = True
+                label = f"{name}/{entry.name}"
+                if not self._accept(label, regular=entry.isfile() and entry.sparse is None):
+                    continue
+                if entry.size > self.remaining:
+                    self._skip(label, "size cap")
+                    raise _OverCap
+                # Never resolve a link. tarfile advances past the rest of a skipped member
+                # through the same metered stream when it reads the next header.
+                member = tar.extractfile(entry)
+                if member is None:
+                    raise ValueError
+                with member:
+                    yield from self._read(
+                        label,
+                        partial(self._chunks, member.read, size=entry.size),
+                        parent=name,
+                        from_archive=True,
+                    )
+            if not found:
+                raise ValueError
+            stream.finish()
+
+    def _read(
+        self, name: str, read: Callable[[], bytes], *, parent: str | None = None, from_archive: bool = False
+    ) -> Iterator[str]:
         suffix = Path(name).suffix.lower()
-        if suffix not in _READABLE_FILES:
+        packed = name.lower().endswith(_ARCHIVES)
+        if packed and parent is not None:
+            self._skip(name, "nested archive")
+            return
+        if not packed and suffix not in _READABLE_FILES:
             self._skip(name, "unsupported type")
             return
         try:
             data = read()
             if not data:
                 raise _EmptyFile
-            self.remaining -= len(data)
+            if not from_archive:
+                if len(data) > self.remaining:
+                    raise _OverCap
+                self.remaining -= len(data)
+        except FulltextUnavailable as exc:
+            if isinstance(exc, (_PmcStoreUnavailable, _OutOfTime)):
+                self.store_download_failed = True
+            self._skip(name, _download_reason(exc))
+            return
+        except Exception:
+            if parent is not None:
+                self._skip(parent, "unreadable archive")
+            self._skip(name, "unreadable file")
+            return
+        if packed:
+            try:
+                yield from self._archive(name, data)
+            except _OverCap:
+                self._skip(name, "size cap")
+            except Exception:
+                self._skip(name, "unreadable archive")
+            return
+        try:
             if suffix in _OFFICE_FILES:
                 # Workbooks and Word files are themselves ZIPs. Reserve their parts once, before
                 # either openpyxl view or the Word reader inflates them, against the article allowance.
@@ -2169,10 +2359,8 @@ class _SupplementReport:
                 if expanded > self.remaining:
                     raise _OverCap
                 self.remaining -= expanded
-            text, gap = _supplement_text(name, data)
-        except FulltextUnavailable as exc:
-            if isinstance(exc, (_PmcStoreUnavailable, _OutOfTime)):
-                self.store_download_failed = True
+            text, gap = _supplement_text(name, data, pdf_budget=self.pdf_budget if from_archive else None)
+        except _OverCap as exc:
             self._skip(name, _download_reason(exc))
             return
         except Exception:
@@ -2181,7 +2369,7 @@ class _SupplementReport:
             self._skip(name, "unreadable file")
             return
         if gap:
-            self._skip(name, gap)
+            self._skip(name, _display_name(gap))
         if not text.strip():
             if not gap:
                 self._skip(name, "unreadable file")
@@ -2228,7 +2416,7 @@ class _SupplementReport:
                     continue
                 # Passed only when listed, so an injected client written before RM671 keeps working.
                 listed = {"url": urls[name]} if name in urls else {}
-                yield from self._read(
+                documents = self._read(
                     name,
                     partial(
                         epmc.download_supplement,
@@ -2239,6 +2427,18 @@ class _SupplementReport:
                         **listed,
                     ),
                 )
+                # A preprint search can stop as soon as every quote matches. Look one
+                # document ahead within this download so a hit on its first member
+                # cannot claim the whole archive, including an unread or corrupt tail.
+                previous = None
+                for document in documents:
+                    if previous is not None:
+                        self.pending_preprint_files = True
+                        yield previous
+                    previous = document
+                self.pending_preprint_files = index < len(links)
+                if previous is not None:
+                    yield previous
             return
         # An older injected client may only know the archive. Never open a real transport
         # behind it. The standard client lends the store its injected stream for both legs.
@@ -2278,11 +2478,11 @@ class _SupplementReport:
         except FulltextUnavailable as exc:
             self.unread.setdefault(_download_reason(exc), []).extend(names)
             return
-        except (BadZipFile, ValueError, OSError):
+        except (BadZipFile, ValueError, OSError, NotImplementedError):
             self.unread["could not fetch a valid archive"] = names
             return
         with archive:
-            members = [entry for entry in archive.infolist() if not entry.is_dir()]
+            members = [entry for entry in archive.infolist() if not entry.orig_filename.endswith("/")]
             if not members:
                 self.unread["could not fetch a valid archive"] = names
                 return
@@ -2292,8 +2492,7 @@ class _SupplementReport:
             for name in names:
                 if name not in present:
                     self._skip(name, "missing from archive")
-            for entry in members:
-                yield from self._read(entry.filename, partial(self._member, archive, entry))
+            yield from self._zip_members(archive, parent=None)
 
 
 def _download_reason(exc: FulltextUnavailable) -> str:
