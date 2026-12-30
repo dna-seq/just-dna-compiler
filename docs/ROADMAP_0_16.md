@@ -93,6 +93,30 @@ cost one more request per locus to find what did not occur once.
     module alters is withheld with the other references, since it was measured on the published score.
   - `reference_examples/hirisplex` gets rows only for the 2014 refit it carries, once those figures are read in the paper; until then the tests use made-up ones.
 
+## The review round of 0.16 (round 1, on 89b727aa), as the pm placed it
+
+Four reports, one surface each; this section grows as each lands. The reviewers' texts are the lead's. What holds the cut is
+RELEASE_CYCLE § Minors, step 5.
+
+### Traits (2026-12-30)
+
+**Before the cut:**
+
+| Class | Ruling |
+|---|---|
+| T1: an age row with no central figure must still name a `statistic` | Blocks: a requirement cannot be loosened after the release, and the author is made to state a median nobody reported. `statistic` is required when an age kind has a `value`, optional on an age row without one, refused on every other kind. The design's own line caused it and is corrected (PROPOSAL_0_16 § 8) |
+| T2: a spec with its own `heritability.csv` or `condition_facts.csv` is refused | Blocks, documentation only; the refusal is right. It is not rare: just-dna-curation at 9c42819d has 21 modules with a `heritability.csv` of its own columns, and 0.16's model refuses all 247 rows. The note's entry, the line on what a 0.15 compiler does, COMPILER.md's example and the test over the new names, as proposed. The curators are told before the cut |
+| T3.1: `trait_match` beside an empty `trait` | Refused for `close`, `broader` and `narrower`, which contradict an empty `trait` (the section itself). `same` stays legal: it is redundant and true, and a refusal could not be withdrawn later. So not the mutual pair the report proposes |
+| T3.2: `withheld` with no source and no citation | Refused: the member means that a source hid the count, so there is a source to name |
+| T4: `trait_category_unused` on a module where no table has a `category` column | Into 0.16, which introduced it: the advice cannot be followed. The check is withheld there, as proposed |
+| T5, the seven new columns: `-0.0` does not survive the round trip | Blocks as a round-trip loss 0.16 introduces, and folding it after the release would move a published signature. `canonical_double` on the seven |
+| T7.4: members defined only in the proposal | The definitions go into SCHEMAS.md, TABLES.md and the field descriptions: a member's meaning is contract at the release |
+
+**0.17, one item per class:** T3.3 as a warning (a `period_prevalence` with no `population`); T5's other half, a walk asserting that every
+authored float field folds `-0.0`, with `weight`; T6, one readable-file check for every ancillary file; T7.2, the duplicate message that
+speaks of units when two intervals are the cause (the refusal stays, one age has one row); T7.3, the companion
+`scaffold` does not offer, `sv_extents.csv` with it. **0.18:** T7.1, a column saying what a heritability range is, a feature and legal later.
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).

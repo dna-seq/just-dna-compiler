@@ -288,9 +288,9 @@ One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`,
 | Column | Required | Meaning |
 |---|---|---|
 | `trait_efo_id` | no | the ontology id or ids of the condition the figure is shown for, spelled and checked as in `variants.csv`; not in the key |
-| `trait_match` | with `trait` | closed: `same`, `close`, `broader`, `narrower`: how the source's condition compares with the section's |
+| `trait_match` | with `trait` | `same` alone may stand without `trait`; closed: `same`, `close`, `broader`, `narrower`: how the source's condition compares with the section's |
 | `kind` | yes | closed: `prevalence` (have it now), `period_prevalence` (have it on record within a stated period), `ever_had` (have ever had it), `cumulative_incidence` (get it between two ages), `age_at_first_record` (first seen in the source's records), `age_at_diagnosis` (a study states the age at diagnosis), `age_at_onset` (when it began) |
-| `statistic` | with an age kind, and only then | closed: `median`, `mean` |
+| `statistic` | with an age kind's `value` | closed: `median`, `mean`; optional on an age row without a `value`, refused on every other kind |
 | `sex` | no | `male` or `female`; empty means the figure is not split by sex |
 | `age_min`, `age_max` | no | as in `studies.csv`. For `cumulative_incidence`, the ages between which people get it |
 | `value`, `unit` | with a figure | `unit` closed: `percent`, `per_1000`, `per_10000`, `per_100000`, `years`; `years` for an age and never otherwise. `value` may be empty only beside a `reported_range` |
@@ -377,6 +377,12 @@ before the vocabulary is published, since a member added later is one that an ol
 - **`ever_recorded` gets no kind**: its 3 figures are `ever_had`. The kinds differ by the time they cover (now, a period, ever). That the
   figure comes from records is how it was counted, and `note` says so.
 - **`unclear` gets no `trait_match`**: the curators use it for one condition (ADHD, 27 figures) and say not to show it, so those rows stay out.
+
+**Revised 2026-12-30 for the review round** ([ROADMAP_0_16](../ROADMAP_0_16.md) § The review round of 0.16). The table above carries the first two:
+
+- **`statistic` is not asked of an age row without a `value`**: a range with no middle, or an absence, has no median or mean to name.
+- **`close`, `broader` and `narrower` need a `trait`**, since an empty one is the section itself.
+- **`withheld` needs a `source` or a citation**: it says that a source hid the count.
 
 **Refused:** one table for both, since most columns of the second mean nothing in the first; a wide row per condition, where
 a new kind of figure needs a new column; a boolean `suppressed`, which has no unknown.
