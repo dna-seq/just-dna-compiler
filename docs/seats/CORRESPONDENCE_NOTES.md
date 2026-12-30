@@ -14,6 +14,11 @@ word in this session the same night).
   correspondence and longevity-loci in plain text through desk-winternewt/secretary. The shape is 655116132's. Then tell the
   lead the commit and the message. Checked 2026-12-30: the three `git+https` installs at 89b727aa work, and
   `reference_examples/gnomad_ancestry_panel` compiles under `--strict` from them.
+  The covering text is written: `/data/just-dna-repro/s290/preview_0_16_body.md`.
+- **Timed step: [desk #1533](https://github.com/fogbank-isles/desk/issues/1533) posts on forge #60 at 2026-12-31 03:00 CET on silence** (D35; the pm
+  656562992): 0.16 refuses the curators' 21 `heritability.csv` files (247 rows at 9c42819d; all pass the row model after `short` →
+  `caption`, `groups` dropped, two statuses renamed; lipidmetabolism lines 6 and 8 need a `trait`). The cut waits for it (asked of the pm).
+- **When the review round's T1 and T3 land on `0.16`:** run the curators' condition figures through the model again (S289).
 - **Waiting on the curators, #60:** skin_looks line 11 (`not_estimated` or `unknown`) and bones_joints_pain line 5 (`at_most`?).
   Both lines were unchanged at just-dna-curation e3bf6463. The answer goes to the lead and the pm the same turn (656357995).
 - **How a posted reply's desk item closes:** `post.py --issue N --from just-dna-compiler/correspondence --upstream URL`, then a
