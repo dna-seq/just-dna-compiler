@@ -1929,21 +1929,6 @@ assigning verdicts. Call `PlacementCheck.pieces(rsid, locus)` and pass each retu
 whole group. With no witness asked, or away from a mirror, the tuple contains the original locus.
 The complete set of alleles still accounts for each witness's evidence before the split.
 
-Enrichment checks whether the **whole source locus** hosts the genotype before choosing
-pieces (RM785). `PlacementCheck.pieces_for_calls(rsid, locus, constraints=...)`
-returns the pieces named by individual calls, including the whole group when a call
-spans pieces. An unsplit locus stays whole. For a split with no exact ALT selection,
-`None` asks the caller to check hosting on each piece. A call naming ALTs in
-different pieces keeps the original locus with its group verdict, subject to the same
-dispute check. At rs746071566, if ClinVar witnesses only the shorter insertion and its
-reverse, `AGGAGTC/AGGAGTCGGAGTC` keeps `A>AGGAGTC,AGGAGTCGGAGTC` as `unplaced`.
-The witness confirms only one of the two ALTs. Separate `variants.csv` rows sharing the
-key can each select a piece of that locus. When the same key also has a spanning
-call, the table keeps those pieces alongside the group. Each retains its own verdict.
-Only at a mirrored position can another variant row's fill turn a hosting refusal
-into a warning under `strict`. At an ordinary position, even under the same rsID,
-enrichment still selects loci using the first row's genotype.
-
 - **A disagreement withholds the locus.** The locus holding the disputed allele is not written; a locus
   of the same rsID nobody disputes still is. When every locus is withheld, an rsID-only subject stays
   unresolved (so `strict` refuses, and its sentence names the disagreement rather than asking for a

@@ -243,20 +243,6 @@ an edit pass after the only agreeing allele was removed. Ordinary enrichment kee
 old whole-locus verdicts at mirrored indels. Ordinary enrichment keeps recorded rows.
 A previously unique positional fill can become ambiguous. Check the
 `unplaced_mirrored_genotype` finding before publishing.
-In `variants.csv`, `A/AGGAGTC` at rs746071566 filled only the deletion in 0.15.3 and
-now fills both opposite events when both are witnessed, passing `strict` with the
-`rsid_genotype_reads_as_two_events` warning.
-
-**RM785.** At a mirrored indel, an earlier 0.16 build could lose one of two called
-ALTs even when `strict` passed. A homozygote could also land on a witnessed sibling
-that lacked the called allele, including in 0.15.3. For modules enriched by those
-builds, run `enrich --rederive` with the witness snapshots, then recompile. The new
-resolution keeps the locus whole when the call spans pieces and the compiler prefers
-an exact spelling. `PlacementCheck.pieces_for_calls` keeps the separate pieces
-alongside the group when the module needs both. Multi-genotype modules at mirrored
-sites that an earlier 0.16 build refused can compile again. Under `strict`, a locus
-at a mirrored site that one `variants.csv` row rejects now gives a warning when
-another row of that key fills it.
 
 **`manifest.stats` tier maps (found by RM761's example).** A module with neither a variant row nor
 a gene-bearing table used to publish `clin_sig_counts` and `clin_sig_variant_counts` as `{}`, where

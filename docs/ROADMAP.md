@@ -3485,10 +3485,6 @@ The homozygous genotype `AGGAGTCGGAGTC/AGGAGTCGGAGTC` was already wrong in 0.15.
 
 **Repair, as placed.** Hosting is asked of the whole locus, then it is split. Called ALTs that fall in two pieces keep the locus whole (RM270's rule), and an exact spelling is preferred to a witnessed sibling, which closes the homozygous case too. The guard: for every genotype over a mirror's alleles, every called allele is the `ref` or an ALT of a written locus. One sentence in INTEGRATION_0_16 for what is not a defect: `A/AGGAGTC` in `variants.csv` filled one row (the deletion) in 0.15.3 and fills two opposite events in 0.16, `strict` passing with a warning.
 
-**Built (2026-12-30, on the `0.16` branch).** Enrichment checks the whole mirrored locus first. `PlacementCheck.pieces_for_calls` keeps the group for a spanning call and the pieces other calls name, each with its own verdict. The compiler prefers an exact spelling. At a mirrored site a hosting rejection warns under `strict` when another `variants.csv` row under the key fills that locus after mirror selection. Otherwise it refuses, even if a positional row uses the locus. A row without a host still refuses, with no pointer to a missing locus error. Tests check both digests and the reversed loci in both row orders at the mirror. Ordinary loci retain their strict refusals, including at another position of the same rsID. Ordinary enrichment, key assignment and the schema are unchanged.
-
-**Residuals** RM807: an ordinary one-to-many rsID is enriched for its first row's genotype only (a minor, parked). Both halves must land together. Enrichment writes every locus some row fits, and the compiler gives rows filled at different positions their own keys.
-
 ## RM786 — `other_assembly` is counted as a withholding reason beside a good placement, so a fully placed rsID is reported as partially withheld
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (review round 1, species S5; placed by the pm, 2026-12-30: into 0.16, whose field it is) · **Owner** enricher (`species_placement._withheld_reasons`) · *related* RM731
