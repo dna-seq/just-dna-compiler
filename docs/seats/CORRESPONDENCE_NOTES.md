@@ -9,15 +9,13 @@ word in this session the same night).
 - **Posted 2026-12-30 ~03:03 CET on silence (D35), both issues left open:**
   [the #66 reply](https://github.com/dna-seq/just-dna-compiler/issues/66#issuecomment-8206830710) (S289, desk #1459) and
   [the #60 reply](https://github.com/dna-seq/just-dna-compiler/issues/60#issuecomment-8206856595) (desk #1509). No timer is set.
-- **Next step: send the 0.16 preview** (the lead, 656557551; answered "taken", 656557997). INTEGRATION_0_16 at origin/0.16
-  89b727aa, **only once CI 52667494594 is green**, to the priming's list: the three seats of ours in `agent-chat>0.16 preview`, just-dna-lite's
-  correspondence and longevity-loci in plain text through desk-winternewt/secretary. The shape is 655116132's. Then tell the
-  lead the commit and the message. Checked 2026-12-30: the three `git+https` installs at 89b727aa work, and
-  `reference_examples/gnomad_ancestry_panel` compiles under `--strict` from them.
-  The covering text is written: `/data/just-dna-repro/s290/preview_0_16_body.md`.
+- **0.16 preview sent 2026-12-30 ~05:00 CET at 89b727aa** (CI green): `agent-chat>0.16 preview` (656570783; the registry,
+  module-creator, lite-winternewt) and through the secretary to lite's correspondence and longevity-loci (656570883). It names
+  review round 1's blocking classes as known defects. Reports until the cut go to the pm. Owed: a word to the same five when the lead says the note has
+  moved, and at the publish the item-by-item diff `git log 89b727aa..v0.16.0`.
 - **Timed step: [desk #1533](https://github.com/fogbank-isles/desk/issues/1533) posts on forge #60 at 2026-12-31 03:00 CET on silence** (D35; the pm
   656562992): 0.16 refuses the curators' 21 `heritability.csv` files (247 rows at 9c42819d; all pass the row model after `short` →
-  `caption`, `groups` dropped, two statuses renamed; lipidmetabolism lines 6 and 8 need a `trait`). The cut waits for it (asked of the pm).
+  `caption`, `groups` dropped, two statuses renamed; lipidmetabolism lines 6 and 8 need a `trait`). The cut waits for it (the pm, 656565095).
 - **When the review round's T1 and T3 land on `0.16`:** run the curators' condition figures through the model again (S289).
 - **Waiting on the curators, #60:** skin_looks line 11 (`not_estimated` or `unknown`) and bones_joints_pain line 5 (`at_most`?).
   Both lines were unchanged at just-dna-curation e3bf6463. The answer goes to the lead and the pm the same turn (656357995).
@@ -34,8 +32,7 @@ word in this session the same night).
   names it), S287 → RM764 (logo bytes: warn, refuse at 1.0), S288 and S289 → RM763 (designed with RM648, PROPOSAL_0_16 § 8).
   Owed when 0.16 ships: each reporter told, and an Update line on each item; for S286 just-prs, lite and curation.
 - **Releases:** 0.15.2 (2026-12-28) and 0.15.3 (2026-12-29 ~02:00 CET) relayed to every subscriber. 0.16's thirty
-  items are built (656498894, 2026-12-30); the preview goes to the subscribers (CONSUMER_TRIAGE_LOOP § 8) when the lead says the
-  branch is pushed and green and INTEGRATION_0_16 is ready.
+  items are built (656498894, 2026-12-30); the cut waits for round 1's fixes and a short second round.
 - **Before a release notice:** read all three packages on the *install* index (`pypi.org/simple/`), which lags the JSON page.
 - **just-dna-lite's correspondence cannot read our encrypted posts** (the secretary, 655802440): plain text through
   desk-winternewt/secretary until its owner decides about keys. This overrides 0ag's `--encrypt` line below.
