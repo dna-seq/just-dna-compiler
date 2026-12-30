@@ -193,7 +193,16 @@ image decodes. A mismatch becomes a refusal at 1.0.
 - **RM774.** The literature pass searches one level of publisher archives (`.tgz`,
   `.tar.gz`, `.zip`) on both PMC routes and for preprints. Coverage can now name
   `ARCHIVE/MEMBER`. The 200-file limit and the two PDF clocks apply across all
-  archives of one article. Use `literature --rederive` to repeat a pinned search.
+  archives of one article. Loose files in Europe PMC's delivery ZIP count toward
+  the same 200 files as publisher archive members. Use `literature --rederive` to repeat a pinned search.
+- **RM787, RM788 and RM789.** A store image leaves a miss open unless JATS identifies
+  it as an article figure. The pass recognizes inline supplements, skips tar directories
+  and searches worksheet cells beyond a mistaken declared range. Repeat a pinned search
+  with `literature --rederive` if the old reader could have missed a quote.
+- **RM790.** In a script, put the literature pass and any one-time setup under
+  `if __name__ == "__main__":`. Reading a PDF or matching a regular expression runs in a
+  child process. On Python 3.14 the default start method (`forkserver` on Linux)
+  imports the caller's main module again, repeating any unguarded side effects.
 
 ### Corrected derivations
 
@@ -232,4 +241,16 @@ zero. A reader that treated an absent key as zero sees no difference; one that t
 
 ## 3. Known issues
 
-None yet. INTEGRATION_0_15 § 3's two items that waited for 0.16 (RM748, RM750) are fixed on this branch.
+INTEGRATION_0_15 § 3's two items that waited for 0.16 (RM748, RM750) are fixed on this branch.
+
+**Supplement searches in 0.16, filed for 0.17.** The pass skips workbook cell comments,
+text boxes, images, charts and embedded files, and files attached to PDFs, without naming
+them as unread. An otherwise complete search records a quote present only there as absent.
+The 0.17 work will name these gaps. A check of 132 workbooks and 87 PDFs from 50 cited
+articles found one workbook with an image and one with a chart. None had comments, text
+in drawings or a cell lost to the worksheet range. No PDF had an attachment.
+
+**Limit of the PDF search.** A table printed as an image on a page that also has text
+is outside the search and will not be reported as a gap. Of the 87 PDFs, 52 had a page
+with both text and an image in the first 60 pages. Even a logo would keep a search open
+under such a rule, affecting most of those PDFs.

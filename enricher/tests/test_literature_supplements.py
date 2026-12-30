@@ -3,6 +3,7 @@
 import gzip
 import logging
 import multiprocessing
+import re
 import stat
 import tarfile
 from collections.abc import Callable, Iterator
@@ -90,7 +91,7 @@ def _article(
     reply: Callable[[], httpx.Response],
     *,
     access: str = "Y",
-    xml: str = _FULLTEXT_XML,
+    xml: str | None = _FULLTEXT_XML,
     store: Callable[[httpx.Request], httpx.Response] | None = None,
 ) -> EuropePmcClient:
     search = _supplement_search("Y")
@@ -103,7 +104,7 @@ def _article(
         if request.url.path.endswith("/search"):
             return httpx.Response(200, json=search)
         if request.url.path.endswith("/fullTextXML"):
-            return httpx.Response(200, text=xml)
+            return httpx.Response(404) if xml is None else httpx.Response(200, text=xml)
         assert request.url.path.endswith(f"/{record['pmcid']}/supplementaryFiles")
         assert request.url.params["includeInlineImage"] == "false"
         return reply()
@@ -953,6 +954,49 @@ def test_mixed_pdf_keeps_hits_and_withholds_misses(tmp_path: Path, make_pdf: Cal
     assert result.unread_supplements == {_REAL: {"no text layer on 1 of 2 pages": ["tables.pdf"]}}
 
 
+def _wrong_dimension(phrase: str, ref: str) -> bytes:
+    with ZipFile(BytesIO(_xlsx(phrase))) as package:
+        parts = {name: package.read(name) for name in package.namelist()}
+    sheet = "xl/worksheets/sheet2.xml"
+    parts[sheet], changes = re.subn(
+        rb'<dimension ref="[^"]*"', f'<dimension ref="{ref}"'.encode(), parts[sheet]
+    )
+    assert changes == 1
+    return _zip(parts)
+
+
+def test_narrow_dimension_keeps_cells_beyond_a1(tmp_path: Path) -> None:
+    quote = "sentence only in the lost part"
+    archive = _zip({"table.xlsx": _wrong_dimension(f"gene {quote}", "A1")})
+    result = enrich_literature(
+        _study(tmp_path, quote),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+    )
+    assert result.quotes_found == result.rows[0].quotes_authored
+    assert result.rows[0].quote_source == "supplement" and not result.unread_supplements
+
+
+def test_wide_dimension_does_not_pad_either_view(monkeypatch: pytest.MonkeyPatch) -> None:
+    phrase = "gene lost words"
+    data = _wrong_dimension(phrase, "A1:XFD8000")
+    # Observe real row widths in both views. A time limit would depend on the host.
+    worksheet = openpyxl.worksheet._read_only.ReadOnlyWorksheet
+    iter_rows = worksheet.iter_rows
+    widths: set[tuple[bool, int]] = set()
+
+    def measured(sheet: object, *, values_only: bool = False) -> Iterator[tuple[object, ...]]:
+        for row in iter_rows(sheet, values_only=values_only):
+            if row:
+                widths.add((values_only, len(row)))
+            yield row
+
+    monkeypatch.setattr(worksheet, "iter_rows", measured)
+    assert literature._supplement_text("table.xlsx", data) == (phrase, None)
+    assert widths == {(values_only, len(phrase.split())) for values_only in (False, True)}
+
+
 def test_uncached_formula_withholds_workbook_misses(tmp_path: Path) -> None:
     archive = _zip({"values.xlsx": _xlsx("located here =1+1")})
     result = enrich_literature(
@@ -1014,6 +1058,66 @@ def _listing(files: dict[str, bytes], token: str = "") -> httpx.Response:
     )
 
 
+def test_inline_supplement_is_positive_evidence() -> None:
+    xml = _FULLTEXT_XML.replace(
+        "</body>",
+        '<inline-supplementary-material xmlns:xlink="http://www.w3.org/1999/xlink" '
+        'xlink:href="tables/Table_S1.txt"/></body>',
+    )
+    article = literature._jats_article(xml)
+    assert article is not None and article.supplementary_files is True
+    assert article._supplement_links == (("Table_S1.txt", ""),)
+
+
+@pytest.mark.parametrize(
+    "material",
+    [
+        '<inline-supplementary-material xlink:href="Supplementary_Figure_S2.tif"/>',
+        "<supplementary-material><label>Figure S2</label></supplementary-material>",
+        '<supplementary-material><graphic xlink:href="Supplementary_Figure_S2.tif"/></supplementary-material>',
+        '<inline-supplementary-material><inline-graphic xlink:href="Supplementary_Figure_S2.tif"/>'
+        "</inline-supplementary-material>",
+        None,  # BioC has no JATS figure links.
+    ],
+)
+def test_store_accounts_for_every_key(tmp_path: Path, material: str | None) -> None:
+    version = f"{_PMC}.1"
+    xml = None
+    if material is not None:
+        xml = _FULLTEXT_XML.replace(
+            "</body>",
+            '<p xmlns:xlink="http://www.w3.org/1999/xlink">'
+            f'<inline-graphic xlink:href="figures/diagram"/>{material}</p></body>',
+        )
+    own = {f"{version}/{version}.pdf"}
+    images = {f"{version}/gkx1153fig1.jpg", f"{version}/diagram.png"}
+    figures = images if xml else set()
+    table = f"{version}/Table_S1.txt"
+    files = dict.fromkeys(own | images | {f"{version}/Supplementary_Figure_S2.tif"}, b"image")
+    files[table] = b"readable table"
+    searched: set[str] = set()
+
+    def store(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/":
+            return _listing(files)
+        key = request.url.path[1:]
+        searched.add(key)
+        return httpx.Response(200, content=files[key])
+
+    result = enrich_literature(
+        _study(tmp_path, files[table].decode(), "sentence only in the lost part"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(404), xml=xml, store=store),
+        bioc=_bioc(_BIOC_CLINVAR),
+        check_doi=False,
+    )
+    unread = set(result.unread_supplements.get(_REAL, {}).get("unsupported type", []))
+    assert set(files) == searched | unread | own | figures
+    assert searched == {table} and unread == set(files) - searched - own - figures
+    assert result.rows[0].quote_source == "fulltext"
+    assert result.quotes_checked == result.quotes_found == 1
+
+
 def test_store_reads_every_version_before_archive(tmp_path: Path) -> None:
     versions = [f"{_PMC}.{i}" for i in (1, 2)]
     files = {f"{v}/Table #1.txt": f"only in {v}".encode() for v in versions}
@@ -1039,7 +1143,13 @@ def test_store_reads_every_version_before_archive(tmp_path: Path) -> None:
     result = enrich_literature(
         _study(tmp_path, *(v.decode() for v in files.values()), "article-file-marker", "figure-file-marker"),
         eutils=_eutils(),
-        europepmc=_article(lambda: httpx.Response(503), store=store),
+        europepmc=_article(
+            lambda: httpx.Response(503),
+            xml=_FULLTEXT_XML.replace(
+                "</body>", '<graphic xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="fig1"/></body>'
+            ),
+            store=store,
+        ),
         check_doi=False,
     )
     assert asked == sorted(files)
@@ -1499,9 +1609,34 @@ def test_packed_names_and_special_files() -> None:
     assert report.unread["unsupported type"] == [r"proof.zip/../bad\n\x1b[31m.doc"]
 
 
+@pytest.mark.parametrize("name", ["s.tgz", "s.zip"])
+def test_packed_folder_completes_search(tmp_path: Path, name: str) -> None:
+    folder = tmp_path / "x"
+    folder.mkdir()
+    table = folder / "a.txt"
+    table.write_text("alpha words")
+    stream = BytesIO()
+    if name.endswith(".tgz"):
+        with tarfile.open(fileobj=stream, mode="w:gz") as tar:
+            tar.add(folder, arcname=folder.name)
+    else:
+        with ZipFile(stream, "w") as archive:
+            for path in (folder, table):
+                archive.write(path, path.relative_to(tmp_path))
+    result = enrich_literature(
+        _study(tmp_path / "spec", table.read_text(), "missing passage"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=_zip({name: stream.getvalue()}))),
+        check_doi=False,
+    )
+    assert not result.unread_supplements
+    assert result.rows[0].quote_source == "supplement"
+    assert result.quotes_found == 1 and result.quotes_checked == result.rows[0].quotes_authored
+
+
 def test_packed_tar_special_files() -> None:
     stream = BytesIO()
-    kinds = (tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.CHRTYPE, tarfile.DIRTYPE, tarfile.GNUTYPE_SPARSE)
+    kinds = (tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.CHRTYPE, tarfile.GNUTYPE_SPARSE)
     with tarfile.open(fileobj=stream, mode="w:gz", format=tarfile.GNU_FORMAT) as tar:
         for kind in kinds:
             info = tarfile.TarInfo(kind.decode() + ".txt")

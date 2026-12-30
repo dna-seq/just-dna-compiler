@@ -41,6 +41,32 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-30 — RM790: scripts calling the literature pass have a documented startup guard (a minor, for 0.16)
+
+Put the call under `if __name__ == "__main__":` so a child reading a PDF or matching a
+pattern on Python 3.14 does not run it again. The upgrade note and enricher reference
+also explain which files count toward the 200-file limit and where a workbook or PDF
+can still hide a quote. This changes the guidance only.
+
+## 2026-12-30 — RM789: a worksheet's declared range no longer hides cells (a minor, for 0.16)
+
+The literature pass reads the cells present in each worksheet in both the value and
+formula views. A short range used to turn a hit outside it into a miss. An overwide
+range could make the reader fill out every row to column XFD. Use `literature --rederive`
+to repeat a pinned search.
+
+## 2026-12-30 — RM788: a folder packed into a tar supplement can complete a search (a minor, for 0.16)
+
+The literature pass skips directory entries in `.tgz` and `.tar.gz` supplements as it
+does in a ZIP. A directory used to leave every miss open even after the reader searched
+all its files. Links, devices and sparse files still count as unread.
+
+## 2026-12-30 — RM787: an unrecognized image in PMC's store keeps a quote miss open (a minor, for 0.16)
+
+Only an image that JATS identifies as an article figure can be left out of the search.
+The pass reads inline supplement links too. Other images appear under `unsupported type`,
+including all images when BioC supplied the body. A hit in a readable table still counts.
+
 ## 2026-12-30 — RM761: an ancestry reference panel joins the reference examples (a minor, for 0.16)
 
 `reference_examples/gnomad_ancestry_panel/` is the corpus's first module whose only tables
