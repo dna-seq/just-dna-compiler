@@ -386,15 +386,39 @@ def test_haplotype_extent_checks_after_resolution(tmp_path: Path, extents: str, 
     assert set(checked.errors_summary) == set(compiled.errors_summary) == {code}, checked.errors
 
 
-@pytest.mark.parametrize("rsid", ["rs1667266283", ""])
-def test_extent_in_both_tables_requires_one_unambiguous_key(tmp_path: Path, rsid: str) -> None:
+@pytest.mark.parametrize("variant_rsid", ["", "rs1667266283"])
+@pytest.mark.parametrize(("hap_rsid", "hap_ref"), [("", "G"), ("", ""), ("rs1667266283", "G")])
+def test_extent_in_both_tables_keeps_the_variant_key_and_place(
+    tmp_path: Path, variant_rsid: str, hap_rsid: str, hap_ref: str
+) -> None:
     spec = _spec(tmp_path / "spec", "," + _BY_POSITION)
+    (spec / "variants.csv").write_text(_VARIANTS.replace("rs1667266283", variant_rsid))
+    (spec / "studies.csv").write_text(f"rsid,chrom,start,ref,pmid\n{variant_rsid},2,47475521,G,16199547\n")
+    _check_extent_with_haplotype(spec, tmp_path, f"{hap_rsid},2,47475521,{hap_ref}")
+
+
+def test_extent_by_rsid_keeps_the_variant_place_even_when_the_haplotype_is_elsewhere(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec", "rs1667266283,,,<DEL:926>,,,,,true\n")
+    _check_extent_with_haplotype(spec, tmp_path, "rs1667266283,2,47480000,T")
+
+
+def _check_extent_with_haplotype(spec: Path, tmp_path: Path, hap_site: str) -> None:
+    alone = compile_module(spec, tmp_path / "alone")
+    assert alone.success, alone.errors
+    cells = ("variant_key", "variant_chrom", "variant_start")
+    expected = pl.read_parquet(tmp_path / "alone" / SV_EXTENTS_PARQUET).select(cells).rows()
+    weights = pl.read_parquet(tmp_path / "alone" / "weights.parquet")
+    assert expected == weights.select("variant_key", "chrom", "start").rows()
+
     (spec / "haplotypes.csv").write_text(
-        f"haplotype_name,rsid,chrom,start,ref,allele,gene\n*5,{rsid},2,47475521,G,<DEL:926>,MSH2\n"
+        f"haplotype_name,rsid,chrom,start,ref,allele,gene\n*5,{hap_site},<DEL:926>,MSH2\n"
     )
     result = compile_module(spec, tmp_path / "out")
     assert result.success, result.errors
     assert not [w for w in result.warnings if "describe nothing" in w]
-    row = pl.read_parquet(tmp_path / "out" / SV_EXTENTS_PARQUET).row(0, named=True)
-    expected = (rsid, "2", 47475521) if rsid else (None, None, None)
-    assert (row["variant_key"], row["variant_chrom"], row["variant_start"]) == expected
+    assert pl.read_parquet(tmp_path / "out" / SV_EXTENTS_PARQUET).select(cells).rows() == expected
+    back = reverse_module(tmp_path / "out", tmp_path / "back")
+    second = compile_module(back, tmp_path / "again")
+    assert second.success, second.errors
+    assert second.manifest.content_signature == result.manifest.content_signature
+    assert second.manifest.artifact.digest == result.manifest.artifact.digest

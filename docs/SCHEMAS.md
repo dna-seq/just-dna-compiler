@@ -782,6 +782,12 @@ start range or the length range). **Warned** (`sv_extent_describes_nothing`, bot
 `variants.csv` or `haplotypes.csv` row carries at that variant. Copy-number rows have no site to
 describe (RM65).
 
+In `sv_extents.parquet`, `variant_key`, `variant_chrom` and `variant_start` come from the matching
+`variants.csv` rows alone. Only when none matches does the compiler use the matching `haplotypes.csv`
+rows. Distinct keys or positions within the chosen table leave all three cells null, as does no match.
+An unplaced rsID can supply the key alone. Join a haplotype by the two coordinates and its case-folded
+`allele`, never by `variant_key`.
+
 ## Row models — key fields
 
 Only the load-bearing fields are listed; read the model for the full set and validators. `?` = optional.

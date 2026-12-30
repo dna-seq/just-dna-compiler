@@ -3418,6 +3418,14 @@ None of them raises an `sv_` warning. CONSUMING.md tells a reader to skip a null
 
 **Documented, not changed.** Two extent rows for one haplotype allele, one by rsID and one by position, compiled in 0.15.3 with `sv_extent_describes_nothing` and are refused now as `duplicate_row_key`. They state two tolerances for one allele, so the refusal stays and INTEGRATION_0_16 names it.
 
+**Built (2026-12-30, on the `0.16` branch).** `sv_extent_frame` uses the matching variants alone
+and falls back to haplotypes only if none matches. The guard compares all six pairs of key spellings
+and a separate placement of the same rsID against the variant-only compile, then reverses and
+recompiles each. The reader guides give the haplotype join. The duplicate refusal is unchanged
+and documented in the upgrade note.
+
+**Residuals** none
+
 ## RM785 — a mirrored multi-ALT locus is split before it is asked whether it hosts the genotype, so an allele the genotype names is dropped with no finding
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, species S3; placed by the pm, 2026-12-30: blocks the cut) · **Owner** enricher (`enrich.orchestration`) + compiler (`resolution._settle_mirrored_spellings`) · *related* RM674, RM270, RM449
@@ -3446,6 +3454,13 @@ The homozygous genotype `AGGAGTCGGAGTC/AGGAGTCGGAGTC` was already wrong in 0.15.
 **Why it goes into 0.16.** The field is new and its meaning is fixed at the release.
 
 **Repair, as placed.** `other_assembly` is counted only when no locus survives; the other causes stay as they are.
+
+**Built (2026-12-30, on the `0.16` branch).** `_withheld_reasons` counts `other_assembly` only
+when the species client returns no locus on the module's assembly. Tests cover the result and log
+with and without a surviving locus, including a placement beside failed reference checks. The
+other reasons and the resolution rows are unchanged.
+
+**Residuals** none
 
 ## RM787 — an image in PMC's store is left out as an inline figure on its extension alone, so a search that skipped a supplement counts as complete
 

@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-30 — RM786: a mapping on another assembly no longer counts against a good placement (a minor, for 0.16)
+
+When Ensembl places an rsID on the module's assembly, a mapping elsewhere no longer puts it in
+`partially_withheld_rsids` or logs it as withheld. If no locus survives on the module's assembly,
+the enricher still reports the other mapping under `other_assembly` in `withheld_rsids`.
+
+## 2026-12-30 — RM784: a shared structural extent keeps the variant's key and position (a minor, for 0.16)
+
+Adding a haplotype leaves the three join cells in `sv_extents.parquet` as 0.15 wrote them for
+a matching variant. Only an extent with no matching variant takes its key and position from
+haplotypes. Readers match a haplotype by chromosome, start and its defining allele.
+
 ## 2026-12-30 — RM782: readers know which coordinate to multiply by an axis's correction (a minor, for 0.16)
 
 The field description and reading guide now say to multiply the coordinate of the genome being

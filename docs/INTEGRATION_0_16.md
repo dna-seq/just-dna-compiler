@@ -157,6 +157,14 @@ markers and groups, no `variants.csv`, and it round-trips under `strict`
 - **RM751.** `sv_extents.csv` can describe a symbolic `haplotypes.csv` allele. The existing range,
   chromosome and duplicate checks now include those rows. `sv_extent_describes_nothing` names
   both tables. The parquet columns and `sv_call_verdict` are unchanged.
+- **RM784.** An extent that describes a `variants.csv` row keeps its 0.15 key and position even
+  when a haplotype places the rsID elsewhere. Two extents for one haplotype allele, one by rsID
+  and one by position, compiled under 0.15.3 with `sv_extent_describes_nothing`. In 0.16 the
+  compiler refuses them with `duplicate_row_key` because they state two tolerances for one allele.
+  Keep one extent for that allele.
+- **RM786.** Species placement reports `other_assembly` only if no locus survives on the module's
+  assembly. A mapping elsewhere beside a good placement no longer triggers a withholding warning
+  or an entry in `partially_withheld_rsids`.
 - **RM748.** `spec_tables` raises `SpecError` where `module_spec.yaml` is missing, unreadable or invalid, as `content_signature` has since
   0.15. It used to return rows read under GRCh38 with no defaults folded. `SpecError` is a `ValueError`, so a caller that already
   catches that for a bad table needs no change.
@@ -220,8 +228,9 @@ zero. A reader that treated an absent key as zero sees no difference; one that t
 - **Publishers (RM747)** should upgrade the compiler before refreshing verdicts with the 0.16
   enricher. A 0.15 compiler cannot recognize a spelled ALT in the key and may refuse a strict build.
   Run `enrich --rederive` to refresh old verdicts or after an ALT edit. A fresh answer can still disagree.
-- **Structural call readers (RM751)** can join `sv_extents.parquet` to `haplotypes.parquet` by
-  non-null `variant_key` and case-folded `allele`. Several definitions can share one extent.
+- **Structural call readers (RM751, RM784)** join `sv_extents.parquet` to `haplotypes.parquet` by
+  matching non-null `variant_chrom` and `variant_start` to `chrom` and `start`, plus the case-folded
+  defining `allele`. Never join a haplotype by `variant_key`. Several definitions can share one extent.
 - Report readers can display `heritability.parquet` and `condition_facts.parquet` by section.
   Respect the source unit and show numbers only for `estimated`, including zero. A `condition_facts` row whose `interval` is
   `reported_range` can have no `value`: draw its two ends, never a midpoint.
