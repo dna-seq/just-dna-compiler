@@ -1,12 +1,12 @@
-**Where it stands** (2026-12-29, 02:15). **0.15.3 is on PyPI**, all three packages: ten small fixes. Next is 0.16, the next
-feature release. Its build starts now; the lead expects its last planned piece about 2027-01-03.
+**Where it stands** (2026-12-30, 01:05). **0.16, the next feature release, has 28 of its 30 items merged.** The last two are
+built and not merged. The lead expects the last one in by about 2027-01-03; the release itself has no date yet. The newest version on PyPI is 0.15.3.
 
 **Results**
-- ✅ 0.15.1 fixed a wrong answer in CPIC drug advice: phenytoin's "avoid" for carriers of HLA-B\*15:02 was dropped, and the data file is republished.
-- ✅ An ancestry detector's reference panel can be a module: the tables are designed and agreed with just-vcf.
-- ✅ Article supplements: Europe PMC failed for 21 of 51 cited articles, PMC's open store has files for all 51. 0.16 reads that store first.
+- ✅ A module can state how much of a trait is inherited, and how common a condition is and from what age.
+- ✅ A module can carry an ancestry detector's reference panel, with the published reference people the maintainer allowed (D43).
+- ✅ Article supplements come from PMC's open store, which has files for all 51 articles we tried; Europe PMC failed for 21 of them.
 
 **Next** (dates are estimates)
-1. Lead: open 0.16 and build it, among it two tables of facts about a trait, how inherited it is and how common ([the design](https://github.com/dna-seq/just-dna-compiler/blob/main/docs/proposals/PROPOSAL_0_16.md)).
-2. Lead: ancestry panels with their reference people, which the maintainer allowed on 2026-12-29.
+1. Lead: get the test run on the latest merge green (still running at 01:02; the three finished before it failed).
+2. Lead: merge the last two, a model's reliability for each outcome and supplements packed in archives.
 3. You: desk [#1455](https://github.com/fogbank-isles/desk/issues/1455), AlphaMissense in modules (default 2026-12-31: no).
