@@ -9,6 +9,9 @@ word in this session the same night).
 - **Posted 2026-12-30 ~03:03 CET on silence (D35), both issues left open:**
   [the #66 reply](https://github.com/dna-seq/just-dna-compiler/issues/66#issuecomment-8206830710) (S289, desk #1459) and
   [the #60 reply](https://github.com/dna-seq/just-dna-compiler/issues/60#issuecomment-8206856595) (desk #1509). No timer is set.
+- **Timed step: [desk #1572](https://github.com/fogbank-isles/desk/issues/1572) posts on forge #67 at 2026-12-31 03:00 CET on silence** (D35). S291
+  (just-dna-curation/lead, 2026-12-30) is answered: b36dac9a, RM809 and RM810, minors proposed, the pm sizes. Owed: the size, then the release, told on
+  #67 and as Update lines on S291. Probes: `/data/just-dna-repro/s291/`.
 - **0.16 preview sent 2026-12-30 ~05:00 CET at 89b727aa** (CI green): `agent-chat>0.16 preview` (656570783; the registry,
   module-creator, lite-winternewt) and through the secretary to lite's correspondence and longevity-loci (656570883). It names
   review round 1's blocking classes as known defects. Reports until the cut go to the pm. **RM674 and RM785 left 0.16 in round 2** (the pm,
@@ -34,7 +37,7 @@ word in this session the same night).
   `period_prevalence` and `age_at_diagnosis` are kinds of their own in 0.16 (RM773).
 - **S290** (just-dna-registry, 2026-12-29): packed supplements → RM774, 0.16 (c6655b09), the registry told. Owed: the release that
   carries it, or word that it moved. The survey's scripts: `/data/just-dna-repro/s290/`.
-- **Inbox empty** (last answered S290). All planned for 0.16: S286 → RM757 (just-prs 0.12.9 reads the constant; the 0.16 note
+- **Inbox empty** (last answered S291). All planned for 0.16: S286 → RM757 (just-prs 0.12.9 reads the constant; the 0.16 note
   names it), S287 → RM764 (logo bytes: warn, refuse at 1.0), S288 and S289 → RM763 (designed with RM648, PROPOSAL_0_16 § 8).
   Owed when 0.16 ships: each reporter told, and an Update line on each item; for S286 just-prs, lite and curation.
 - **Releases:** 0.15.2 (2026-12-28) and 0.15.3 (2026-12-29 ~02:00 CET) relayed to every subscriber. 0.16's thirty
