@@ -33,10 +33,19 @@ from just_dna_format.alleles import (
 from just_dna_format.base import DEFAULT_GENOME_BUILD, derive_variant_key
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.findings import CodedWarning
-from just_dna_format.keys import RowKey, key_allele, key_compared, key_int, key_of, key_variant, merge_key
+from just_dna_format.keys import (
+    KeyVariant,
+    RowKey,
+    key_allele,
+    key_compared,
+    key_int,
+    key_of,
+    key_variant,
+    merge_key,
+)
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.pgx import PharmVariantRow
-from just_dna_format.resolution import ResolutionRow, source_loci_cell
+from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, source_loci_cell
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import ALLELE_PATTERN
@@ -1031,7 +1040,10 @@ def _run_enrichment(
         )
 
     # Every table that can ask for a coordinate, not just variants.csv (a PGx module has none).
-    authored_rows = _subject_rows(spec_dir, variants, genome_build, recorded_rows=recorded_rows)
+    alt_claims: dict[KeyVariant, dict[str, Subject]] = {}
+    authored_rows = _subject_rows(
+        spec_dir, variants, genome_build, recorded_rows=recorded_rows, alt_claims=alt_claims
+    )
     subjects = _deduplicated(authored_rows)
     haplotype_alts = _haplotype_alts(authored_rows)
     # Read off the recorded rows before anything below edits one, and out of every count below (RM569).
@@ -2200,9 +2212,48 @@ def _run_enrichment(
                     # RM375: whether the coordinate the module authored (whole, or CPIC's half) spells
                     # this locus's event, judged against the reference, and the coordinate judged, so
                     # the compile reads a respelling as agreement instead of a contradiction.
-                    judged = authored_event(
-                        (v.chrom, v.start, v.ref, v.alts), locus, mint=mint, read_window=read_window
-                    )
+                    # RM783: judge before taking the union. One agreeing ALT could otherwise
+                    # vouch for a different row's entire list. With no lists, judge the bare
+                    # coordinate as before. Never pool alleles across different anchors.
+                    claims = alt_claims.get(key_variant(key))
+                    judged = None
+                    anchor = None
+                    agreed: set[str] = set()
+                    for claim in claims.values() if claims else (v,):
+                        place = (claim.chrom, claim.start, claim.ref)
+                        answer = authored_event(
+                            (*place, claim.alts), locus, mint=mint, read_window=read_window
+                        )
+                        if answer is None:
+                            continue
+                        if judged is None:
+                            judged = answer
+                        if answer[0] != "same_event" or not claim.alts:
+                            continue
+                        if anchor is None:
+                            anchor = place
+                        if authored_coordinate_key(*place) != authored_coordinate_key(*anchor):
+                            continue
+                        # A symbol alone can agree on its anchor even when the whole list
+                        # disagrees. Only split an agreeing list, then bind its witnesses.
+                        # A one-member list already has its individual answer.
+                        if "," not in claim.alts:
+                            agreed.add(key_allele("alts", claim.alts))
+                            continue
+                        for member in claim.alts.split(","):
+                            allele = key_allele("alts", member)
+                            if not allele or allele in agreed:
+                                continue
+                            single = authored_event(
+                                (*place, allele), locus, mint=mint, read_window=read_window
+                            )
+                            if single is not None and single[0] == "same_event":
+                                agreed.add(allele)
+                    if anchor is not None and agreed:
+                        judged = (
+                            "same_event",
+                            authored_coordinate_key(*anchor, alts=",".join(sorted(agreed))),
+                        )
                     out.append(
                         ResolutionRow(
                             variant_key=key,

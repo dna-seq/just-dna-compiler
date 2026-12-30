@@ -2088,9 +2088,13 @@ substitution); `--rederive` called the respelling a source change whenever a row
   written for a subject that authored a coordinate whose `chrom`, `start` or authored `ref` differs from
   the locus's, beside `judged_coordinate`, the coordinate judged (`authored_coordinate_key`): the key is
   the subject's, so the compiler applies the verdict only to a row still authoring that coordinate.
-  `events.authored_event` passes the authored `alts` to the key helper. The key includes the whole
-  sorted list because any member can establish agreement (RM747, symbolic lists since 0.15, all
-  stated lists since 0.16). Changing `A>AT` to `A>ATT` invalidates a verdict that recorded `AT`.
+  The enricher asks `events.authored_event` about each distinct ALT list under the key (RM783).
+  Only when the list gives `same_event` does it check its members individually. A symbolic allele
+  alone can agree on its anchor even when the list failed. The record binds the sorted set of
+  individually agreeing ALTs at the first agreeing coordinate (symbolic since 0.15, spelled
+  since 0.16, RM747). A scoring term's authored `alts` enter this judgement only. Its
+  `effect_allele` still constrains the lookup. With no list the enricher judges the coordinate
+  alone. A row stating ALTs needs one in common with the bound set.
   Ordinary enrichment keeps a covered row exactly as judged, including an older key without ALTs.
   Use `enrich --rederive` to bind those rows or refresh an edited claim. A fresh verdict still
   depends on what the reference supports. Empty

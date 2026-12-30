@@ -382,12 +382,12 @@ class ResolutionRow(PairedFields):
         json_schema_extra=since("0.8.0"),
         default=None,
         description=(
-            "The authored coordinate `authored_event` judged, as `authored_coordinate_key` spells it "
-            "(`chrom:start[:ref]`, the contig empty for a half coordinate). With authored ALTs, "
-            "`chrom:start:ref:alts` carries the sorted list (symbolic since 0.15, spelled since 0.16, RM747). "
-            "A spelled row can still use a record without ALTs. The compiler trusts the "
-            "verdict only for a row whose authored coordinate is still this one: an edit made after the "
-            "enricher judged, or another table's row under the same key, reads as never judged (RM375)."
+            "The coordinate judged by `authored_event`, shared by every authored row under the key. "
+            "`authored_coordinate_key` writes `chrom:start[:ref]` (empty contig for a half coordinate) "
+            "or `chrom:start:ref:alts` (symbolic ALTs since 0.15, spelled since 0.16). From 0.16 a "
+            "`same_event` list holds the sorted ALTs judged individually to spell the locus's event. "
+            "At that coordinate a row stating no ALT needs only the coordinate, and a row stating "
+            "ALTs needs one in common with the list. A bare record still answers a spelled row."
         ),
     )
     fetched_at: str | None = Field(

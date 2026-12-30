@@ -25,9 +25,11 @@ import polars as pl
 import pytest
 from ga4gh.vrs.dataproxy import _DataProxy
 from just_dna_compiler.compiler import compile_module, reverse_module
+from just_dna_compiler.compiler.subjects import MODULE_LOCUS_TABLES, VARIANTS_CSV
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.enrich.outcome import SubjectDrift, _drift_case
 from just_dna_enricher.enrich.rederive_words import RESPELLED_BY_CASE
+from just_dna_enricher.enrich.subjects import collect_subjects
 from just_dna_enricher.events import (
     AUTHORED_EVENT_VERDICT,
     Allele,
@@ -40,8 +42,9 @@ from just_dna_enricher.placement import compare_placements
 from just_dna_enricher.resolver import check_rsid_coordinates, coordinate_verdict
 from just_dna_enricher.sequences import ResolvedLocus, SequenceProxy, indel_spellings
 from just_dna_enricher.vrs import VrsMinter
+from just_dna_format.keys import key_allele
 from just_dna_format.layout import VERIFICATION_JSON
-from just_dna_format.resolution import ResolutionRow
+from just_dna_format.resolution import ResolutionRow, authored_coordinate_key
 from just_dna_format.vocab import VALID_AUTHORED_EVENT_VERDICTS
 from just_dna_format.vrs import refget_accession
 
@@ -661,3 +664,232 @@ def test_legacy_insertion_verdict_is_kept_until_rederived(
     _enrich(spec, tmp_path / "refresh", monkeypatch, offline=True, rederive=True)
     assert _resolution(spec)[0]["judged_coordinate"] == f"{legacy}:{OLD[3]}"
     assert compile_module(spec, tmp_path / "fresh", strict=True).success
+
+
+def _shared_insertion(root: Path, first: str, second: str) -> Path:
+    spec = _insertion_spec(root, first)
+    chrom, start, ref, insertion = OLD
+    # Keep the second genotype consistent with its own list, even on a refused row.
+    alt = (second or insertion).split(",")[0]
+    genotype = key_allele("genotype", f"{ref}/{alt}")
+    with (spec / "variants.csv").open("a", encoding="utf-8") as stream:
+        stream.write(f'{RSID},{chrom},{start},{ref},"{second}",{genotype},risk,NUDT15 insertion,NUDT15\n')
+    return spec
+
+
+def _strict_round_trip(spec: Path, root: Path) -> None:
+    first = compile_module(spec, root / "first", strict=True)
+    assert first.success, first.errors
+    back = reverse_module(root / "first", root / "back")
+    assert _resolution(back)[0]["judged_coordinate"] == _resolution(spec)[0]["judged_coordinate"]
+    second = compile_module(back, root / "second", strict=True)
+    assert second.success, second.errors
+    assert first.manifest.content_signature == second.manifest.content_signature
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+    for result in (first, second):
+        assert "positional_identity_contradicted" not in result.manifest.compilation.warnings_summary
+
+
+@pytest.mark.parametrize("other", [OLD[3], "", f"{OLD[3]},A", f"{OLD[3]},C"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_shared_verdict_covers_each_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, other: str, reverse: bool
+) -> None:
+    # Even when two lists overlap, only the insertion explains the shifted spelling.
+    base = f"{OLD[3]},A" if other.endswith(",C") else OLD[3]
+    first, second = (other, base) if reverse else (base, other)
+    spec = _shared_insertion(tmp_path, first, second)
+    _enrich(spec, tmp_path, monkeypatch, offline=True)
+    _strict_round_trip(spec, tmp_path)
+    (row,) = _resolution(spec)
+    expected = authored_coordinate_key(*OLD[:3], alts=OLD[3])
+    assert (row["authored_event"], row["judged_coordinate"]) == ("same_event", expected)
+
+    # Editing the stated row must still invalidate agreement when the blank row came first.
+    _shared_insertion(tmp_path, first, OLD[3] + "G")
+    stale = compile_module(spec, tmp_path / "stale", strict=True)
+    assert not stale.success and "rsid_coordinate_disagrees" in stale.errors_summary
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("wrong", [OLD[3] + "G", "A", "A,<DEL:50>"])
+def test_only_agreeing_lists_contribute(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reverse: bool, wrong: str
+) -> None:
+    good = OLD[3]
+    if "<" in wrong:
+        # Judged alone, the symbol falls back to the anchor. The list must fail first.
+        locus = _locus(NEW)
+        alone = authored_event((*OLD[:3], "<DEL:50>"), locus, mint=OFFLINE, read_window=read)
+        whole = authored_event((*OLD[:3], wrong), locus, mint=OFFLINE, read_window=read)
+        assert alone is not None and alone[0] == "same_event"
+        assert whole is not None and whole[0] != "same_event"
+    spec = _shared_insertion(tmp_path, wrong, good) if reverse else _shared_insertion(tmp_path, good, wrong)
+    _enrich(spec, tmp_path, monkeypatch, offline=True)
+    (row,) = _resolution(spec)
+    assert (row["authored_event"], row["judged_coordinate"]) == (
+        "same_event",
+        authored_coordinate_key(*OLD[:3], alts=good),
+    )
+    result = compile_module(spec, tmp_path / "strict", strict=True)
+    assert not result.success and result.errors_summary == {"rsid_coordinate_disagrees": 1}
+
+
+@pytest.mark.parametrize("alts", [f"{OLD[3]},A", f"A,{OLD[3]}"])
+def test_an_edit_keeping_only_the_disagreeing_allele_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, alts: str
+) -> None:
+    spec = _insertion_spec(tmp_path, alts)
+    _enrich(spec, tmp_path, monkeypatch, offline=True)
+    _strict_round_trip(spec, tmp_path)
+    _insertion_spec(tmp_path, "A")
+    stale = compile_module(spec, tmp_path / "stale", strict=True)
+    assert not stale.success and "rsid_coordinate_disagrees" in stale.errors_summary
+    assert _resolution(spec)[0]["judged_coordinate"] == authored_coordinate_key(*OLD[:3], alts=OLD[3])
+
+
+def test_shared_legacy_verdict_and_rederive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = _shared_insertion(tmp_path, "", f"{OLD[3]},A")
+    _enrich(spec, tmp_path, monkeypatch, offline=True)
+    (row,) = _resolution(spec)
+    row["judged_coordinate"] = authored_coordinate_key(*OLD[:3])
+    with (spec / "resolution.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    _strict_round_trip(spec, tmp_path / "legacy")
+    _enrich(spec, tmp_path / "refresh", monkeypatch, offline=True, rederive=True)
+    assert _resolution(spec)[0]["judged_coordinate"] == authored_coordinate_key(*OLD[:3], alts=OLD[3])
+    _strict_round_trip(spec, tmp_path / "fresh")
+
+
+@pytest.mark.parametrize("table", [name for name in MODULE_LOCUS_TABLES if name != VARIANTS_CSV])
+def test_shared_positional_verdict(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, table: str) -> None:
+    chrom, start, ref, alt = OLD
+    spec = _insertion_spec(tmp_path, f"{alt},A")
+    fields = {
+        "haplotypes.csv": {"haplotype_name": "*3", "allele": alt},
+        "haplotype_open_positions.csv": {"haplotype_name": "*3", "allowed": "A,G"},
+        "pharm_variants.csv": {"drug": "mercaptopurine", "conclusion": "NUDT15 insertion"},
+        "model_terms.csv": {"model": "dosage", "effect_allele": alt, "coefficient": "1", "alts": alt},
+        "heteroplasmy.csv": {
+            "reference_sequence": "NC_012920.1",
+            "measure_min": "0",
+            "measure_max": "1",
+            "conclusion": "NUDT15 insertion",
+        },
+    }[table]
+    if table == "model_terms.csv":
+        (spec / "meta.csv").write_text("members,phenotype,link\nmodel_terms[model=dosage],Dosage,identity\n")
+    cells = {"rsid": RSID, "chrom": chrom, "start": str(start), "ref": ref, "gene": "NUDT15", **fields}
+    with (spec / table).open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(cells))
+        writer.writeheader()
+        writer.writerow(cells)
+    _enrich(spec, tmp_path, monkeypatch, offline=True)
+    _strict_round_trip(spec, tmp_path)
+    frame = pl.read_parquet(tmp_path / "first" / Path(table).with_suffix(".parquet"))
+    assert (frame["chrom"].item(), frame["start"].item(), frame["ref"].item()) == OLD[:3]
+    assert frame["alts"].item() == fields.get("alts")
+
+
+@pytest.mark.parametrize("missing", ["chrom", "ref"])
+def test_shared_haplotype_completes_only_the_contig(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, missing: str
+) -> None:
+    chrom, start, ref, alt = OLD
+    spec = _insertion_spec(tmp_path, alt)
+    (spec / "haplotypes.csv").write_text(
+        "haplotype_name,rsid,chrom,start,ref,allele,gene\n"
+        f"*3,{RSID},{'' if missing == 'chrom' else chrom},{start},{'' if missing == 'ref' else ref},{alt},NUDT15\n",
+        encoding="utf-8",
+    )
+    _enrich(spec, tmp_path, monkeypatch, offline=True)
+    _strict_round_trip(spec, tmp_path)
+    frame = pl.read_parquet(tmp_path / "first" / "haplotypes.parquet")
+    assert (frame["chrom"].item(), frame["start"].item()) == (chrom, start)
+    assert frame["ref"].item() == (None if missing == "ref" else ref)
+    assert frame["alts"].item() is None
+
+
+@pytest.mark.parametrize("variant", [True, False])
+def test_term_alts_are_judged_without_changing_the_locus(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variant: bool
+) -> None:
+    chrom, start, ref, alt = OLD
+    if variant:
+        spec = _insertion_spec(tmp_path, alt)
+    else:
+        spec = tmp_path / "spec"
+        spec.mkdir()
+        (spec / "module_spec.yaml").write_text(_YAML + "genome_build: GRCh38\nspecies: 9606\n")
+    (spec / "meta.csv").write_text("members,phenotype,link\nmodel_terms[model=dosage],Dosage,identity\n")
+    (spec / "model_terms.csv").write_text(
+        "model,rsid,start,ref,alts,effect_allele,coefficient,gene\n"
+        f'dosage,{RSID},{start},{ref},"{alt},A",{alt},1,NUDT15\n',
+        encoding="utf-8",
+    )
+    (subject,) = collect_subjects(spec, [])
+    assert (subject.constraint, subject.alts) == (alt, None)
+    _enrich(spec, tmp_path, monkeypatch, offline=True)
+    (row,) = _resolution(spec)
+    assert (row["chrom"], int(row["start"]), row["ref"], row["alts"]) == NEW
+    result = compile_module(spec, tmp_path / "compiled", strict=True)
+    assert result.success, result.errors
+    term = pl.read_parquet(tmp_path / "compiled" / "model_terms.parquet")
+    assert term["chrom"].item() == chrom, result.warnings
+    assert (term["start"].item(), term["ref"].item(), term["alts"].item()) == (start, ref, f"{alt},A")
+    assert row["judged_coordinate"] == authored_coordinate_key(
+        chrom if variant else None, start, ref, alts=alt
+    )
+    _strict_round_trip(spec, tmp_path)
+
+
+def test_term_alone_can_supply_the_symbolic_claim(tmp_path: Path) -> None:
+    rsid, chrom, start, ref, alt = _MSH2
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML + "genome_build: GRCh38\nspecies: 9606\n")
+    (spec / "meta.csv").write_text("members,phenotype,link\nmodel_terms[model=dosage],Dosage,identity\n")
+    (spec / "model_terms.csv").write_text(
+        "model,rsid,start,ref,alts,effect_allele,coefficient,gene\n"
+        f"dosage,{rsid},{start},{ref},{alt},{ref},1,MSH2\n",
+        encoding="utf-8",
+    )
+    data = tmp_path / "ensembl" / "data"
+    data.mkdir(parents=True)
+    pl.DataFrame([{"id": rsid, "chrom": chrom, "start": start, "ref": _MSH2_REF, "alt": ref}]).write_parquet(
+        data / "variants.parquet"
+    )
+    enrich(spec, offline=True, ensembl_cache=data.parent)
+    (row,) = _resolution(spec)
+    assert (row["chrom"], int(row["start"]), row["ref"], row["alts"]) == (chrom, start, _MSH2_REF, ref)
+    result = compile_module(spec, tmp_path / "compiled", strict=True)
+    assert result.success, result.errors
+    term = pl.read_parquet(tmp_path / "compiled" / "model_terms.parquet")
+    assert term["chrom"].item() == chrom, result.warnings
+    assert row["judged_coordinate"] == authored_coordinate_key(None, start, ref, alts=alt)
+    _strict_round_trip(spec, tmp_path)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_two_agreeing_insertions_bind_in_sorted_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reverse: bool
+) -> None:
+    # Offer both lengths from the insertion edit test at once. Each row supplies one
+    # witness and one substitution that must stay out of the record.
+    chrom, start, ref, alt = NEW
+    lengths = (alt, alt + "G")
+    data = tmp_path / "ensembl" / "data"
+    data.mkdir(parents=True)
+    pl.DataFrame(
+        [{"id": RSID, "chrom": chrom, "start": start, "ref": ref, "alt": a} for a in lengths]
+    ).with_row_index("row_idx").write_parquet(data / "variants.parquet")
+    short, long = OLD[3], OLD[3] + "G"
+    lists = (f"{short},A", f"{long},C")
+    spec = _shared_insertion(tmp_path, *(lists[::-1] if reverse else lists))
+    monkeypatch.setattr("just_dna_enricher.enrich.orchestration.SequenceProxy", RecordedSequences)
+    enrich(spec, offline=True, ensembl_cache=data.parent)
+    (row,) = _resolution(spec)
+    assert row["judged_coordinate"] == authored_coordinate_key(*OLD[:3], alts=f"{short},{long}")
+    _strict_round_trip(spec, tmp_path)
