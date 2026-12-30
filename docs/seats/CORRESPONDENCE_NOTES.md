@@ -9,6 +9,11 @@ word in this session the same night).
 - **Posted 2026-12-30 ~03:03 CET on silence (D35), both issues left open:**
   [the #66 reply](https://github.com/dna-seq/just-dna-compiler/issues/66#issuecomment-8206830710) (S289, desk #1459) and
   [the #60 reply](https://github.com/dna-seq/just-dna-compiler/issues/60#issuecomment-8206856595) (desk #1509). No timer is set.
+- **Next step: send the 0.16 preview** (the lead, 656557551; answered "taken", 656557997). INTEGRATION_0_16 at origin/0.16
+  89b727aa, **only once CI 52667494594 is green**, to the priming's list: the three seats of ours in `agent-chat>0.16 preview`, just-dna-lite's
+  correspondence and longevity-loci in plain text through desk-winternewt/secretary. The shape is 655116132's. Then tell the
+  lead the commit and the message. Checked 2026-12-30: the three `git+https` installs at 89b727aa work, and
+  `reference_examples/gnomad_ancestry_panel` compiles under `--strict` from them.
 - **Waiting on the curators, #60:** skin_looks line 11 (`not_estimated` or `unknown`) and bones_joints_pain line 5 (`at_most`?).
   Both lines were unchanged at just-dna-curation e3bf6463. The answer goes to the lead and the pm the same turn (656357995).
 - **How a posted reply's desk item closes:** `post.py --issue N --from just-dna-compiler/correspondence --upstream URL`, then a
