@@ -4,27 +4,28 @@ The seat's working state, a section per part, rewritten to the present before ea
 `just-dna-compiler/liaison` until 2026-12-16, when `just-dna-compiler/triage` merged into it (the kit's D318, the person's
 word in this session the same night).
 
-## Present state (rewritten 2026-12-29 ~06:10 CET, before a reset)
+## Present state (rewritten 2026-12-30 ~03:05 CET)
 
-- **Next timed step:** the reply on forge #66 to the curators' second comment (S289), [desk #1459](https://github.com/fogbank-isles/desk/issues/1459),
-  **posts 2026-12-30 03:00 CET on silence** (D35). A session's timer dies with the session or the machine: after any
-  restart, set a new one, or post at once if the time is past. Re-read the desk item and the issue first. Then
-  `post.py --issue 1459 --from just-dna-compiler/correspondence --upstream URL` and close it: a comment `**Withdrawn:** default applied: posted as drafted, LINK` (a `--take` alone leaves
-  it open, the secretary's sweep, 656396968).
-- **Same time, a second reply:** forge #60 (the heritability table is built on `0.16`; two lines of the curators' files asked
-  about), [desk #1509](https://github.com/fogbank-isles/desk/issues/1509), posts 2026-12-30 03:00 CET on silence, the same steps
-  with `--issue 1509`. Both timers are the session's own. The answers go to the lead and the pm (the lead, 656357995).
-- **Posted 2026-12-29 ~06:00 CET:** forge #65 (S286, RM757) and #66 (S288, RM763); desk #1398 and #1436 taken. Both stay open.
-- **The curators' new set answers both #66 questions** (just-dna-curation `scout/condition_facts/`, 7a922106: Finnish ages are medians,
-  England is `period_prevalence`), and back pain is two rows there. #1459's draft was revised for it on 2026-12-29 ~21:00 CET: post the
-  latest text there. The pm sized `period_prevalence` and `age_at_diagnosis` as kinds of their own in 0.16 (e267d408), built as RM773.
+- **Posted 2026-12-30 ~03:03 CET on silence (D35), both issues left open:**
+  [the #66 reply](https://github.com/dna-seq/just-dna-compiler/issues/66#issuecomment-8206830710) (S289, desk #1459) and
+  [the #60 reply](https://github.com/dna-seq/just-dna-compiler/issues/60#issuecomment-8206856595) (desk #1509). No timer is set.
+- **Waiting on the curators, #60:** skin_looks line 11 (`not_estimated` or `unknown`) and bones_joints_pain line 5 (`at_most`?).
+  Both lines were unchanged at just-dna-curation e3bf6463. The answer goes to the lead and the pm the same turn (656357995).
+- **How a posted reply's desk item closes:** `post.py --issue N --from just-dna-compiler/correspondence --upstream URL`, then a
+  comment `**Withdrawn:** default applied: posted as drafted, LINK` (a `--take` alone leaves it open, the secretary's sweep,
+  656396968). A timer dies with its session: after a restart set it anew, or post at once if past due. `gh issue comment
+  --body-file` takes a path written out in full, alone in its call: the forge gate refuses a shell variable there.
+- **Posted 2026-12-29 ~06:00 CET:** forge #65 (S286, RM757) and #66 (S288, RM763). Both stay open.
+- **The curators' new set** (just-dna-curation `scout/condition_facts/`, 7a922106) answered both #66 questions; its
+  `period_prevalence` and `age_at_diagnosis` are kinds of their own in 0.16 (RM773).
 - **S290** (just-dna-registry, 2026-12-29): packed supplements → RM774, 0.16 (c6655b09), the registry told. Owed: the release that
   carries it, or word that it moved. The survey's scripts: `/data/just-dna-repro/s290/`.
 - **Inbox empty** (last answered S290). All planned for 0.16: S286 → RM757 (just-prs 0.12.9 reads the constant; the 0.16 note
   names it), S287 → RM764 (logo bytes: warn, refuse at 1.0), S288 and S289 → RM763 (designed with RM648, PROPOSAL_0_16 § 8).
   Owed when 0.16 ships: each reporter told, and an Update line on each item; for S286 just-prs, lite and curation.
-- **Releases:** 0.15.2 (2026-12-28) and 0.15.3 (2026-12-29 ~02:00 CET) relayed to every subscriber. The lead opens the 0.16
-  branch next; its preview goes to the subscribers when INTEGRATION_0_16 is ready (CONSUMER_TRIAGE_LOOP § 8).
+- **Releases:** 0.15.2 (2026-12-28) and 0.15.3 (2026-12-29 ~02:00 CET) relayed to every subscriber. 0.16's thirty
+  items are built (656498894, 2026-12-30); the preview goes to the subscribers (CONSUMER_TRIAGE_LOOP § 8) when the lead says the
+  branch is pushed and green and INTEGRATION_0_16 is ready.
 - **Before a release notice:** read all three packages on the *install* index (`pypi.org/simple/`), which lags the JSON page.
 - **just-dna-lite's correspondence cannot read our encrypted posts** (the secretary, 655802440): plain text through
   desk-winternewt/secretary until its owner decides about keys. This overrides 0ag's `--encrypt` line below.
