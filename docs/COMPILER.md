@@ -869,7 +869,7 @@ are not unknown: they travel.)
 **What stays behind is named, once, as information** (RM678, 0.14.1). `validate` prints the notices from
 `ValidationResult.info`, and `compile` sends the same file notices to the `just_dna_compiler.compiler` logger
 at INFO. Unknown files share one line,
-`Files not carried into the artifact and not uploaded (N): heritability.csv, notes.md`. Every such
+`Files not carried into the artifact and not uploaded (N): calculations.csv, notes.md`. Every such
 file directly in the spec root or `derived/` is listed, sorted, relative to the spec root; hidden
 files (`.gitignore`, `.DS_Store`) are left out, and a file in a subdirectory is not looked at. The
 names come from the same derived sets the compiler reads by, so a table kind it reads cannot be listed,
@@ -2079,8 +2079,10 @@ and every authored column. Reverse writes both CSVs at the spec root. Nulls surv
 cells. The caption and note can qualify the claim and both contribute to `content_signature`.
 
 The preflight checks categories against surviving annotation rows whose models declare
-`category`. Case and spacing differences compare equal. A repeated condition key is a duplicate
-even across units. Keep the figure in one source unit. A source name joins to the annotation
+`category`. Without such a table it withholds `trait_category_unused`. A table with that column
+but no section names still allows the check. Case and spacing differences compare equal.
+A repeated condition key is a duplicate even across units. Keep the figure in one source unit.
+A source name joins to the annotation
 layer of `licensing.csv` (also read as `sources.csv`), including under `derived/`. This is the
 layer the licence gate checks for authored content. State each release on the figure when
 one source supplies several releases. The licence row can leave its release empty.

@@ -131,6 +131,21 @@ markers and groups, no `variants.csv`, and it round-trips under `strict`
 
 ### Behaviour changes
 
+- **New CSV names (RM776).** The 0.16 compiler reads `heritability.csv`, `condition_facts.csv`,
+  `ancestry_markers.csv`, `ancestry_groups.csv`, `ancestry_parameters.csv`, `ancestry_loadings.csv`,
+  `ancestry_axes.csv` and `ancestry_people.csv` as tables. A spec with a private file of the same name
+  and different columns passed under 0.15 with a notice that the file was not carried. 0.16 refuses
+  that spec. Rename the private file or convert it to the 0.16 columns.
+- **Publishing with 0.15.** A 0.15 compiler names these files in an info line and compiles without them
+  if the remaining tables form a module. Its `content_signature` differs. A standalone ancestry panel
+  leaves it no lead table. Upgrade before publishing a module that uses any of these files.
+
+  When converting section facts, use the [field meanings](SCHEMAS.md#cited-facts-about-a-section-016-rm648-and-rm763)
+  (RM780). Keep a range that has no central estimate as `reported_range` (RM771). Only a central age
+  needs a `statistic` (RM775). Name the trait for a match other than `same` and identify the source
+  of a withheld count (RM777). The compiler checks section names only where an annotation table can
+  use them (RM778). Both tables store negative zero as zero (RM779).
+
 - **RM674.** A checked multi-ALT mirror can produce several resolution rows. The ClinPGx
   drafter skips carriers when both swapped alleles are witnessed, including rs746071566.
   An append leaves existing carriers in place. Review their event and spell out its
