@@ -131,6 +131,20 @@ speaks of units when two intervals are the cause (the refusal stays, one age has
 **0.17:** the duplicate-key message of a panel's companion tables quotes whole messages as its examples. **Nothing filed** for a marker row whose
 members are all unknown: SCHEMAS.md documents it, it is a true statement, and a refusal could not be added in 0.17.
 
+### Species, alleles and structural variants (2026-12-30)
+
+**Before the cut:** the first three are losses 0.16 brings to a module 0.15.3 handles, each run on both versions by the reviewer.
+
+| Class | Ruling |
+|---|---|
+| S1 (RM747): one `judged_coordinate` is bound to the ALT list of whichever row came first | Blocks. In the compiler, a row that states no ALT claims only its coordinate, so a bound record at that coordinate answers it. In the enricher, every distinct ALT list under the key is judged, and the record binds the sorted union of the lists judged `same_event`; a list judged otherwise is left out, so its row keeps its contradiction. A row is answered when its list is part of the bound one. The bare coordinate is recorded only when no row states an ALT, which closes the reverse order too. The tests run both orders, and `variants.csv` beside each positional table |
+| S2 (RM751): an extent described by both tables loses its key and place | Blocks, with a smaller repair than the report's. **When a `variants.csv` row is described, the three cells come from `variants.csv` alone, by 0.15's rule; a haplotype's are used only when no variant row is.** So adding a haplotype row never changes them, a haplotype at another place included. A `haplotypes.parquet` reader joins on `variant_chrom`, `variant_start` and the allele, never on `variant_key`: CONSUMING.md and INTEGRATION_0_16 say so. The test that pins the null changes |
+| S2's second half: two extent rows for one haplotype allele are now refused | Documented in INTEGRATION_0_16, not changed: they state two tolerances for one allele |
+| S3 (RM674): a locus is split before it is asked whether it hosts the genotype | Blocks. Hosting is asked of the whole locus, then it is split. Called ALTs that fall in two pieces keep the locus whole (RM270's rule), and an exact spelling is preferred to a witnessed sibling, which also closes the homozygous case 0.15.3 already had. The guard is the proposed one: every called allele is the `ref` or an ALT of a written locus. Its third instance is a sentence in INTEGRATION_0_16 |
+| S5 (RM731): `other_assembly` is counted beside a good placement | Into 0.16: the field is new and its meaning is fixed at the release. It is counted only when no locus survives; the other causes stay as they are |
+
+**0.17, one item per class:** S4 (`dbsnp` in `SOURCE_TAXA`) and S6 (`authored_ident` given as an array).
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).
