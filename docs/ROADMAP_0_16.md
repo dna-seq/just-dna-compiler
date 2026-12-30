@@ -145,6 +145,32 @@ members are all unknown: SCHEMAS.md documents it, it is a true statement, and a 
 
 **0.17, one item per class:** S4 (`dbsnp` in `SOURCE_TAXA`) and S6 (`authored_ident` given as an array).
 
+### Article supplements (2026-12-30)
+
+**Before the cut:**
+
+| Class | Ruling |
+|---|---|
+| L1 (RM767): an image in PMC's store is left out on its extension alone, and nothing says so | Blocks: 0.16 introduces it, and a quote is published as absent from a file nobody read. As proposed: an image is left out only when the article's JATS body names it as a figure, and `inline-supplementary-material` is read. The open misses this adds are the honest answer |
+| L2.1: a worksheet's cells outside its `<dimension>` are lost | Into 0.16, though 0.15.3 has it: `reset_dimensions()` is one call, the result it corrects is a wrong absence, and it removes L4's wide sheet too. It is rare: none of the 132 real workbooks below loses a cell |
+| L3 (RM774): a directory entry in a `.tgz` counts as an unread file | Into 0.16, which introduced it: one line, and without it a folder packed the usual way never completes a search |
+| L6 (RM767): on Python 3.14 reading a PDF runs an unguarded host script again | Text only: INTEGRATION_0_16 and ENRICHER.md say that a script calling the pass needs the `__main__` guard. INTEGRATION_0_16 also says that the cap of 200 files covers loose files |
+
+**L2's other instances, counted** (the pm, 2026-12-30) in the files of 50 of the 51 cited articles RM767 was measured on, up to 6 MB each: 132
+workbooks and 87 PDFs (`/data/just-dna-repro/rm767-review/`). One workbook holds an image and one a chart, none has comments or text in a drawing;
+no PDF has an attached file. So those are **0.17**, named as gaps, and a known issue in INTEGRATION_0_16 § 3. **A page with both text
+and an image is not made a gap**: 52 of the 87 PDFs have one in their first 60 pages, so most searches would stay open over logos and figures. ENRICHER.md and § 3 say
+that a table printed as an image is not read.
+
+**0.17, one item per class:** L2.2 to L2.4, L4 without the wide sheet (one reading budget and one download deadline an article), L5 (a DTD check
+that builds no tree, and one helper that opens an archive's member), L7 and L8.
+
+### What follows round 1
+
+**One short second round, the last:** one reviewer reads the merged fixes only, beside the full suite, because S1 and S3 change what `enrich` records. The
+known issues go to it first. The cut waits for that, for the consumers' preview, and until after 2026-12-31 03:00 CET, when the curators' notice
+goes out ([desk #1533](https://github.com/fogbank-isles/desk/issues/1533)).
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).
