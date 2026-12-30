@@ -291,13 +291,30 @@ def test_positional_verdict_binds_symbolic_alts() -> None:
     assert resolve_positional_rows([edited], table).contradicted
 
 
-@pytest.mark.parametrize(("ref", "alt", "edit"), [("G", "GG,A", "GG,C"), ("TG", "T", "C"), ("G", "A", "C")])
-def test_only_an_unbound_record_accepts_an_edit(ref: str, alt: str, edit: str) -> None:
+@pytest.mark.parametrize(("ref", "alt", "edit"), [("G", "GG", "A,C"), ("TG", "T", "C"), ("G", "A", "C")])
+def test_only_an_unbound_record_accepts_a_disjoint_edit(ref: str, alt: str, edit: str) -> None:
     place = (LOCUS[0], AUTHORED_START, ref)
     old = _locus("same_event", judged=authored_coordinate_key(*place))
     bound = _locus("same_event", judged=authored_coordinate_key(*place, alts=alt))
     assert recorded_verdicts(*place, [old], alts=edit) == {"same_event"}
     assert recorded_verdicts(*place, [old], alts=f"{alt},<DEL:926>") == set()
     assert recorded_verdicts(*place, [bound], alts=alt) == {"same_event"}
+    # RM747: editing a list keeps a bound verdict only while an agreeing allele remains.
+    assert recorded_verdicts(*place, [bound], alts=f"{edit},{alt}") == {"same_event"}
     assert recorded_verdicts(*place, [bound], alts=edit) == set()
-    assert recorded_verdicts(*place, [bound]) == set()
+    assert recorded_verdicts(*place, [bound]) == {"same_event"}
+
+
+def test_bound_lists_need_one_shared_member_at_the_judged_coordinate() -> None:
+    place = (LOCUS[0], AUTHORED_START, "G")
+    bound = _locus("same_event", judged=authored_coordinate_key(*place, alts="GG,A,<DEL:926>"))
+    assert recorded_verdicts(*place, [bound], alts="gg, a") == {"same_event"}
+    assert recorded_verdicts(*place, [bound], alts="<DEL:926>") == {"same_event"}
+    assert recorded_verdicts(*place, [bound], alts="G") == set()
+    assert recorded_verdicts(*place, [bound], alts="GG,C") == {"same_event"}
+    assert recorded_verdicts(*place, [bound], alts="C, gg") == {"same_event"}
+    mixed = _locus("same_event", judged=f"{authored_coordinate_key(*place)}: gg ")
+    assert recorded_verdicts(*place, [mixed], alts="GG") == {"same_event"}
+    assert recorded_verdicts(*place, [bound], alts="<DEL:92>") == set()
+    assert recorded_verdicts("13", AUTHORED_START, "GG", [bound]) == set()
+    assert recorded_verdicts("13", AUTHORED_START + 1, "G", [bound]) == set()

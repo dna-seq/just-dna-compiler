@@ -165,9 +165,10 @@ markers and groups, no `variants.csv`, and it round-trips under `strict`
   non-commercial declaration. The Python equivalent is `draft_gene(..., definitions=False)` or
   `definitions=True`. Omit the choice to retain the previous behaviour.
 
-- **RM747.** New `resolution.csv` verdicts bind every supplied ALT in `judged_coordinate`, including
-  spelled insertions, deletions and substitutions. Reordering the list keeps the verdict. A changed
-  list leaves a coordinate disagreement without that verdict and `strict` refuses it. A pre-0.16
+- **RM747, RM783.** For each ALT list judged `same_event`, the enricher records in
+  `judged_coordinate` only the members that also agree individually, including spelled alleles.
+  A row at that coordinate can omit ALTs or share any one recorded member. Losing the last
+  match leaves a coordinate disagreement unresolved and `strict` refuses the variant. A pre-0.16
   coordinate-only key still works for a spelled row. Ordinary enrichment preserves it.
 - **RM751.** `sv_extents.csv` can describe a symbolic `haplotypes.csv` allele. The existing range,
   chromosome and duplicate checks now include those rows. `sv_extent_describes_nothing` names
@@ -232,6 +233,11 @@ image decodes. A mismatch becomes a refusal at 1.0.
   imports the caller's main module again, repeating any unguarded side effects.
 
 ### Corrected derivations
+
+**RM783.** Run `enrich --rederive` with the reference available and recompile to replace
+earlier 0.16 verdicts. The first row could leave a sibling without a verdict or a scoring
+term without its chromosome. A bare key or a key recording a whole list could also let
+an edit pass after the only agreeing allele was removed. Ordinary enrichment keeps the old key.
 
 **RM674.** Run `enrich --rederive` with the witness snapshots and recompile to replace
 old whole-locus verdicts at mirrored indels. Ordinary enrichment keeps recorded rows.

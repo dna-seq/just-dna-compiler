@@ -3254,9 +3254,12 @@ are compiler-filled `pl.List(RESOLUTION_LOCUS_DTYPE)` in `locus_index` order. Ne
   `chrom:start[:ref]` without ALTs (the contig empty for a half coordinate). With ALTs it gives
   `chrom:start:ref:alts`, since 0.15 for lists containing a symbolic allele and since 0.16 for spelled
   alleles too (RM747). Each comma-separated member is trimmed and uppercased and the list sorted.
-  Any member can establish agreement. Reordering leaves the claim unchanged. An older record with
+  The verdict is shared by rows under the same key. From 0.16 the enricher judges each distinct
+  list first. For `same_event` it records only members of agreeing lists that individually spell
+  the locus's event at the judged coordinate (RM783), once each. A row there with no ALT needs
+  only the coordinate. A row stating ALTs needs at least one in the record. An older record with
   the coordinate alone still applies to a spelled row at that coordinate, even after an ALT edit.
-  The compiler reads `same_event` as agreement only for a row still authoring that key and judges nothing
+  The compiler reads `same_event` as agreement only for a row covered by that record and judges nothing
   itself (P2). Unlike the two verdicts above, **reverse carries it**: the parquets'
   `resolution_loci` struct has both fields, so the second lap reads the verdict the first did.
 - **`source_release` names the release that answered the row (0.8, RM373).** Provenance beside the

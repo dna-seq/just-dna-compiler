@@ -3433,6 +3433,10 @@ means. The column remains an optional positive float. No calculation was added t
 
 **Repair, as placed.** In the compiler, a row that states no ALT claims only its coordinate, so a bound record at that coordinate answers it. In the enricher, every distinct ALT list under the key is judged, and the record binds the sorted union of the lists judged `same_event`; a list judged otherwise is left out, so its row keeps its contradiction. (The reviewer proposed binding the union only if every list is the same event.) A row is answered when its list is part of the bound one. The bare coordinate is recorded only when no row states an ALT, which closes the reverse order too. The tests run both orders, and `variants.csv` beside each positional table. The assertion that pins the defect, `recorded_verdicts(*place, [bound]) == set()`, changes.
 
+**Built (2026-12-30, on the `0.16` branch).** The revised ruling replaces the whole-list union above. The enricher judges each distinct list, then tests members of agreeing lists individually and binds the sorted set that agrees at the first agreeing anchor. Scoring terms contribute authored ALTs for judgement only. Hosting and placement are unchanged. A row at that coordinate needs one bound ALT in common or no stated ALT. In the NUDT15 fixture `GG,A` binds only `GG`, so an edit to `A` fails in either order. The tests cover positional fills, rederivation, both round-trip digests and bare 0.15 records. A symbolic list recorded by 0.15 may include an allele that never agreed, and the file cannot say which one. Separate verdicts for multiple anchors remain parked.
+
+**Residuals** to file: Record separate verdicts for distinct authored coordinates under one key so the first agreeing anchor no longer decides for all of them.
+
 ## RM784 — an extent described by both `variants.csv` and `haplotypes.csv` loses its key and its place in `sv_extents.parquet`, with no warning
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, species S2; placed by the pm, 2026-12-30: blocks the cut) · **Owner** compiler (`sv_extent_checks.sv_extent_frame`) · *related* RM751

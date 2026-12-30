@@ -7,7 +7,7 @@ import logging
 import re
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from just_dna_compiler.compiler import META_CSV, load_csv_rows, load_spec_variants
@@ -18,7 +18,7 @@ from just_dna_format.binning import HeteroplasmyRow
 from just_dna_format.keys import KeyAllele, KeyVariant, key_allele, key_variant
 from just_dna_format.meta import MetaRow, parse_members
 from just_dna_format.pgx import HaplotypeOpenPositionRow, HaplotypeRow, PharmVariantRow
-from just_dna_format.resolution import ResolutionRow
+from just_dna_format.resolution import ResolutionRow, authored_coordinate_key
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.vrs import normalize_chrom, par_partner
@@ -138,6 +138,7 @@ def _subject_rows(
     *,
     include_study_proxies: bool = True,
     recorded_rows: Sequence[ResolutionRow] = (),
+    alt_claims: dict[KeyVariant, dict[str, Subject]] | None = None,
 ) -> list[Subject]:
     """Keep every allele statement until the authored site has been read (RM601)."""
     subjects: list[Subject] = [_subject_of_variant(v, genome_build) for v in variants]
@@ -145,13 +146,23 @@ def _subject_rows(
     # A scoring term (RM542, 0.12) asks like a haplotype: its key carries no allele, so the subject
     # carries none, and its counted `effect_allele` is the constraint, the allele the compile's
     # membership check judges (`resolution._stated_allele`). A constant names no locus and asks nothing.
+    # Keep authored ALTs just until the verdict claims are collected below (RM783).
     terms_path = spec_dir / "model_terms.csv"
     if terms_path.exists():
         rows, errors, _ = load_csv_rows(terms_path, ModelTermRow, "model_terms.csv")
         if errors:
             raise EnrichmentError(f"model_terms.csv is invalid: {errors[0]}")
         subjects.extend(
-            Subject(r.variant_key, r.rsid, r.chrom, r.start, r.ref, None, r.effect_allele, "model_terms.csv")
+            Subject(
+                r.variant_key,
+                r.rsid,
+                r.chrom,
+                r.start,
+                r.ref,
+                alts=r.alts,
+                constraint=r.effect_allele,
+                origin="model_terms.csv",
+            )
             for r in rows
             if names_locus(r) and r.variant_key
         )
@@ -290,6 +301,16 @@ def _subject_rows(
             if r.proxy_rsid is not None
         )
 
+    # Keep distinct verdict claims in authored order before deduplication. A blank first row
+    # still supplies the hosting constraint but must never displace a stated list in the judgement.
+    for index, subject in enumerate(subjects):
+        if not subject.alts:
+            continue
+        if alt_claims is not None and subject.rsid:
+            claim = authored_coordinate_key(subject.chrom, subject.start, subject.ref, alts=subject.alts)
+            alt_claims.setdefault(key_variant(subject.variant_key), {}).setdefault(claim, subject)
+        if subject.origin == "model_terms.csv":
+            subjects[index] = replace(subject, alts=None)
     return subjects
 
 

@@ -1440,8 +1440,12 @@ Four rules, and the last two are what separate it from the naive repair:
   tell; the compiler has none, so it reads `resolution.csv` `authored_event` (`recorded_verdicts`, one
   predicate shared with `_verify`), and only where its `judged_coordinate` is the row's own coordinate
   (a verdict about another coordinate, stale or another table's, reads as never judged). Since 0.15
-  (RM747), pass the row's `alts=` to `recorded_verdicts`. The whole list must match whenever the
-  key records it, including spelled alleles from 0.16. Order and case do not matter. A key equal to
+  (RM747), pass the row's `alts=` to `recorded_verdicts`. From 0.16 a bound `same_event` verdict
+  lists the ALTs that individually spell the event at that coordinate (RM783). A row with no ALT
+  claims only its coordinate. A positional row may leave the contig for the locus to supply or
+  omit the reference base when it states no ALT. A row with ALTs needs one member in common,
+  comparing each through `key_allele`. If only `GG` agreed in `GG,A`, an edit to `C,GG` keeps
+  the verdict and an edit to `A` leaves the disagreement in place. A key equal to
   the coordinate alone still applies to a spelled row, since it says nothing about ALT. A symbolic
   row always needs the list. Run `just-dna-enricher enrich --rederive` after an edit or to refresh
   a 0.14.4 symbolic verdict. `same_event`: agreement, no warning, and the fill takes only the

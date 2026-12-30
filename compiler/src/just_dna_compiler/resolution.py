@@ -31,7 +31,7 @@ from just_dna_format.alleles import (
 )
 from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedError, CodedWarning
-from just_dna_format.keys import key_variant
+from just_dna_format.keys import key_allele, key_variant
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
@@ -431,17 +431,32 @@ def recorded_verdicts(
     **Only a verdict about the coordinate the row holds now.** The key is the subject's, so a verdict
     survives an edit of the coordinate (merge-not-clobber does not re-ask a covered subject) and is
     shared with every other table's row under the same rsID. A verdict whose `judged_coordinate` is not
-    this row's (`authored_coordinate_key`, a string compare and no judgement) is no verdict here: the row
-    reads as never judged, and today's contradiction stands.
+    this row's coordinate, or whose bound ALTs share no member with the row's stated list, is
+    no verdict here. The row reads as never judged and today's contradiction stands.
     """
-    # Compare whole keys. An older record for a spelled row says nothing about ALT, so accept
-    # exactly the coordinate alone too (RM747). A symbolic row has required its list since 0.15.
-    accepted = {authored_coordinate_key(chrom, start, ref, alts=alts)}
-    if alts and not _has_symbolic_alt(alts):
-        accepted.add(authored_coordinate_key(chrom, start, ref))
-    return {
-        locus.authored_event for locus in loci if locus.authored_event and locus.judged_coordinate in accepted
-    }
+    coordinate = authored_coordinate_key(chrom, start, ref)
+    claimed = {key_allele("alts", alt) for alt in alts.split(",") if alt.strip()} if alts else set()
+    verdicts: set[str] = set()
+    for locus in loci:
+        recorded = locus.judged_coordinate
+        if not recorded or not locus.authored_event:
+            continue
+        # An older record for a spelled row says nothing about ALT, so accept exactly the
+        # coordinate alone too (RM747). A symbolic row has required its list since 0.15.
+        if recorded == coordinate and not _has_symbolic_alt(alts):
+            verdicts.add(locus.authored_event)
+            continue
+        # Only the fourth cell is a list. A symbolic member can itself contain colons.
+        # A sibling with no ALT claims just the coordinate (RM783). Otherwise one shared
+        # allele suffices since a single member can establish agreement for the list.
+        parts = recorded.split(":", 3)
+        if (
+            len(parts) == 4
+            and ":".join(parts[:3]).rstrip(":") == coordinate
+            and (not alts or any(key_allele("alts", alt) in claimed for alt in parts[3].split(",")))
+        ):
+            verdicts.add(locus.authored_event)
+    return verdicts
 
 
 @dataclass
@@ -672,13 +687,19 @@ _SPELLING_FREE: frozenset[str] = frozenset({"rsid", "chrom"})
 
 def _verdicts_of(row: object, locus: ResolutionRow) -> set[str]:
     """`recorded_verdicts` for one positional row against one locus."""
-    return recorded_verdicts(
-        getattr(row, "chrom", None),
-        getattr(row, "start", None),
-        getattr(row, "ref", None),
-        [locus],
-        alts=getattr(row, "alts", None),
-    )
+    chrom = getattr(row, "chrom", None)
+    start = getattr(row, "start", None)
+    ref = getattr(row, "ref", None)
+    alts = getattr(row, "alts", None)
+    # A positional sibling may give only the start. Compare every stated cell, completing
+    # a missing contig only on the locus's chromosome. Never fill a respelled REF on the row.
+    parts = (locus.judged_coordinate or "").split(":", 3)
+    if len(parts) == 4 and start is not None:
+        if chrom is None and parts[0]:
+            chrom = locus.chrom
+        if ref is None and not alts:
+            ref = parts[2] or None
+    return recorded_verdicts(chrom, start, ref, [locus], alts=alts)
 
 
 def _respelled(row: object, locus: ResolutionRow) -> bool:

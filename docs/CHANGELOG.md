@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-30 — RM783: rows at one coordinate share a verdict through agreeing ALTs (a minor, for 0.16)
+
+A blank ALT no longer makes a strict compile depend on row order. The enricher checks
+each list, including a scoring term's, then checks each member of an agreeing list.
+If only `GG` explains a shifted insertion, `GG` and `GG,A` both pass and an edit to
+`A` alone fails. The verdict records only `GG`. Run `enrich --rederive` and recompile
+to replace verdicts written by an earlier 0.16 build.
+
 ## 2026-12-30 — RM780: the trait tables explain what each choice means (a minor, for 0.16)
 
 The schema reference and the field descriptions shown by `describe` explain the choices for
