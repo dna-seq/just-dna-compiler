@@ -484,7 +484,7 @@ level. The maintainer kept them in.
 **Severity** — (unsized, deliberately) · **Status** open — **a minor, parked** — a
 research item, asked by the maintainer 2026-09-20. Nothing here is a proposal yet; the exit is a
 measurement and a charter ruling, not a draft schema. The class is the most additive outcome this
-could have, which is a new optional table or spec block; two of its three exits ship nothing at all · **Owner** unassigned — the placement question is half the research · **Pairs with**
+could have, which is a new optional table or spec block; two of its three exits ship nothing at all · **Owner** the pm (assigned 2026-12-30: it is research until its placement is ruled on), then the tier that ruling names · **Pairs with**
 [RM28](ROADMAP_HISTORY.md#rm28--meta-conclusions-the-predicate-half),
 [RM188](#rm188--the-competitor-survey--run-calwbios-and-genomis-pipelines-read-their-reports-and-re-fold-the-logic-into-module-mechanics),
 and RM7 below (which is **not** the same item — see *What this is not*)
