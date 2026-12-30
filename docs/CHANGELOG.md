@@ -41,6 +41,40 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-30 — RM780: the trait tables explain what each choice means (a minor, for 0.16)
+
+The schema reference and the field descriptions shown by `describe` explain the choices for
+both tables. An author can now tell when to say nobody published an estimate and when the
+reason for its absence is unknown.
+
+## 2026-12-30 — RM779: a zero in either trait table keeps its identity on reverse (a minor, for 0.16)
+
+A script can write `-0.0` for a share, figure, interval end or age limit. Both tables store it
+as zero on the first compile, so reversing and recompiling keeps the digest and content signature.
+
+## 2026-12-30 — RM778: the compiler checks section names only where a table can use them (a minor, for 0.16)
+
+A score or repeat module with no annotation table that takes a category no longer draws
+`trait_category_unused` for a section fact. A table that takes categories still gets the check
+even when every row leaves the section blank.
+
+## 2026-12-30 — RM777: a condition fact names the trait it compares and the source that withheld a count (a minor, for 0.16)
+
+An empty trait means the section itself. Only `same` can describe that match. A row marked
+`withheld` must name or cite the source that suppressed the count.
+
+## 2026-12-30 — RM776: the upgrade note names the eight CSV files 0.16 takes over (a minor, for 0.16)
+
+If you kept a private file under one of the new names, rename it or convert its columns.
+The [upgrade note](INTEGRATION_0_16.md#behaviour-changes) also explains what a 0.15 compiler
+leaves out. The compiler's handling of files is unchanged by this documentation fix.
+
+## 2026-12-30 — RM775: an age range can stand without a mean or median (a minor, for 0.16)
+
+A condition fact needs a statistic only when it states a central age. An author can record
+a range alone or explain why an age is missing without guessing which statistic to name.
+Kinds other than ages still refuse a statistic.
+
 ## 2026-12-30 — RM790: scripts calling the literature pass have a documented startup guard (a minor, for 0.16)
 
 Put the call under `if __name__ == "__main__":` so a child reading a PDF or matching a

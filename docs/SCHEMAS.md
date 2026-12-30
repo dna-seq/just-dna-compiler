@@ -235,31 +235,54 @@ or markers. Either half can use `ancestry_parameters.csv`. Groups require marker
 
 Both tables are optional companions to a module. A row needs a `category` and a `status`.
 Leave `trait` empty when the section itself names what was measured. A missing row says nothing.
-Only `estimated` carries a figure, including a measured zero. A row without a figure may still cite
-a paper. Both use `CitationPair`, including `pmid=NONE` with a DOI for work outside PubMed.
+Both tables use `CitationPair`, including `pmid=NONE` with a DOI for work outside PubMed.
+A row without a figure may still cite a paper.
+
+- **Status.** Use `estimated` for a reported figure, including a measured zero. Otherwise say why
+  the figure is absent. With `not_estimated` nobody has published an estimate. With `not_applicable`
+  the measure does not apply to the group. Use `unknown` when a search left the reason unclear.
+  Only a condition fact can be `withheld`, meaning the source hid a small count.
+- **Limits.** For a single figure, `at_most` gives an upper bound and `at_least` a lower bound.
+  Leave `bound` empty for a point or a range.
 
 **Heritability** has key `(category, trait, population, kind, pmid, doi)`. A figure needs its
 kind and citation. Give both ends of a share between zero and one, in ascending order.
-Repeat a single figure in both cells and set `bound` only if the paper gives a limit.
-A share of the heritable part has a different denominator from a share of total variation.
-Keep the one-region estimate separate too. Suppression of small counts (`withheld`) has no
-meaning here.
+Repeat a single figure in both cells. Keep these kinds apart when comparing estimates.
+
+- **Variation between people.** `twin_or_family` gives the share estimated from twins or families.
+  `common_variants` gives the share explained by common variants.
+- **Denominator and scope.** `share_of_heritable` takes a share of the inherited part alone.
+  `one_region` covers a single stretch of the genome.
 
 **Condition facts** have key `(category, trait, population, kind, statistic, sex, age_min, age_max,
-source, dataset, endpoint, pmid, doi)`. Each row needs a kind. State `trait_match` whenever
-you name a source trait. The optional ontology IDs describe the section even when the source
-counts a broader condition. An empty sex means no split by sex. The optional age limits are in
-years and may be open at either end. Lifetime incidence uses `cumulative_incidence` with an open end.
+source, dataset, endpoint, pmid, doi)`. Each row needs a kind. A figure or a withheld count needs
+a citation or a named source. An empty sex means no split by sex. The optional age limits are in
+years and may be open at either end.
 
-Three prevalences count different people and are never added or compared: `prevalence` (have it now), `period_prevalence` (on record
-within a stated period, which the author names in `population`) and `ever_had` (RM773).
+- **Trait match.** Compare the source condition with the section. Use `same` for the same condition
+  and `close` for a near match. The source may be `broader` (any dementia beside Alzheimer's disease)
+  or `narrower` (the reverse). State `trait_match` with `trait`. Only `same` can stand without it.
+  Ontology IDs always describe the section.
+- **Frequency.** The three prevalences count different people and are never added or compared (RM773).
+  `prevalence` counts those who have the condition now, `period_prevalence` those with it on record
+  during the period named in `population`, and `ever_had` those who have ever had it.
+  `cumulative_incidence` counts those who develop it between two ages. Leave the upper end open
+  for lifetime incidence.
+- **Age.** The three ages in `trait_facts.CONDITION_AGE_KINDS` distinguish the first entry in the
+  source's records (`age_at_first_record`), the diagnosis (`age_at_diagnosis`) and the beginning
+  of the condition (`age_at_onset`). For an age with a `value`, state the `statistic` the source
+  reports, `median` for the middle age or `mean` for the average age. It is optional on an age row
+  without a `value` and refused for every other kind.
+- **Units.** Ages alone use `years`. Keep a share on the source scale, up to a full share.
+  `percent` is per 100, `per_1000` per 1,000, `per_10000` per 10,000 and `per_100000` per 100,000.
+- **Intervals.** A limit takes just `value`. An interval takes both ends and their meaning.
+  The `middle_half` contains half the people. `confidence_95` gives a 95% confidence interval
+  for the estimate. Both need a central value. Use `reported_range` when the source gives two
+  ends without further explanation. Only this range can omit `value`. Its ends still need a unit
+  and a citation or source. With a central value, `value_low <= value <= value_high`.
 
-A figure needs a citation or a named source. Give a statistic exactly for ages at first record,
-diagnosis or onset (`trait_facts.CONDITION_AGE_KINDS`), and report those figures in years. Shares keep the scale the source prints
-(`percent`, `per_1000`, `per_10000`, `per_100000`), each up to a full share. A limit takes just `value`. An interval needs
-both ends and its meaning, with `value_low <= value <= value_high`. Only a `reported_range`, two ends the source gives
-with no more said, may leave `value` empty; its ends still need a unit and a citation or source. The middle half of a population describes spread,
-whereas a confidence interval describes uncertainty in an estimate.
+Both tables store `-0.0` as zero before hashing and writing the parquet, so reversing a zero
+leaves the digest and `content_signature` unchanged on recompilation.
 
 ## Conventions (the idioms every model obeys)
 

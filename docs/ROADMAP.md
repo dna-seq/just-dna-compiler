@@ -3296,6 +3296,13 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** `statistic` is required when an age kind has a `value`, optional on an age row without one, refused on every other kind. The field's description, SCHEMAS.md and TABLES.md say so. A test over `CONDITION_AGE_KINDS` × every status × (a `value`, a range only), and the round trip of a range-only age row.
 
+**Built (2026-12-30, on the `0.16` branch).** The row model asks for `statistic` only with an age's `value`.
+An age range or absence may still name one. Other kinds still refuse it. Tests cross all
+age kinds and statuses with a value, a range alone and an absence, and round-trip an onset
+range without a statistic. Neither the key nor the columns changed.
+
+**Residuals** none
+
 ## RM776 — a spec keeping its own `heritability.csv` or `condition_facts.csv` is refused by 0.16, and the upgrade note does not say so
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, traits T2; placed by the pm, 2026-12-30: blocks the cut, documentation only) · **Owner** docs (INTEGRATION_0_16, COMPILER.md) + a guard test · *related* RM648, RM763, RM678, S260
@@ -3306,6 +3313,13 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** The note's entry (rename your own file, or convert it to the 0.16 columns), the line on the old compiler, another example name in COMPILER.md, and a test that every CSV name in the table registries that v0.15.0's registries lack is named in the note, as `test_old_reader_breaks.py` does for closed members.
 
+**Built (2026-12-30, on the `0.16` branch).** The behaviour changes name all eight files, the migration and
+what a 0.15 compiler leaves out. The compiler reference uses an unclaimed name. A test
+compares the compiler's known CSV names with the same registry at `v0.15.0` and checks the
+difference against that section. No compiler behaviour changed.
+
+**Residuals** none
+
 ## RM777 — `condition_facts.csv` accepts `trait_match` beside an empty `trait`, and `withheld` with no source to name
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, traits T3.1 and T3.2; placed by the pm, 2026-12-30: before the cut) · **Owner** format (`trait_facts.ConditionFactRow`) · *related* RM763
@@ -3314,7 +3328,11 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** (1) Refuse `close`, `broader` and `narrower` beside an empty `trait`. `same` stays legal: it is redundant and true, and a refusal could not be withdrawn later; so not a mutual pair. (2) Refuse `withheld` without a source or a citation. Tests for each arm, `same` included.
 
-**Residuals.** A `period_prevalence` with no `population` loses its period silently; a warning, placed in 0.17 as its own item.
+**Built (2026-12-30, on the `0.16` branch).** An unnamed trait allows only `same` or no match. A withheld
+count needs a named source or a citation. Tests cover the accepted and refused combinations.
+The pair remains one-way and the period check stays separate.
+
+**Residuals** to file: warn when `period_prevalence` has no `population` to carry the period (0.17).
 
 ## RM778 — `trait_category_unused` fires on a module where no table has a `category` column, and its advice cannot be followed
 
@@ -3323,6 +3341,13 @@ without re-derivation. The build did not measure how many real misses this settl
 **What happens.** Only `VariantRow` and `DiplotypeRow` declare `category`. A prediction model, a repeat, an HLA or a drug-response module can never use a section name, yet a `heritability.csv` or `condition_facts.csv` row in it draws `trait_category_unused` and is told to check the spelling against the module's annotation rows. Run by the reviewer: one heritability row added to `htt_repeat_expansion`, `metaprs_cad`, `hla_alleles`, `pgx_slco1b1_simvastatin`, `rs334_dosage` and `hirisplex`; all six compile and all six warn. Heritability beside a polygenic score is an obvious use.
 
 **Repair, as placed.** Withhold the check when the module carries no table whose model declares `category`; derive that from the models, not from a list of names. No surface moves. A test over a module of each shape, and one where the check still fires.
+
+**Built (2026-12-30, on the `0.16` branch).** The preflight withholds the category warning when no surviving
+annotation row belongs to a model with `category`. Tests cover all six reported modules
+and a table with empty section names that still warns. Source checks still run.
+No warning code or message changed.
+
+**Residuals** none
 
 ## RM779 — a negative zero in the trait tables' float columns does not survive the round trip
 
@@ -3334,7 +3359,12 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** `canonical_double` on the seven columns, with a round-trip test stating `-0.0` in each.
 
-**Residuals.** `weight` in `variants.csv` has the same defect since before 0.16, and other plain float columns were not walked; a registry walk asserting every authored float field folds `-0.0`, placed in 0.17 as its own item.
+**Built (2026-12-30, on the `0.16` branch).** The two shares, the condition value and its two ends, and both
+age limits pass through `canonical_double`. Tests state `-0.0` in all seven cells and
+compare the stored zeros, digest and content signature across the round trip.
+No other model changed.
+
+**Residuals** to file: walk every authored float field for signed-zero round trips and address the known `variants.csv` `weight` failure (0.17).
 
 ## RM780 — several closed members of the trait tables are defined only in the proposal
 
@@ -3343,6 +3373,12 @@ without re-derivation. The build did not measure how many real misses this settl
 **What happens.** `not_estimated` against `unknown` in `VALID_TRAIT_STATUSES`, and `close` in `VALID_TRAIT_MATCHES`, have no definition in SCHEMAS.md, TABLES.md or the field descriptions `describe` prints; PROPOSAL_0_16 § 8 is the only place that says what they mean. A member's meaning is contract at the release, and a proposal is a closed record nobody maintains.
 
 **Repair, as placed.** Each member of `VALID_TRAIT_STATUSES`, `VALID_TRAIT_BOUNDS`, `VALID_TRAIT_MATCHES`, `VALID_HERITABILITY_KINDS` and the four `VALID_CONDITION_*` sets is defined in SCHEMAS.md and in its field's description, grouped by axis rather than as a flat list, and TABLES.md's two sections say which cells a person decides. Taken from the proposal's wording as corrected.
+
+**Built (2026-12-30, on the `0.16` branch).** The field descriptions and schema reference explain the eight
+vocabularies by axis. The table pages describe the curator's choices. A test walks the
+field bindings against both references. No vocabulary or validation rule changed here.
+
+**Residuals** none
 
 ## RM781 — an ancestry panel site accepts an `alt` no panel can mean, a symbolic allele or the reference allele itself, in both modes and with no finding
 
