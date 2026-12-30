@@ -67,7 +67,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `trait_facts` | `HeritabilityRow` and `ConditionFactRow`, cited claims about a report section (0.16) |
-| `ancestry_panel` | One ancestry reference panel per module, with group frequencies, PCA data or both (0.16, RM761 and RM762). | `base`, `findings`, `spec`, `spelling`, `vocab` |
+| `ancestry_panel` | One ancestry reference panel per module, with group frequencies, PCA data or both (0.16, RM761 and RM762). | `base`, `findings`, `keys`, `spec`, `spelling`, `vocab` |
 | `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature; `override_rows` reads them from `model_terms.parquet` (0.16, RM746); `term_locus` is the key an override addresses a term by (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
@@ -197,6 +197,9 @@ the file, with one pipe-separated member per group in increasing `population_ind
   An empty member is unknown. In a three-group panel, `|0.5|` has just one known member and `||` has none.
   A row with every list cell empty states neither shape and is refused.
 
+In both markers and loadings, spell `ref` and `alt` as nonempty sequences of A, C, G and T.
+They must differ after case folding. Insertions and deletions can use as many bases as needed.
+
 Number the groups from one without gaps. Give each a unique `population` token as in `frequencies.csv`
 and keep the original spelling in `source_label`. Leave `ancestry` empty if no member of
 `VALID_SUPERPOPULATIONS` fits. Keep the source’s broader label verbatim in the optional `source_group`,
@@ -221,6 +224,9 @@ or markers. Either half can use `ancestry_parameters.csv`. Groups require marker
   IDs retain their spelling after the usual cell trim. Uniqueness ignores case and collapses whitespace
   runs as for other text keys. Each vector entry times its axis's singular value gives the person's
   position on that axis.
+- Multiply the coordinate of the genome being placed on each axis by that axis's `correction`.
+  Never apply it to a group's centroid or a reference person's position. It is independent of
+  `singular_value`. An empty cell means no correction is published, so leave the coordinate unchanged.
 - With people present, `loadings` and `axis_values` are the two factors of one decomposition. On every axis the
   squares sum to 1 over all sites, and to 1 over all people. A panel off by more than 1e-6 is refused, since a table that lost
   rows or was scaled otherwise places people wrongly with no error. Loadings without people are not held to it.
@@ -419,7 +425,7 @@ whereas a confidence interval describes uncertainty in an estimate.
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
   | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
   | `VALID_WARNING_CODES` | 121 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 92 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_ERROR_CODES` | 93 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -775,6 +781,12 @@ beyond its key (`REQUIRED_ANY_OF` spells that as six groups: the variant, and on
 start range or the length range). **Warned** (`sv_extent_describes_nothing`, both modes): an extent whose allele no
 `variants.csv` or `haplotypes.csv` row carries at that variant. Copy-number rows have no site to
 describe (RM65).
+
+In `sv_extents.parquet`, `variant_key`, `variant_chrom` and `variant_start` come from the matching
+`variants.csv` rows alone. Only when none matches does the compiler use the matching `haplotypes.csv`
+rows. Distinct keys or positions within the chosen table leave all three cells null, as does no match.
+An unplaced rsID can supply the key alone. Join a haplotype by the two coordinates and its case-folded
+`allele`, never by `variant_key`.
 
 ## Row models — key fields
 

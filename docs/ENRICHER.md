@@ -589,7 +589,7 @@ or a failed read leaves the reference unknown. A complete ACGT sequence can esta
 Either failure withholds the whole locus, including any length-changing ALT sharing that REF. A locus
 with only length-changing ALTs keeps the existing one-sided indel anchor check and gets no further read.
 
-Warnings group the counts by reason even if another locus survives. With no surviving locus, an
+Warnings group failures on the module's assembly by reason even if another locus survives. With no surviving locus, an
 unreadable or contradicted reference leaves the rsID unanswered, even beside a non-nucleotide mapping.
 
 Since 0.16 (RM731), `EnrichmentResult.withheld_rsids` groups rsIDs with no new row by the reason
@@ -600,6 +600,9 @@ when the warning counts several failed mappings for one rsID. An rsID can have s
 
 `enrich.outcome.VALID_SPECIES_WITHHELD_REASONS` contains `other_assembly`, `off_contig`,
 `other_strand`, `ref_mismatch`, `ref_unreadable`, `unanchored`, `non_nucleotide` and `no_mapping`.
+`other_assembly` means Ensembl mapped the rsID on another assembly and no locus survived on the
+module's assembly. It can appear only in `withheld_rsids`. If a locus survives, the other assembly
+contributes neither a warning nor an entry in `partially_withheld_rsids` (RM786).
 An unreadable anchor can appear in both `unanchored_rsids` and `withheld_rsids`. A solely
 non-nucleotide answer gives a `not_found` row and stays in `non_nucleotide_rsids` alone.
 A non-nucleotide mapping beside another cause or placement contributes its own reason.

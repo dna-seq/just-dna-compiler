@@ -470,7 +470,7 @@ def _reason_label(reason: str, placement: SpeciesPlacement, *, only: bool) -> st
 
 
 def _withheld_reasons(placement: SpeciesPlacement) -> dict[str, int]:
-    """Count each cause independently of how many other loci survive or fail."""
+    """Count failures on this assembly independently. Other assemblies matter only if no locus survives."""
     counts = {
         "off_contig": placement.off_contig,
         "other_strand": placement.other_strand,
@@ -479,7 +479,7 @@ def _withheld_reasons(placement: SpeciesPlacement) -> dict[str, int]:
         "non_nucleotide": placement.non_nucleotide,
         "unanchored": placement.unanchored,
     }
-    if placement.other_assemblies:
+    if not placement.loci and placement.other_assemblies:
         # The client records distinct foreign assemblies, not a count of foreign mappings.
         counts["other_assembly"] = 1
     if not placement.loci and not any(counts.values()):

@@ -600,8 +600,22 @@ def test_a_mapping_on_another_assembly_is_withheld_never_absent(
     result = enrich(spec)
     assert _resolution(spec) == []
     assert result.unresolved == ["rs851828354"] and not result.unreachable_rsids
+    assert result.withheld_rsids == {"other_assembly": [_FGF5["name"]]}
+    assert result.partially_withheld_rsids == {}
     assert "mapped on ROS_Cfam_2.0 only" in caplog.text
     assert "with no placement on this assembly gets no new row" in caplog.text
+
+
+def test_a_foreign_mapping_beside_a_placement_is_not_withheld(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    record = _fgf5({**_FGF5_MAPPING, "assembly_name": "CanFam3.1"}, _FGF5_MAPPING)
+    _install(monkeypatch, _ensembl({"rs851828354": record}))
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert {r.rsid for r in _resolution(spec) if r.status == "resolved"} == {_FGF5["name"]}
+    assert result.withheld_rsids == result.partially_withheld_rsids == {}
+    assert "withheld" not in caplog.text
 
 
 def test_a_malformed_foreign_mapping_does_not_cost_the_modules_own_locus(
@@ -812,7 +826,11 @@ def test_partial_withholding_counts_by_reason_and_shares_a_span(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    record = _fgf5(_FGF5_MAPPING, *({**_FGF5_MAPPING, "allele_string": a} for a in ("A/T", "C/T", "GA/TC")))
+    record = _fgf5(
+        _FGF5_MAPPING,
+        {**_FGF5_MAPPING, "assembly_name": "CanFam3.1"},
+        *({**_FGF5_MAPPING, "allele_string": a} for a in ("A/T", "C/T", "GA/TC")),
+    )
     region = f"{_FGF5_CHROM}:{_FGF5_POS}..{_FGF5_POS + 1}:1"
     asked: list[str] = []
     _install(
