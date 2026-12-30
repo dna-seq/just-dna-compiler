@@ -2073,7 +2073,13 @@ floor. Parts 1 and 3 remain open for 0.16.
 "based on multinomial logistic regression"; only the separate betas of its Table 2 are). Part 3 is built in 0.16 on `score_references.csv`: an optional `phenotype` in the key, and
 `statistic` gains `auc`, whose `value` lies in [0, 1] and which has no `level`.
 
-**Residuals** none
+**Built (2026-12-29, on the `0.16` branch).** Part 3 adds `auc` and an optional keyed `phenotype` to
+`score_references.csv`. Both commands check each multinomial class against the model's outcomes, including the
+reference class. Identity AUCs name no class. Distribution checks skip AUCs. Altered Catalog scores withhold
+them and reverse recovers them. Part 1 stays parked and part 2 shipped in 0.14. The test figures are made up.
+The `hirisplex` example gains no rows pending published figures for its 2014 refit.
+
+**Residuals** to file: refresh the stale `rs334_dosage` closure after RM732 · identify RM771 in the 0.16 integration note · identify RM773 in the 0.16 integration note
 
 ## RM660 — `draft_model_terms` reads a class (multinomial) model only from a wide table; a supplement printing one class, variant and coefficient per row cannot be drafted
 

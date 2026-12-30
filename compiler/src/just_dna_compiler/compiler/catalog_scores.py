@@ -151,6 +151,7 @@ def _check_scores(
     for edit in terms:
         by_model[key_text(edit.model)].append(edit)
     ref_counts: Counter[str] = Counter(key_text(ref.model) for ref in references)
+    distributions = {key_text(ref.model) for ref in references if ref.statistic != "auc"}
     summaries: dict[str, BoundScore] = {}
     for model in sorted(bound.keys() | outcomes.keys()):
         binding = bound.get(model)
@@ -221,7 +222,7 @@ def _check_scores(
                         f"{label}: {ref_counts[model]} published reference(s) withheld because authored terms alter the Catalog score.",
                     )
                 )
-            elif ref_counts[model] and any(t.chrom in {"X", "Y", "MT"} for t in effective):
+            elif model in distributions and any(t.chrom in {"X", "Y", "MT"} for t in effective):
                 result.errors.append(
                     CodedError(
                         "score_reference_non_autosomal",

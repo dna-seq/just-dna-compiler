@@ -1,4 +1,4 @@
-"""Row-level contract for published per-allele models and their reference distributions."""
+"""Row-level contract for published per-allele models and their reference statistics."""
 
 from typing import ClassVar
 
@@ -23,8 +23,8 @@ VALID_TRAINING_ANCESTRY: frozenset[str] = VALID_SUPERPOPULATIONS | {"multi"}
 VALID_LINKS: frozenset[str] = frozenset({"multinomial_logit", "identity"})
 #: The only non-locus term in a per-allele model is its intercept.
 VALID_COVARIATES: frozenset[str] = frozenset({"constant"})
-#: Published summaries of the model's score in a reference group.
-VALID_STATISTICS: frozenset[str] = frozenset({"mean", "sd", "quantile"})
+#: Published summaries of the model's score distribution or discrimination in a reference group.
+VALID_STATISTICS: frozenset[str] = frozenset({"mean", "sd", "quantile", "auc"})
 
 
 def validate_link(value: str | None) -> str | None:
@@ -193,9 +193,17 @@ class ModelTermRow(AuthoredModel):
 
 
 class ScoreReferenceRow(CitationPair, AuthoredModel):
-    """One published statistic of a model's score distribution in score_references.csv."""
+    """One published distribution or discrimination statistic in score_references.csv."""
 
-    _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("model", "ancestry", "cohort", "statistic", "level")
+    _KEY_FIELDS: ClassVar[tuple[str, ...]] = (
+        "model",
+        "ancestry",
+        "cohort",
+        "statistic",
+        "level",
+        "phenotype",
+    )
+    _KEY_OMIT_WHEN_ABSENT: ClassVar[tuple[str, ...]] = ("phenotype",)
     model: str = Field(json_schema_extra=since("0.12.0"), pattern=r"\S", description="Local model handle.")
     ancestry: str | None = Field(
         default=None,
@@ -219,15 +227,27 @@ class ScoreReferenceRow(CitationPair, AuthoredModel):
         description="Probability level in [0, 1] for a quantile.",
     )
     value: float = Field(
-        json_schema_extra=since("0.12.0"), description="Published statistic in the model's score units."
+        json_schema_extra=since("0.12.0"),
+        description=(
+            "Published statistic in the model's score units, except for auc. "
+            "The area under the ROC curve is in [0, 1], not in the model's score units."
+        ),
     )
     pmid: str | None = Field(
-        default=None, json_schema_extra=since("0.12.0"), description="PubMed citation for this distribution."
+        default=None, json_schema_extra=since("0.12.0"), description="PubMed citation for this statistic."
     )
     doi: str | None = Field(
         default=None,
         json_schema_extra=since("0.12.0"),
         description="DOI of the cited work, required for pmid=NONE.",
+    )
+    phenotype: str | None = Field(
+        default=None,
+        json_schema_extra=since("0.16.0"),
+        description=(
+            "For multinomial_logit auc, the meta.csv outcome class compared with all other classes. "
+            "The reference class can be named too. Empty for identity scores and distribution statistics."
+        ),
     )
 
     _level = field_validator("level")(validate_unit_double)
@@ -258,6 +278,10 @@ class ScoreReferenceRow(CitationPair, AuthoredModel):
             raise ValueError("quantile requires level")
         if self.statistic != "quantile" and self.level is not None:
             raise ValueError(f"{self.statistic} cannot state level")
+        if self.statistic != "auc" and self.phenotype is not None:
+            raise ValueError(f"{self.statistic} cannot state phenotype")
+        if self.statistic == "auc" and not 0 <= self.value <= 1:
+            raise ValueError("auc requires value in [0, 1]")
         if self.statistic == "sd" and self.value <= 0:
             raise ValueError("sd requires value greater than zero")
         return self

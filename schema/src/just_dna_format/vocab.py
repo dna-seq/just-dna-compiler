@@ -2080,8 +2080,10 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "score_equation_incomplete",  # an equation missing a locus term or a required class constant, or repeating a class constant
         "score_model_undeclared",  # terms or references for a model nothing declares
         "score_field_on_bound_model",  # meta.csv states a field a bound model takes from pgs.csv
-        "score_link_not_identity",  # a reference or a Catalog binding on a model whose link is not identity
-        "score_reference_non_autosomal",  # a referenced score with terms on X, Y or MT
+        "score_link_not_identity",  # a distribution or a Catalog binding on a model whose link is not identity
+        "score_auc_phenotype_unmatched",  # a multinomial AUC needs a declared outcome class
+        "score_identity_auc_phenotype",  # an identity AUC must leave the class empty
+        "score_reference_non_autosomal",  # a score distribution with terms on X, Y or MT
         "catalog_terms_missing",  # a bound score with no catalog_score_terms.csv rows: run `enrich`
         "catalog_terms_wrong_build",  # Catalog terms on another source_build than the module's
         "catalog_terms_repeated",  # catalog_score_terms.csv states one term twice

@@ -1173,6 +1173,12 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
         [_meta(link="identity", training_ancestry="EUR")], [], [PgsRow.model_validate(_PGS)]
     ),
     "score_link_not_identity": lambda tmp: _scoring(_MULTI, [], refs=[_ref(statistic="mean", value="1")]),
+    "score_auc_phenotype_unmatched": lambda tmp: _scoring(
+        _MULTI, [], refs=[_ref(statistic="auc", value="0.5", phenotype="missing")]
+    ),
+    "score_identity_auc_phenotype": lambda tmp: _scoring(
+        [_meta(link="identity")], [], refs=[_ref(statistic="auc", value="0.5", phenotype="blue")]
+    ),
     "score_reference_non_autosomal": lambda tmp: _scoring(
         [_meta(link="identity")],
         [_term(rsid="rs1", chrom="X", start="1000", effect_allele="A")],

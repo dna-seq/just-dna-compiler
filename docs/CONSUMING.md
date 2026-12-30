@@ -800,7 +800,11 @@ the matched terms, labelled with its basis and coverage. See the
 [model contract](SCHEMAS.md#published-prediction-models-012).
 
 **Interpret the scale.** Read usable published statistics for the matching model, ancestry and cohort from
-`score_references.parquet`. A mean and SD, or a published quantile, place a full score on the paper’s scale.
+`score_references.parquet`. Skip `statistic=auc` when placing a person on a distribution. Since 0.16
+this unitless value describes discrimination in a cohort. For a multinomial model, match the
+model handle in `meta.parquet`’s `members` selector and the outcome’s `phenotype`, folding case and
+whitespace. The reference class can have an AUC too. An identity AUC has no class.
+A mean and SD, or a published quantile, place a full score on the paper’s scale.
 They do not give the person’s disease risk. An altered Catalog score loses its published reference.
 `analytic_score_references.parquet`, when present, estimates a mean and SD from training frequencies under
 Hardy–Weinberg equilibrium and independent loci. The example has no analytic reference (`analytic_models` is

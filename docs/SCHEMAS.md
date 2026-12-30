@@ -60,7 +60,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `spec` | Authored DSL — `ModuleSpecConfig`, `VariantRow`, `StudyRow` | `base`, `derive`, `identity`, `manifest`, `spelling`, `vocab` |
 | `binning` | Measure→phenotype binning rows (the binning table kinds) | `base`, `spec`, `spelling`, `vocab` |
 | `pgx` | PGx star-allele rows (the PGx table kinds) | `base`, `spec`, `spelling`, `vocab` |
-| `scoring` | `ModelTermRow` and `ScoreReferenceRow` for published model coefficients and distributions | `base`, `spec`, `spelling`, `vocab` |
+| `scoring` | `ModelTermRow` and `ScoreReferenceRow` for published model coefficients, distributions and discrimination | `base`, `spec`, `spelling`, `vocab` |
 | `pgs` | `PgsRow` (Catalog declaration), `CatalogScoreTermRow` and the `jdf1` fingerprint | `base`, `keys`, `scoring`, `spelling`, `vocab` |
 | `overrides` | `OverrideRow` + `OVERRIDABLE_TABLES` + `apply_overrides` — the 0.7 authored overlay over the covered derived tables (RM124); `overlay_key` puts an overlay's raw subject or member in its target column's key form (RM543) | `base`, `normalize`, `vocab`, and the covered derived row models |
 | `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `key_fields_of` (a model's declared `_KEY_FIELDS`, the one reader of them; a model declaring none raises `AttributeError`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug in lower case, a DOI through `spelling.doi_key` and every column in `CURIE_COLUMNS` through `key_curie`). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
@@ -171,7 +171,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `overrides.csv` | `overrides.OverrideRow` | the authored overlay over the covered derived tables (0.7, RM124) — the set is `OVERRIDABLE_TABLES`, and it has grown once already |
 | `meta.csv` | `meta.MetaRow` | the meta-table: combinations, per-locus and per-trait facts, a row's `sex` condition and `drug` (0.8) — see [§ the meta-table](#the-meta-table-08--metacsv) |
 | `model_terms.csv` | `scoring.ModelTermRow` | per-allele coefficients and class constants for a scored outcome |
-| `score_references.csv` | `scoring.ScoreReferenceRow` | published reference statistics for an identity score |
+| `score_references.csv` | `scoring.ScoreReferenceRow` | published score distributions and areas under the ROC curve (AUCs) |
 | `model_organisms.csv` | `model_organisms.ModelOrganismRow` | model-organism lifespan evidence about a human gene (0.8, RM335) — annotation only, never a lead table |
 | `heritability.csv` | `trait_facts.HeritabilityRow` | a share, range, limit or stated absence for a trait (0.16, RM648) |
 | `condition_facts.csv` | `trait_facts.ConditionFactRow` | one population figure or stated absence for a condition (0.16, RM763) |
@@ -419,7 +419,7 @@ whereas a confidence interval describes uncertainty in an estimate.
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
   | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
   | `VALID_WARNING_CODES` | 121 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 90 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_ERROR_CODES` | 92 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -2735,7 +2735,7 @@ Omit the constant for a start of zero. A model bound in `pgs.csv` still refuses 
 
 A consumer may report an identity score between its floor and full coverage as the observed partial sum,
 labelled partial. The sum starts at the same constant, which contributes no weight to coverage.
-The consumer withholds every published reference (mean, SD, quantile) from that sum. A reference it
+The consumer withholds every published reference (mean, SD, quantile, AUC) from that sum. A reference it
 recomputes over exactly the matched terms is allowed, from their training frequencies or from its own panel
 scored over the same terms, labelled with its basis and the coverage it was computed at (D12, D14). The module
 declares this rule and checks nothing.
@@ -2743,9 +2743,17 @@ declares this rule and checks nothing.
 `ModelTermRow` in `model_terms.csv` holds a coefficient per counted allele or an intercept
 (`covariate`, from `VALID_COVARIATES`). A locus term states its `effect_allele` and can carry its
 training frequency. `ScoreReferenceRow` in `score_references.csv` names the model and a published
-`statistic` from `VALID_STATISTICS`. A quantile states its probability level, and a standard
+`statistic` from the four members of `VALID_STATISTICS`. A quantile states its probability level, and a standard
 deviation must be positive. A published `mean` or `quantile` already includes the constant. Add it
 once when computing an analytic mean or a mean over matched terms. The `sd` is unchanged.
+
+Since 0.16 (RM653), `auc` gives the area under the ROC curve in [0, 1]. It is unitless and has no
+`level`. The optional `ScoreReferenceRow.phenotype` extends the key (model, ancestry, cohort,
+statistic, level) when stated. For `multinomial_logit` the only statistic is `auc`. Name one
+`meta.csv` phenotype per row, including the class with empty `versus` if measured. Each AUC
+describes how well that class's probability separates its members from everyone else in the cohort.
+For `identity` leave the class empty, including for `auc`. Only identity scores take distributions.
+
 Ancestry, cohort and citation identify the reference population and source.
 `ancestry` takes one superpopulation, or `multi` for a cohort pooled over several (since 0.16, RM732; the set is
 `pgs.VALID_TRAINING_ANCESTRY`). Empty is unstated, and before 0.16 could also be a pooled cohort. Neither `multi` nor an empty
