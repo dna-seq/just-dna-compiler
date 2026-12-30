@@ -1704,10 +1704,13 @@ def _validate_spec(
         csv_name: loaded_kinds.get(csv_name) or [] for csv_name, _model in _GENE_BEARING_TABLE_KINDS
     }
     # Unconditional where it used to be `if variants:` — a table-only module has no variant rows and is
-    # exactly the module whose genes were being dropped (S57). The keys this adds for such a module are
-    # all zero, which is what `Stats` already defaults them to, so no manifest number moves by it.
-    if variants or any(gene_bearing.values()):
-        stats.update(module_stats(variants, gene_bearing))
+    # exactly the module whose genes were being dropped (S57). It then stood behind `if variants or
+    # any(gene_bearing.values())`, on the reasoning that the skipped keys are all zero and `Stats`
+    # defaults them to zero. That holds for the counts and not for the two tier maps: `Stats` defaults
+    # those to `{}`, and `clin_sig_tier_counts` promises every tier as a key because an absent one is
+    # ambiguous between zero and not counted. The first module with neither variants nor a gene-bearing
+    # table, an ancestry panel (RM761), published both maps empty.
+    stats.update(module_stats(variants, gene_bearing))
     all_warnings.extend(_check_composite_gene_cells(variants, gene_bearing))
     # RM366. Authored cells only, so the compile inherits the finding from this pre-flight.
     all_warnings.extend(

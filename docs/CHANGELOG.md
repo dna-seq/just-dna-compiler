@@ -43,10 +43,13 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-30 — RM761: an ancestry reference panel joins the reference examples (a minor, for 0.16)
 
-`reference_examples/gnomad_ancestry_panel/` is the corpus's first module with no
-`variants.csv`: it carries `ancestry_markers.csv` and `ancestry_groups.csv` and nothing
-else, so a detector's reference panel is shown to compile, reverse and recompile alone
-under `strict`. It is the worked example for D43 — published counts about a group are
+`reference_examples/gnomad_ancestry_panel/` is the corpus's first module whose only tables
+are a reference panel: it carries `ancestry_markers.csv` and `ancestry_groups.csv` and nothing
+else, no variant, gene or genotype row of any kind, so a detector's panel is shown to compile,
+reverse and recompile alone under `strict`. Being the first such module it found one defect:
+`manifest.stats.clin_sig_counts` and `clin_sig_variant_counts` were published empty for a module
+with neither a variant row nor a gene-bearing table, where every tier is promised as a key. They
+now carry every tier at zero; no other reference example's manifest moves. It is the worked example for D43 — published counts about a group are
 annotation, and the genome under test never enters the module. 78 sites of chromosome 22,
 picked by `scripts/build-ancestry-example.py` from the local Ensembl snapshot and gnomAD's
 per-group counts rather than copied from another project's panel. Indexed as

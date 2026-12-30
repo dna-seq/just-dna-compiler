@@ -202,6 +202,12 @@ old whole-locus verdicts at mirrored indels. Ordinary enrichment keeps recorded 
 A previously unique positional fill can become ambiguous. Check the
 `unplaced_mirrored_genotype` finding before publishing.
 
+**`manifest.stats` tier maps (found by RM761's example).** A module with neither a variant row nor
+a gene-bearing table used to publish `clin_sig_counts` and `clin_sig_variant_counts` as `{}`, where
+every `VALID_CLIN_SIG` member is promised as a key. Recompiled under 0.16 it carries every tier at
+zero. A reader that treated an absent key as zero sees no difference; one that treated `{}` as
+"not counted" should stop. No parquet moves.
+
 ## 2. Per-consumer check / change lists
 
 - **Score readers (RM653)** placing people on a distribution must skip `statistic=auc`.

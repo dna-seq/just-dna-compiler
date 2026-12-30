@@ -64,6 +64,13 @@ the `clinvar_2026-06-27` VCF holds there, INFO reduced to `CLNSIG`/`RS`. No othe
 GRCh38.p14 FASTA (GCF_000001405.40), checking each REF. The local 2026-06-27 ClinVar VCF
 snapshot's per-chromosome parquet supplied the split alleles, variation IDs, raw CLNSIG
 and RS numbers. All added records were already minimal and left-aligned.
+
+**Extended 2026-12-30 for `gnomad_ancestry_panel`** (78 markers on chr22, none inside an existing window,
+78 new windows, 504 records). Each window is `[pos-100, pos+len(ref)+100]` from the local indexed
+GRCh38.p14 FASTA (GCF_000001405.40), with the marker's `ref` asserted at its offset. The records are
+`clinvar_20260627.vcf.gz` itself, fetched from NCBI's `vcf_GRCh38/archive_2.0/2026/` with its md5 checked,
+because the local ClinVar snapshot had moved on to 2026-12-08: every record whose REF lies wholly inside a
+new window, INFO reduced to `CLNSIG`/`RS`. None was multi-allelic. No existing line moves.
 """
 
 import gzip
