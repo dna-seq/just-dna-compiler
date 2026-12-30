@@ -3332,7 +3332,7 @@ difference against that section. No compiler behaviour changed.
 count needs a named source or a citation. Tests cover the accepted and refused combinations.
 The pair remains one-way and the period check stays separate.
 
-**Residuals** to file: warn when `period_prevalence` has no `population` to carry the period (0.17).
+**Residuals** RM791: warn when `period_prevalence` has no `population` to carry the period (0.17).
 
 ## RM778 — `trait_category_unused` fires on a module where no table has a `category` column, and its advice cannot be followed
 
@@ -3364,7 +3364,7 @@ age limits pass through `canonical_double`. Tests state `-0.0` in all seven cell
 compare the stored zeros, digest and content signature across the round trip.
 No other model changed.
 
-**Residuals** to file: walk every authored float field for signed-zero round trips and address the known `variants.csv` `weight` failure (0.17).
+**Residuals** RM792: walk every authored float field for signed-zero round trips and address the known `variants.csv` `weight` failure (0.17).
 
 ## RM780 — several closed members of the trait tables are defined only in the proposal
 
@@ -3435,7 +3435,7 @@ means. The column remains an optional positive float. No calculation was added t
 
 **Built (2026-12-30, on the `0.16` branch).** The revised ruling replaces the whole-list union above. The enricher judges each distinct list, then tests members of agreeing lists individually and binds the sorted set that agrees at the first agreeing anchor. Scoring terms contribute authored ALTs for judgement only. Hosting and placement are unchanged. A row at that coordinate needs one bound ALT in common or no stated ALT. In the NUDT15 fixture `GG,A` binds only `GG`, so an edit to `A` fails in either order. The tests cover positional fills, rederivation, both round-trip digests and bare 0.15 records. A symbolic list recorded by 0.15 may include an allele that never agreed, and the file cannot say which one. Separate verdicts for multiple anchors remain parked.
 
-**Residuals** to file: Record separate verdicts for distinct authored coordinates under one key so the first agreeing anchor no longer decides for all of them.
+**Residuals** RM806: separate verdicts for distinct authored coordinates under one key, so the first agreeing anchor no longer decides for all of them (parked).
 
 ## RM784 — an extent described by both `variants.csv` and `haplotypes.csv` loses its key and its place in `sv_extents.parquet`, with no warning
 
@@ -3634,7 +3634,7 @@ The opposite tag is a cost. A `<dimension>` of `A1:XFD<n>` makes openpyxl build 
 
 **What happens.** `override_rows` accepts `authored_ident` only as a `Sequence`. A pandas-style reader supplies an array, which would raise "has no authored_ident, so its authored alleles are unknown". The failure is loud and its reason is wrong: the cell is there, in a type the function does not take. Found by the reviewer by reading the code, not by a run (no numpy in the environment). Polars works, run on `metaprs_cad_override`.
 
-**Proposed.** An `authored_ident` given as an array is not reported as missing. The report proposes no repair and the placement names only the class, so whether the array is read as the list it holds, or refused with its real reason, is settled when the item is built.
+**Proposed.** An `authored_ident` given as an array is read as the list it holds, since the value is there and valid (the pm, 2026-12-30).
 
 ## RM800 — the workbook and PDF readers leave out comments, drawings, images and attached files without naming them as unread
 
@@ -3687,6 +3687,16 @@ It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the
 **What happens.** `low` and `high` may be a confidence interval or a spread across studies, and nothing on the row says which. A point estimate published with its interval has to drop one of them. `condition_facts.csv` has `interval` for this reason. Reported by the reviewer, who notes that rows written before the column exists will stay ambiguous.
 
 **Proposed.** An optional column saying what the range is. A new optional column is minor-legal, so 0.16 does not need it.
+
+## RM806 — two authored coordinates under one key get one verdict, the first agreeing anchor's
+
+**Severity** low · **Status** open — **a minor, parked** (a residual of RM783; the pm, 2026-12-30: its own item, unparks when a real module has such a pair) · **Owner** enricher (`enrich/orchestration`) + compiler (`resolution.recorded_verdicts`) · *related* RM783, RM747, RM375
+
+**What happens.** `judged_coordinate` is one cell per `resolution.csv` row, shared by every authored row under the key. Since RM783 the enricher judges every distinct authored ALT list under the key and binds the alleles that agree, and it never pools alleles across different anchors: when two authored rows of one rsID state two different coordinates, the cell records the first agreeing anchor, and a row at the other coordinate reads as never judged and keeps its contradiction, even where its own spelling would have been judged the same event. 0.15.3 also gave one verdict per key, so this is no regression.
+
+**Parked, and its gate.** No module in hand authors one rsID at two coordinates that both spell the source's event. It unparks when a real module does; the gate can be met without this item shipping, since such a module shows itself by an `rsid_coordinate_disagrees` that `enrich --rederive` does not clear.
+
+**Proposed.** The cell holds one verdict per distinct authored coordinate, or the record gains a second row per anchor; which is settled when the item is built, since both move what a published cell holds.
 
 # Not format scope
 
