@@ -32,7 +32,7 @@ and a population would reach several rows. It comes back when a named reader wan
 | Column | Required | Meaning |
 |---|---|---|
 | `rsid` | no | as elsewhere |
-| `chrom`, `start`, `ref`, `alt` | yes | the site, in the module's build; one `alt` per row |
+| `chrom`, `start`, `ref`, `alt` | yes | the site, in the module's build; one `alt` per row, both alleles spelled in bases and different |
 | `allele_counts` | one of the two shapes | copies of `alt` in each group, pipe-joined, in `ancestry_groups.csv` order |
 | `allele_numbers` | with `allele_counts` | alleles called in each group, the same order |
 | `allele_frequencies` | the other shape | the frequency of `alt` in each group, for a source that publishes no counts |
@@ -139,7 +139,7 @@ optional tables, read against just-vcf's layout and its two real panels, `1000g`
 |---|---|---|
 | `axis_index` | yes | 1 to N with no gap: the position in every axis list |
 | `singular_value` | with people | above 0 |
-| `correction` | no | the published shrinkage correction of a projection on this axis, above 0; empty where there is none |
+| `correction` | no | the published shrinkage correction of a projection on this axis, above 0; empty where there is none. The coordinate of the genome being placed is multiplied by it, never a group's centroid or a reference person's position |
 
 ### `ancestry_loadings.csv`: one row per site
 

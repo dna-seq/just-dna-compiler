@@ -117,6 +117,20 @@ authored float field folds `-0.0`, with `weight`; T6, one readable-file check fo
 speaks of units when two intervals are the cause (the refusal stays, one age has one row); T7.3, the companion
 `scaffold` does not offer, `sv_extents.csv` with it. **0.18:** T7.1, a column saying what a heritability range is, a feature and legal later.
 
+### Ancestry (2026-12-30)
+
+**Before the cut:**
+
+| Class | Ruling |
+|---|---|
+| A: a panel site accepts an `alt` no panel can mean | Blocks: refusing it later would refuse published modules. In both site tables `ref` and `alt` are plain bases, and they differ once both are in their key form; anything else is refused in both modes. The rule says what is allowed, so a symbolic type added to the grammar later is refused too. Insertions and deletions spelled in bases stay legal. One new code, `ancestry_site_allele`: `ancestry_marker_shape` has another remedy (give counts or frequencies) |
+| B: `ancestry_axes.correction` does not say what a reader does with it | Blocks, text only; the column stays. **A reader multiplies the coordinate of the genome being placed, on that axis, by it. It is never applied to a group's centroid or to a reference person's position**, and it has nothing to do with `singular_value`, which turns a person's `axis_values` into a position. Empty means none is published, so nothing is multiplied. The convention is read from its one reader, just-vcf's port of Privé's method (`ancestry/prive.py`, `_solve`, at c1c290d); of the panels in hand only Privé's has one, sixteen numbers from 1 to 1.443. Into the field description, SCHEMAS.md and CONSUMING.md |
+
+`scripts/build-ancestry-example.py`'s hardcoded snapshot path is the lead's, on the branch.
+
+**0.17:** the duplicate-key message of a panel's companion tables quotes whole messages as its examples. **Nothing filed** for a marker row whose
+members are all unknown: SCHEMAS.md documents it, it is a true statement, and a refusal could not be added in 0.17.
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).
