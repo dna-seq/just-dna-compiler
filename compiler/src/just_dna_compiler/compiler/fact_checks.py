@@ -474,8 +474,8 @@ def _check_quote_counter_is_current(
 
     **The sidecar can be stale in exactly the way that matters and nothing said so.** It is
     merge-not-clobber, so a literature pass that ran while `provenance_quote` was still empty wrote
-    `quotes_authored=0` and every later run treated that row as authoritative. Four published modules
-    are in that state — 3,668 authored quotes, every counter reading zero — and they compile green,
+    `quotes_authored=0` and every later run treated that row as authoritative. Four local module copies
+    were in that state — 3,668 authored quotes, every counter reading zero — and they compiled green,
     because the two files sit in one spec directory and nothing compared them.
 
     Cheap and offline: the count is arithmetic over rows the compiler already holds open, and

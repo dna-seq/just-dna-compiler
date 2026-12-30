@@ -2991,6 +2991,77 @@ a miss there never reads as "not in the supplements".
 
 **Residuals** none yet.
 
+## RM809 — a quote replaced by another keeps the old one's verdict, so a passage that is not in the paper is reported as found
+
+**Severity** medium · **Status** open — **a minor, proposed** (found answering S291, 2026-12-30; the pm sizes) · **Owner** enricher (`literature`, `_tally_quotes`) + format (`LiteratureRow`) · *related* RM277, RM119, `@sidecar-authoritative`, `@quote-attestation`
+
+**What happens.** The literature pass refetches a pinned citation only when the number of its quotes changed (RM277). Reproduced on `main` (0.15.3)
+and on `0.16` (ceb058ec), online, on the suite's recorded payloads: one row quotes the title and is found, 1 of 1. The quote is replaced by *"words
+that are nowhere in this article"* and the pass is run again. `literature.csv` still says 1 of 1 in the full text, and the run reports "checked 1 of 1".
+
+**Who meets it.** Whoever follows our own advice: the title warning ends "Replace it with the passage the claim rests on", which changes the
+quote and keeps the count. The warning goes away and the unread passage inherits the title's hit.
+
+**Why the known limit is not enough.** `_tally_quotes` says an edited quote at the same count inherits the old verdict, and that the attestation's
+binding catches it, since it perishes when `studies.csv` changes. It does perish, and the re-run then writes a new one over the new bytes with the
+old verdict in it.
+
+**Candidates.**
+
+1. **(recommended) Record which quotes the verdict is about:** an optional digest column in `literature.csv` over the citation's sorted, distinct locators, each
+   labelled quote or regex. A row whose digest differs from `studies.csv` is refetched as a changed count is today, and offline its verdicts go to
+   *unexamined*. A row without a digest is one written before the column: asked once online, then pinned. The compiler can say
+   the same offline, as `quote_counter_stale` does for a count.
+2. **Refetch every quoted citation on each online run.** No column, but it gives up the pin and costs a full-text request per citation per run.
+3. **Say it in the docs only.** The false "found" stays.
+
+**Until then:** delete the citation's row from `literature.csv` after editing a quote, and run the pass again.
+
+## RM810 — a title quoted as evidence is reported only when every quote of the paper is one, and nothing in the module records it
+
+**Severity** medium · **Status** open — **a minor, proposed** (S291, just-dna-curation's lead, forge #67, 2026-12-30; the pm sizes) · **Owner** enricher (`literature`) + format (`LiteratureRow`) + compiler (`_cross_check_literature`) · *related* RM118, RM119, RM358, RM809, `@quote-attestation`
+
+**What happens.** `_quote_is_the_title` answers for a citation, not a row, and answers only when every quote is the whole title. Reproduced on
+`main` (0.15.3) and on `0.16` (ceb058ec), on the recorded PubMed and full-text payloads the suite uses:
+
+| Quotes of one paper | `titles_as_quotes` | title rows, counted per row | `quotes_found` |
+|---|---|---|---|
+| two titles | the PMID | 2 | 2 of 2 |
+| a title and a passage | empty | 1 | 2 of 2 |
+| a title, and a row with a regex only | empty | 1 | 2 of 2 |
+| the first 30 characters of the title | empty | 1 | 1 of 1 |
+
+So the title row counts as a located quote and nobody is told. `compile` says nothing in any of the four: the title is not in the module,
+so no offline tool can compare.
+
+**What this reopens.** RM118 chose *every, not any* on purpose: a mixed citation "has an author doing the work", and a test pins it. The
+argument is about the author. The finding is about a row, and that row's `quotes_found` proves nothing whoever wrote the row beside it.
+
+**Candidates.**
+
+1. **(recommended) Store the article's title in `literature.csv`, and compare per row in both tiers.** One optional column, `title`, filled from the
+   summary the pass already fetches. The compiler then compares each quote with it offline, from the quotes as they are now, so an edit clears the
+   warning at the next compile. One warning per module, a new code, naming how many rows of how many and the PMIDs. An empty `title` means
+   unknown and is said as such, never read as clean. The comparison moves to a function both tiers call.
+2. **The reporter's: store a count, `quotes_that_are_titles`.** Cheaper to read, but it goes stale unseen. A pinned row is refetched only when the
+   *number* of quotes changes, so an author who replaces 40 titles by 40 passages keeps a count of 40. RM809 is that defect in `quotes_found`.
+3. **The enricher's half alone:** count per row and print it. No offline reader learns of it.
+
+**Settled by earlier decisions, unless the pm reopens them.**
+
+- A warning, never a refusal, `--strict` included: whether a title is an acceptable locator is the author's call (RM118).
+- `titles_as_quotes` keeps its meaning. The registry publishes it on `/check` and just-module-creator on its report, both as "the quote is the
+  title". The per-row count is a new field beside it.
+
+**To decide while building.**
+
+- **A piece of the title.** The reporter counts a quote contained in the title. The logic holds, since such words are found wherever the title is. But the
+  message must then say "the title or words from it": "variant interpretations", the genuine passage in our own test of the mixed case,
+  is itself a piece of that paper's title. The match should be on whole words; the proposed one also takes a fragment of a word.
+- **A regex-only row** is unjudged and is left out of the count, without silencing the rows beside it.
+- **A citation by DOI alone** is never compared, although `DoiCitation.title` is in hand. The enricher's half can cover it here; the
+  stored half waits for RM358.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

@@ -9244,8 +9244,9 @@ functions (`keygen`, `sign`, `reference`) that surface there because `just-dna-f
 
 `quotes_found` checks a `provenance_quote` against the article's fulltext, and **a title appears in
 its own fulltext** — so a quote copied from the article's metadata makes the check pass while
-establishing nothing about whether any claim is in any paper. Four published modules are in exactly
-that state: 3,668 rows, **one distinct quote per PMID**, each verbatim the title. A passage located
+establishing nothing about whether any claim is in any paper. Four modules were in exactly
+that state on 2026-08-20, in this repository's own git-ignored `data/output/corrected_modules/` (the
+registry's public versions carry no such quote, just-dna-curation's count of 2026-12-30, S291): 3,668 rows, **one distinct quote per PMID**, each verbatim the title. A passage located
 for a specific claim varies row to row, because different rows cite the same paper for different
 findings; one string per paper repeated across every citing row is structurally a property of the
 *article*, not of the claim.
