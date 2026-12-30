@@ -3698,6 +3698,16 @@ It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the
 
 **Proposed.** The cell holds one verdict per distinct authored coordinate, or the record gains a second row per anchor; which is settled when the item is built, since both move what a published cell holds.
 
+## RM807 — an ordinary one-to-many rsID is enriched for its first row's genotype only
+
+**Severity** low · **Status** open — **a minor, parked** (a residual of RM785; the pm, 2026-12-30: its own item, unparks when a real module is refused by it) · **Owner** enricher (`enrich/orchestration`, the hosting filter) + compiler (`resolution._resolve_from_table`) · *related* RM785, RM674, RM806
+
+**What happens.** When an rsID resolves to several loci at different positions, enrichment writes the loci the first authored row's genotype fits, because the first row supplies the hosting constraint. A second row whose genotype fits another locus then finds no locus that hosts it, and `strict` refuses it: "allele(s) G are not among the resolved alleles at this locus (A/T)". Measured by the lead on v0.15.3 and on 0.16 at 89b727aa, with an rsID placed at `A>T` and, 5,000 bases on, at `C>G`, and rows `T/T` and `G/G`, in both row orders: one locus written, the other row refused, the same in both versions. So it has been so since at least 0.15.3, and `strict` says it loudly. RM785 fixed the same shape at a mirrored site, where the loci share a position.
+
+**It has two halves, and neither works alone.** Enrichment writes every locus some row of the key fits; and the compiler gives rows filled at different positions their own keys, since one `variant_key` cannot name two places. RM785's third pass tried the second half, by the convention a row expanding to several loci already uses (`_expansion_key`), and the pm had it removed before landing: a new way to mint `variant_key`, the day before a cut and for a table nothing here writes, was not worth it.
+
+**Parked, and its gate.** No module in hand has such a pair. It unparks when a real module is refused by it; that can happen without this item shipping, since the refusal names the rsID and the genotype.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
