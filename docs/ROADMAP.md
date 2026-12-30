@@ -3487,7 +3487,7 @@ The homozygous genotype `AGGAGTCGGAGTC/AGGAGTCGGAGTC` was already wrong in 0.15.
 
 **Built (2026-12-30, on the `0.16` branch).** Enrichment checks the whole mirrored locus first. `PlacementCheck.pieces_for_calls` keeps the group for a spanning call and the pieces other calls name, each with its own verdict. The compiler prefers an exact spelling. At a mirrored site a hosting rejection warns under `strict` when another `variants.csv` row under the key fills that locus after mirror selection. Otherwise it refuses, even if a positional row uses the locus. A row without a host still refuses, with no pointer to a missing locus error. Tests check both digests and the reversed loci in both row orders at the mirror. Ordinary loci retain their strict refusals, including at another position of the same rsID. Ordinary enrichment, key assignment and the schema are unchanged.
 
-**Residuals** to file: an ordinary one-to-many rsID is enriched for its first row's genotype only (a minor, parked). Both halves must land together. Enrichment writes every locus some row fits, and the compiler gives rows filled at different positions their own keys.
+**Residuals** RM807: an ordinary one-to-many rsID is enriched for its first row's genotype only (a minor, parked). Both halves must land together. Enrichment writes every locus some row fits, and the compiler gives rows filled at different positions their own keys.
 
 ## RM786 — `other_assembly` is counted as a withholding reason beside a good placement, so a fully placed rsID is reported as partially withheld
 
@@ -3554,7 +3554,7 @@ The opposite tag is a cost. A `<dimension>` of `A1:XFD<n>` makes openpyxl build 
 
 **Built (2026-12-30, on the `0.16` branch).** Both workbook views reset every worksheet's dimensions before reading. Tests recover a quote beyond A1 and measure the widths of rows from both views when the range extends to XFD. This changes cell reading only. The remaining workbook and PDF gaps and the article budgets stay with 0.17.
 
-**Residuals** to file: report unread workbook cell comments · report unread workbook text boxes, images, charts and embedded files · report unread PDF attachments · give each article one reading budget and one download deadline
+**Residuals** RM800: report unread workbook cell comments, text boxes, images, charts and embedded files, and unread PDF attachments · RM801: give each article one reading budget and one download deadline
 
 ## RM790 — on Python 3.14 reading a PDF runs an unguarded host script again, and no document says the script needs the `__main__` guard
 
