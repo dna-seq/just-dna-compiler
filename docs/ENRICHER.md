@@ -9254,7 +9254,9 @@ findings; one string per paper repeated across every citing row is structurally 
 The pass reports it. `LiteratureResult.titles_as_quotes` lists the PMIDs whose every
 `provenance_quote` is the title, and the CLI prints it in yellow — a warning, never an exit code,
 because whether a title is an acceptable locator for a claim is the author's decision and what the
-tool can honestly say is that `quotes_found` is not evidence here.
+tool can honestly say is that `quotes_found` is not evidence here. **After replacing a quote, delete the
+article's row from `literature.csv` before the next run.** A pinned row is refetched only when the number
+of its quotes changes, so the new quote would keep the old one's result (RM809).
 
 **The discriminator is the metadata, not the shape of the string.** A minimum length does not
 separate a title from a passage — seventeen words is an ordinary title and an ordinary sentence — and

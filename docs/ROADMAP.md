@@ -3031,6 +3031,7 @@ fix minor; it needs a column, so it is no patch; and 0.16 is past its review.
 
 **The patch half, in the next patch after 0.15.3:** the title warning tells the author to replace the quote, and that edit is what sets this off. It gains one
 sentence: delete the article's row from `literature.csv` before the next run. The sentence goes when the digest ships.
+**Built on `main` 2026-12-30, uncut**, with a test that runs the remedy with and without the deletion.
 
 ## RM810 — a title quoted as evidence is reported only when every quote of the paper is one, and nothing in the module records it
 

@@ -989,7 +989,9 @@ def literature_(
         typer.secho(
             f"  provenance_quote is the article's own title: {result.titles_as_quotes} — a title "
             f"appears in its own fulltext, so quotes_found cannot fail on it and establishes nothing "
-            f"about whether the claim is in the paper. Replace it with the passage the claim rests on",
+            f"about whether the claim is in the paper. Replace it with the passage the claim rests on, and "
+            f"delete the article's row from literature.csv before the next run: a replaced quote keeps "
+            f"the old one's result otherwise",
             fg=typer.colors.YELLOW,
         )
 
