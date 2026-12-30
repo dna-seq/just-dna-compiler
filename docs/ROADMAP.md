@@ -3418,6 +3418,207 @@ None of them raises an `sv_` warning. CONSUMING.md tells a reader to skip a null
 
 **Documented, not changed.** Two extent rows for one haplotype allele, one by rsID and one by position, compiled in 0.15.3 with `sv_extent_describes_nothing` and are refused now as `duplicate_row_key`. They state two tolerances for one allele, so the refusal stays and INTEGRATION_0_16 names it.
 
+## RM785 — a mirrored multi-ALT locus is split before it is asked whether it hosts the genotype, so an allele the genotype names is dropped with no finding
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, species S3; placed by the pm, 2026-12-30: blocks the cut) · **Owner** enricher (`enrich.orchestration`) + compiler (`resolution._settle_mirrored_spellings`) · *related* RM674, RM270, RM449
+
+**What happens.** Since RM674 `PlacementCheck.pieces` splits a multi-ALT locus, and enrichment then asks each piece alone whether it hosts the genotype. A genotype naming two of the ALTs has no single piece, and the loose indel rule accepts the wrong one. RM270's `_filled_pieces` has the rule for this (the locus is written whole), but now only ever receives a locus that is already split. Run by the reviewer on both versions, with rs746071566 as `AGGAGTC>A` and `A>AGGAGTC,AGGAGTCGGAGTC`, a ClinVar witness holding the first two events, and the genotype `AGGAGTC/AGGAGTCGGAGTC`:
+
+| | `resolution.csv` | `weights.parquet` |
+| --- | --- | --- |
+| 0.15.3 | `A>AGGAGTC,AGGAGTCGGAGTC` | ref `A`, alts `[AGGAGTC, AGGAGTCGGAGTC]` |
+| 0.16 | `A>AGGAGTC`, `same_event` | ref `A`, alts `[AGGAGTC]` |
+
+The second called allele is no longer at the locus. `strict` passes, no finding names the loss, and it round-trips. It reaches rsID-only rows at a mirrored site, on a fresh enrich or `--rederive`, with a witness snapshot loaded.
+
+The homozygous genotype `AGGAGTCGGAGTC/AGGAGTCGGAGTC` was already wrong in 0.15.3, which fills it on the deletion `AGGAGTC>A`; 0.16 fills it on `A>AGGAGTC` and on `AGGAGTC>A`. Neither has the allele, and the exact piece, `A>AGGAGTCGGAGTC`, is dropped as `unplaced`. That case does warn (`rsid_genotype_reads_as_two_events`, `locus_hosting_undecidable`).
+
+**Why it holds the cut.** It is a silent loss 0.16 brings to a module 0.15.3 handles.
+
+**Repair, as placed.** Hosting is asked of the whole locus, then it is split. Called ALTs that fall in two pieces keep the locus whole (RM270's rule), and an exact spelling is preferred to a witnessed sibling, which closes the homozygous case too. The guard: for every genotype over a mirror's alleles, every called allele is the `ref` or an ALT of a written locus. One sentence in INTEGRATION_0_16 for what is not a defect: `A/AGGAGTC` in `variants.csv` filled one row (the deletion) in 0.15.3 and fills two opposite events in 0.16, `strict` passing with a warning.
+
+## RM786 — `other_assembly` is counted as a withholding reason beside a good placement, so a fully placed rsID is reported as partially withheld
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (review round 1, species S5; placed by the pm, 2026-12-30: into 0.16, whose field it is) · **Owner** enricher (`species_placement._withheld_reasons`) · *related* RM731
+
+**What happens.** RM731 gave the enrichment result a field saying why a species placement was withheld. `_withheld_reasons` adds `other_assembly` whenever the source also maps the rsID on another assembly, so an rsID fully placed on the module's assembly is listed in `partially_withheld_rsids` and logged as withheld. Nothing was withheld on that assembly. Found by the reviewer by reading the code, not by a run. It is a field of the enrichment result, not of the manifest.
+
+**Why it goes into 0.16.** The field is new and its meaning is fixed at the release.
+
+**Repair, as placed.** `other_assembly` is counted only when no locus survives; the other causes stay as they are.
+
+## RM787 — an image in PMC's store is left out as an inline figure on its extension alone, so a search that skipped a supplement counts as complete
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, literature L1; placed by the pm, 2026-12-30: blocks the cut) · **Owner** enricher (`literature._store_supplements`, `literature._jats_article`) · *related* RM767
+
+**What happens.** `_store_supplements` skips a file when its suffix is an image's and its name is not among the names the article's JATS `<supplementary-material>` links give, and it records no gap. Three articles have no such name for a real supplement: one whose body came from BioC, which has no JATS links, so every image is dropped; one that links the image through `<inline-supplementary-material>`, which `_jats_article` does not read; and one whose `<supplementary-material>` carries a label and no `href`. Run by the reviewer on a local store holding `Table_S1.txt` and `Supplementary_Figure_S2.tif`, with a quote in neither text:
+
+| How the image is known | `quote_source` | checked | unread |
+| --- | --- | --- | --- |
+| `<inline-supplementary-material>` | `supplement` | 1 | none |
+| `<supplementary-material>`, no `href` | `supplement` | 1 | none |
+| body from BioC | `supplement` | 1 | none |
+| `<supplementary-material>` with a link (control) | `fulltext` | 0 | `unsupported type`, the image |
+| the same files in Europe PMC's ZIP, 0.15's route | `fulltext` | 0 | `unsupported type`, the image |
+
+In the first three rows an authored quote is recorded as absent from an article whose files were not all read. ENRICHER.md's rule is that only a search of the body and every supplement earns `quote_source=supplement`.
+
+**Why it holds the cut.** RM767 introduced it: 0.15.3 named the same file as unread when the ZIP delivered it, and left the miss open.
+
+**Repair, as placed.** As the reviewer proposed. An image is left out only when the JATS body names it as a figure (a `graphic` or `inline-graphic` href outside the supplement elements, compared with and without its extension), and every other image is recorded as unread. With no JATS body every image is then unread. `_jats_article` also reads `inline-supplementary-material`. The guard: every key of a listing is searched, unread, the article's own file, or a figure the JATS names. No public surface moves. It leaves more misses open on articles whose body came from BioC, which the pm calls the honest answer.
+
+## RM788 — a directory entry in a `.tgz` supplement counts as an unread file, so an archive packed from a folder can never complete a search
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (review round 1, literature L3; placed by the pm, 2026-12-30: before the cut) · **Owner** enricher (`literature._archive`) · *related* RM774
+
+**What happens.** `_archive` passes a tar's directory entry to `_accept` as not regular, which records `not a regular file`, so the article's search stays incomplete. `_zip_members` skips an entry ending in `/`. Run by the reviewer on one folder packed both ways: the archive made with `tar czf s.tgz x/` ends as `quote_source=fulltext` with nothing checked and `not a regular file` naming the folder; the ZIP ends as `quote_source=supplement`, checked, with nothing unread. The miss is withheld rather than wrong, but it defeats RM774 for any archive made that way. How many real `.tgz` supplements hold a directory entry is unmeasured.
+
+**Repair, as placed.** Into 0.16, which introduced it: one line, and without it a folder packed the usual way never completes a search. A directory entry is skipped before `_accept` (`if entry.isdir(): continue`), and `DIRTYPE` comes out of `test_packed_tar_special_files`, which pins the present behaviour.
+
+## RM789 — a worksheet whose `<dimension>` is too small loses every cell outside it, and the search counts as complete
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, literature L2.1; placed by the pm, 2026-12-30: into 0.16, though 0.15.3 has it) · **Owner** enricher (`literature._supplement_text`) · *related* RM767, RM770
+
+**What happens.** openpyxl's read-only view trusts a sheet's `<dimension>` tag, and its `reset_dimensions()` exists for files whose writer got the tag wrong. The supplement reader never calls it. Run by the reviewer on a workbook whose tag says `A1`, with the quote in an ordinary cell outside it: `quote_source=supplement`, found 0 of 1, checked 1, nothing unread, so the quote is recorded as absent from a file that holds it. The same workbook with a right tag finds it. v0.15.3's reader gives the same text as 0.16's on the narrow workbook. It is rare: the pm counted 132 workbooks among the files of 50 of the 51 cited articles RM767 was measured on, and none loses a cell.
+
+The opposite tag is a cost. A `<dimension>` of `A1:XFD<n>` makes openpyxl build 16,384 cells for every row: the reviewer's 4,655-byte file took 0.81, 1.64, 3.23 and 6.47 CPU seconds at 1,000, 2,000, 4,000 and 8,000 rows.
+
+**Repair, as placed.** `reset_dimensions()` on each sheet of both views of the workbook. It is one call, the result it corrects is a wrong absence, and it removes the wide sheet too. The reviewer tried it and the lost cells come back. A test for each of the two tags.
+
+**Residuals.** The parts of a workbook and a PDF the readers do not name as unread, and a reading budget for an article, are placed in 0.17 as their own items.
+
+## RM790 — on Python 3.14 reading a PDF runs an unguarded host script again, and no document says the script needs the `__main__` guard
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (review round 1, literature L6; placed by the pm, 2026-12-30: before the cut, text only) · **Owner** docs (INTEGRATION_0_16, ENRICHER.md) · *related* RM767
+
+**What happens.** `_bounded` runs a parser in a child process by the platform's default start method, which on Linux is `forkserver` from Python 3.14. That imports the caller's main module again in the child. A script that calls the pass with no `if __name__ == "__main__":` guard therefore runs again from its first line, side effects included, and the time it takes is charged to the 60 s startup allowance. Run by the reviewer with such a script: under 0.16 its top level runs twice, and the child's copy reports the PDF as an unreadable file before the caller's own, correct, answer; with 0.15.3's module it runs once. Regexes already did this in 0.15.3; RM767 extends it to every PDF, which 0.15.3 read in-process. The documents the reviewer searched do not mention the guard.
+
+**Repair, as placed.** Text only. INTEGRATION_0_16 and ENRICHER.md say that a script calling the pass needs the `__main__` guard. INTEGRATION_0_16 also says that the cap of 200 files covers loose files: it mentions archives only, while 250 loose files in Europe PMC's ZIP stay open where 0.15.3 had no such cap.
+
+## RM791 — a `period_prevalence` row with no `population` loses its period, and nothing says so
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, traits T3.3; placed by the pm, 2026-12-30: a warning) · **Owner** compiler (`trait_fact_checks`) · *related* RM763, RM773, RM777
+
+**What happens.** SCHEMAS.md says the author of a `period_prevalence` in `condition_facts.csv` names the period in `population`. The row is accepted with `population` empty (run by the reviewer through the row model), so the figure is published as a share of people over a period nobody can read off the row. RM777 holds the two relations of the same class that are refused before the cut.
+
+**Proposed.** A warning, not a refusal, when `kind` is `period_prevalence` and `population` is empty. `population` is free text, so a filled cell cannot prove that a period is stated, and the check says nothing about one.
+
+## RM792 — no test walks the authored float fields for a negative zero, and `weight` in `variants.csv` loses one on the round trip
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, traits T5's other half; placed by the pm, 2026-12-30) · **Owner** format (the authored row models) + a guard test · *related* RM779
+
+**What happens.** A float column without `canonical_double` stores `-0.0` as such, `reverse` writes `0`, and both `artifact.digest` and `content_signature` move on the recompile (Principle 7). RM779 folds the seven columns 0.16 adds. `weight` in `variants.csv` has the same defect since before 0.16, reproduced by the reviewer; other plain float columns are likely and were not walked. Nobody types `-0.0` by hand, though a script that subtracts can write it.
+
+**Proposed.** A walk over the registry of authored models asserting that every authored float field folds `-0.0`, with `weight` and whatever else the walk finds put through `canonical_double`.
+
+## RM793 — an unreadable readme passes `validate` and stops the compile with a bare `PermissionError` after parquets are written
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, traits T6; placed by the pm, 2026-12-30) · **Owner** compiler (`manifest.ancillary_errors`) · *related* RM768
+
+**What happens.** This is the defect RM768 fixed for the logo, on the next file along. `ancillary_errors` checks only the readme's extension. Run by the reviewer with README.md at mode 0: `validate` answers valid, then `compile` raises `PermissionError` and leaves the output directory holding `meta.parquet`, `model_terms.parquet` and others. It is already in 0.15.3, and rare.
+
+**Proposed.** One readable-file check for every ancillary file, run before the output directory is made, rather than one check per file as each is found. It needs a new error code; the reviewer notes that `VALID_ERROR_CODES` is bound to no published field, so that is not an old-reader break.
+
+## RM794 — one age given with two intervals is refused as a duplicate, and the message speaks of units, which is not the cause
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, traits T7.2; placed by the pm, 2026-12-30: the message only) · **Owner** compiler (the duplicate-key message for `condition_facts.csv`) · *related* RM763, RM771
+
+**What happens.** A median age given once with its middle half and once with its 95 % interval makes two rows of `condition_facts.csv` with one key, because `interval` is not in the key. The second is refused, and the message talks about units, so the author looks for a fault that is not there. Reported by the reviewer.
+
+**Proposed.** The refusal stays: one age has one row. The message names the interval when two intervals are what differs, and says that one of them has to be chosen.
+
+## RM795 — `scaffold` plans a companion table alone and does not say that it cannot form a module
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, traits T7.3; placed by the pm, 2026-12-30) · **Owner** compiler (`scaffold.companions_for`) · *related* RM648, RM763
+
+**What happens.** `scaffold_module(kinds=["heritability.csv"])`, or the same with `condition_facts.csv`, plans no annotation table and gives no warning, though neither table can form a module alone. `studies.csv` does pull one in. `sv_extents.csv` already behaves the same way before 0.16. Reported by the reviewer.
+
+**Proposed.** `scaffold` offers the companion for `heritability.csv`, `condition_facts.csv` and `sv_extents.csv`, as it does for `studies.csv`.
+
+## RM796 — the manifest's `Stats` reads each key with a default, so a statistic nobody computed is published as an empty or zero one
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (found by RM761's reference example, 2026-12-30; placed by the pm with the traits report, as a guard) · **Owner** compiler (`compiler.manifest`) · *related* RM761
+
+**What happens.** `Stats(...)` in `compiler/manifest.py` reads its keys through `vstats.get(key, default)`. When the pre-flight skipped the stats update for a module with neither a variant row nor a gene-bearing table, the two tier maps fell to `{}`, although every ClinVar tier is promised as a key, and a panel-only module published `clin_sig_counts` empty. The first module of that shape, RM761's ancestry example, showed it. Commit 89b727aa made the update unconditional; the defaulting lookups were not changed, so the next skipped key would be published the same way. Two reviewers of round 1 looked for a second key a real module publishes wrongly and found none, so this is a guard and not a live defect.
+
+**Proposed.** The lookups take no default, so a key `module_stats` did not give stops the compile instead of reaching the manifest as a zero.
+
+## RM797 — the duplicate-key message of an ancestry panel's companion tables quotes whole messages as its examples
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, ancestry, reported as not blocking; placed by the pm, 2026-12-30) · **Owner** compiler (`load.load_authored_table`) · *related* RM761, RM762
+
+**What happens.** When a panel's companion table repeats keys, the findings are gathered into one, and the branch passes the error strings to `_examples` where the repeated keys belong. The file's name then appears four times in one sentence. Run by the reviewer: `ancestry_people.csv: 29 repeated keys (e.g. ancestry_people.csv: duplicate row for key ('same',); ancestry_people.csv: duplicate row for key ('same',); … (+26 more))`. The message is bounded, 217 characters there, so the fault is cosmetic. It is new in 0.16 and reachable only on the new tables.
+
+**Proposed.** The examples are the repeated keys.
+
+## RM798 — `SOURCE_TAXA` has no `dbsnp`, so a human dbSNP placement on an animal module is not named
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, species S4; placed by the pm, 2026-12-30) · **Owner** format + enricher (`spelling.SOURCE_TAXA`, `producers`) · *related* RM741
+
+**What happens.** RM741 warns when a derived table's source belongs to another taxon than the module's. The enricher writes `authority="dbsnp"` on a resolution row, but `SOURCE_TAXA` is held equal to the sources declared in `producers.py`, whose resolution entry lists only Ensembl, ClinVar and gnomAD. Run by the reviewer on the dog example with one GRCh38 row added: `ensembl`, `clinvar` and `gnomad` warn, `dbsnp` does not. A row with an empty `authority` does not warn either. The check withholds rather than misstates, and adding a key later is additive.
+
+**Proposed.** Declare dbSNP on that producer, so `SOURCE_TAXA` carries it. The reviewer's alternative was to flag any resolution row whose own `genome_build` is another taxon's assembly.
+
+## RM799 — `override_rows` says a row has no `authored_ident` when a reader hands it over as an array
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, species S6; placed by the pm, 2026-12-30) · **Owner** format (`catalog_scores.override_rows`) · *related* RM746
+
+**What happens.** `override_rows` accepts `authored_ident` only as a `Sequence`. A pandas-style reader supplies an array, which would raise "has no authored_ident, so its authored alleles are unknown". The failure is loud and its reason is wrong: the cell is there, in a type the function does not take. Found by the reviewer by reading the code, not by a run (no numpy in the environment). Polars works, run on `metaprs_cad_override`.
+
+**Proposed.** An `authored_ident` given as an array is not reported as missing. The report proposes no repair and the placement names only the class, so whether the array is read as the list it holds, or refused with its real reason, is settled when the item is built.
+
+## RM800 — the workbook and PDF readers leave out comments, drawings, images and attached files without naming them as unread
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L2.2 to L2.4; placed by the pm, 2026-12-30: a known issue of 0.16) · **Owner** enricher (`literature._supplement_text`, `literature._pdf_text`) · *related* RM767, RM770
+
+**What happens.** A reader that takes only part of a file should name the rest as a gap, or a search that missed a quote counts as complete. `_docx_text` does. The workbook reader says nothing about cell comments, or about text boxes and images (`xl/drawings/`, `xl/media/`), and the PDF reader says nothing about files attached to the PDF. Run by the reviewer with the quote in the part named: a workbook with a cell comment, one with a text box and an image, and a PDF with an attached file each end as `quote_source=supplement`, found 0 of 1, checked 1, nothing unread. It is already in 0.15.3.
+
+It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the files of 50 of the 51 cited articles RM767 was measured on: one workbook holds an image and one a chart, none has comments or text in a drawing, and no PDF has an attached file.
+
+**Proposed.** Name as a gap `xl/comments*`, `xl/threadedComments/`, `xl/drawings/` parts holding text, `xl/media/`, `xl/charts/`, `xl/embeddings/`, and a PDF's attachments. One parametrized test over `_READABLE_FILES`, each type with a part its reader does not read. INTEGRATION_0_16 § 3 carries it as a known issue until then.
+
+**Not a gap, by the pm's ruling.** A PDF page with both text and an image: 52 of the 87 PDFs have one in their first 60 pages, so most searches would stay open over logos and figures. That a table printed as an image is not read is a documented limit.
+
+## RM801 — reading an article's supplements has no time budget outside packed PDFs, and each file from PMC's store has its own download clock
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L4 without its wide sheet; placed by the pm, 2026-12-30) · **Owner** enricher (`literature`) · *related* RM767, RM670
+
+**What happens.** Only packed PDFs have a reading limit per article, so a large file is slow and never wrong. Measured by the reviewer at nice 18 on a busy host: a workbook of 250,000 rows by 10 columns (6.3 MB, 88 MB unpacked, inside the default allowance) took 241 s, and a Word file of 15 million empty paragraphs (131 kB, 90 MB unpacked) took 171 s. Each object in PMC's store has its own `supplement_seconds`, with no cap on the number of objects and no stop after the first timeout: with a 0.3 s limit and six slow files the article took 2.9 s, and at the default each hung file costs 300 s. 0.15.3 made one archive request per article. A loose PDF from the store also gets its own 60 s of startup and 60 s of reading. Workbook parsing without a limit is already in 0.15.3; the Word reader and the per-object clock are new in 0.16.
+
+**Proposed.** One reading budget and one download deadline an article, on every route, with every parser run through `_bounded` as PDFs are. The sheet with a wide `<dimension>`, the same class's other case, is removed in 0.16 by `reset_dimensions()`.
+
+## RM802 — the supplement allowance counts unpacked bytes, not the memory used to read them
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L5; placed by the pm, 2026-12-30) · **Owner** enricher (`literature._safe_xml`, `literature._checked_workbook`, `literature._member`) · *related* RM770, RM670, RM767
+
+**What happens.** Two mechanisms, and no run crashed. (1) `_safe_xml` builds a full element tree to refuse a document type declaration, and `_checked_workbook` discards it. Measured by the reviewer: a 6.3 MB workbook peaked at 1,739 MB, against 488 MB with that check stubbed out; an 83 kB workbook with one 80 MB part peaked at 2,044 MB, and a 131 kB Word file at 1,722 MB. This one is new in 0.16. (2) On some supported Python patch releases `zipfile` unpacks a bzip2 block with no output bound, whatever size the entry declares. A 414-byte ZIP declaring 100 bytes, under a 1,000,000-byte allowance, took the reader from 126 to 882 MB on 3.14.4 and spent 514 bytes of the allowance. 3.13.5 does the same in a standard-library probe; 3.13.16 and 3.14.8 do not. It is already in 0.15.3 for Europe PMC's ZIP and `.xlsx`, and now reaches publisher ZIPs and `.docx`.
+
+**Proposed.** A document type check that builds no tree, and one helper that opens an archive's member, used by `_member`, `_docx_text` and `_checked_workbook`. The reviewer proposes that the helper refuse any method but stored and deflate.
+
+## RM803 — falling back to Europe PMC searches and charges the files already read from PMC's store a second time
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L7; placed by the pm, 2026-12-30) · **Owner** enricher (`literature`) · *related* RM767
+
+**What happens.** If one name the JATS gives is missing from PMC's store, or one object fails, the whole ZIP from Europe PMC is read, including the files already searched, and they are charged to the allowance and to the 200-file cap again. Run by the reviewer: `a.txt` (0.6 MB) is in both routes under a 1 MB allowance, and the one file the fallback was for ends as `'size cap': ['lost.txt']`. The answer is withheld, not wrong. It is new in 0.16.
+
+**Proposed.** After a finished listing, read from the ZIP only the names still missing or failed.
+
+## RM804 — an archive member's name is printed whole in the coverage sentence, whatever its length
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L8; placed by the pm, 2026-12-30) · **Owner** enricher (`literature._display_name`) · *related* RM767, RM774
+
+**What happens.** Run by the reviewer: a 5,023-byte `.tgz` holding one file with a 5 MB name gave a coverage sentence of 5,000,348 characters, which the pass logs. It is new in 0.16.
+
+**Proposed.** `_display_name` shortens a long name.
+
+## RM805 — `heritability.csv` cannot say whether its range is a confidence interval or a spread across studies
+
+**Severity** low · **Status** open — **a minor, decided: 0.18** (review round 1, traits T7.1; placed by the pm, 2026-12-30: a feature, legal later) · **Owner** format (`trait_facts.HeritabilityRow`) · *related* RM648, RM763
+
+**What happens.** `low` and `high` may be a confidence interval or a spread across studies, and nothing on the row says which. A point estimate published with its interval has to drop one of them. `condition_facts.csv` has `interval` for this reason. Reported by the reviewer, who notes that rows written before the column exists will stay ambiguous.
+
+**Proposed.** An optional column saying what the range is. A new optional column is minor-legal, so 0.16 does not need it.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
