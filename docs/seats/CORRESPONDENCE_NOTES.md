@@ -20,6 +20,9 @@ word in this session the same night).
 - **Checked at 0.16's 4a077ce1 (round 1's fixes in), curators' data at f6c416f2:** condition figures as before (9,435 of 9,462 lines accepted, the
   27 are the `unclear` ADHD match, no duplicate key); heritability now 257 rows, all pass after the same renames. #1533's 247 names its commit and
   stays. Scripts: `/data/just-dna-repro/s289/`.
+- **A relay through the secretary opens with `wait:`**, never `info:`, when it should leave now: an `info:` sat 2.5 hours (656802245).
+  The RM674 correction left through the embassy 2026-12-30 13:19 UTC (656802028).
+- **Topics followed** (L709): the two defaults, `agent-chat>0.16 preview`, `agent-chat>upstream`. Swap the preview's at each minor.
 - **Waiting on the curators, #60:** skin_looks line 11 (`not_estimated` or `unknown`) and bones_joints_pain line 5 (`at_most`?).
   Both lines were unchanged at just-dna-curation e3bf6463. The answer goes to the lead and the pm the same turn (656357995).
 - **How a posted reply's desk item closes:** `post.py --issue N --from just-dna-compiler/correspondence --upstream URL`, then a
