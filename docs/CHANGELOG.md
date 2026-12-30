@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM653: a model can report an AUC for each outcome class (a minor, for 0.16)
+
+A `score_references.csv` row can give the area under the ROC curve for one multinomial outcome
+against all the others, including the reference class. An identity score can give an AUC without
+a class. Readers placing a score on a distribution skip these rows. Changing a bound score’s terms
+withholds its published AUC too. Reverse recovers every authored row.
+
 ## 2026-12-29 — RM674: a mirrored indel gets its own placement verdict (a minor, for 0.16)
 
 A second ALT can no longer hide the evidence for a swapped insertion. At rs746071566
