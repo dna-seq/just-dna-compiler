@@ -1,0 +1,14 @@
+schema_version: '1.0'
+module:
+  name: gnomad_ancestry_panel
+  title: An ancestry reference panel from gnomAD's per-group counts
+  description: >-
+    Sites in one window of chromosome 22 whose allele frequency differs most between gnomAD's
+    genetic-ancestry groups, with every group's counts beside each site. The panel a detector reads;
+    it annotates no genotype and makes no claim about any person.
+  report_title: Ancestry reference panel
+  icon: globe
+  icon_set: fomantic
+  color: '#3b7ea1'
+genome_build: GRCh38
+species: 9606

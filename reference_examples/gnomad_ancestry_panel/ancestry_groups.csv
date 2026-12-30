@@ -1,0 +1,11 @@
+population_index,population,source_label,ancestry,source_group
+1,afr,African / African American,AFR,
+2,ami,Amish,EUR,
+3,amr,Admixed American,AMR,
+4,asj,Ashkenazi Jewish,EUR,
+5,eas,East Asian,EAS,
+6,fin,Finnish,EUR,
+7,mid,Middle Eastern,,
+8,nfe,European (non-Finnish),EUR,
+9,remaining,Remaining individuals,,
+10,sas,South Asian,SAS,

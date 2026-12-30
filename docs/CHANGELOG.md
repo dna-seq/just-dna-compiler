@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-30 — RM761: an ancestry reference panel joins the reference examples (a minor, for 0.16)
+
+`reference_examples/gnomad_ancestry_panel/` is the corpus's first module with no
+`variants.csv`: it carries `ancestry_markers.csv` and `ancestry_groups.csv` and nothing
+else, so a detector's reference panel is shown to compile, reverse and recompile alone
+under `strict`. It is the worked example for D43 — published counts about a group are
+annotation, and the genome under test never enters the module. 78 sites of chromosome 22,
+picked by `scripts/build-ancestry-example.py` from the local Ensembl snapshot and gnomAD's
+per-group counts rather than copied from another project's panel. Indexed as
+REFERENCE_EXAMPLES § 18, pinned by `compiler/tests/test_gnomad_ancestry_panel_example.py`.
+
 ## 2026-12-29 — RM774: literature searches supplements packed in an archive (a minor, for 0.16)
 
 A publisher can pack tables and papers in a `.tgz`, `.tar.gz` or `.zip`. The literature

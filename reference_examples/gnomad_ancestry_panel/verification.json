@@ -1,0 +1,14 @@
+{
+  "module_hash": "sha256:91542ae2b14ac7493c2113a9a8e8931bc4085f2877348486a887a341d5d5877b",
+  "signature": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "difficulty": 20,
+  "nonce": 89621,
+  "producer": null,
+  "produced_at": null,
+  "closure": {
+    "closed_at": "2026-12-30T00:37:09Z",
+    "closed_by": null,
+    "signature": null
+  },
+  "records": []
+}

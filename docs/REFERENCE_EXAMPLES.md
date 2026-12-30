@@ -22,7 +22,8 @@ them), `hboc_palb2/` (the whole enricher pipeline on one module), `shox_par1/` +
 (pseudoautosomal selection, RM32), `grch37_build/` (§11 — the non-GRCh38 case),
 `metaprs_cad/` (§15, a published prediction model by two routes) and `hirisplex/` (§15, three
 multinomial models with intercepts, RM542) and `fgf5_dog_long_hair/` (§17, a dog module stating its
-species, D31). Do not maintain a count here; the
+species, D31) and `gnomad_ancestry_panel/` (§18, a detector's reference panel with no `variants.csv`,
+RM761 and D43). Do not maintain a count here; the
 directory is the list, and `compiler/tests/test_reference_examples_roundtrip.py` sweeps all of them for
 the Principle 7 fixed point by discovery rather than by a second inventory.
 
@@ -725,6 +726,31 @@ coverage is human refuses the module before reading anything else, with `<comman
 nothing, and `literature` is the one pass not gated on species, since a paper is identified by its
 citation. The README records why the residue is 95 on `NP_001041594.1` and 97
 on Ensembl's protein, what each abstract does and does not say, and that OMIA names no licence.
+
+## 18. An ancestry reference panel — a module that annotates no genotype
+
+Built for real as [`reference_examples/gnomad_ancestry_panel/`](../reference_examples/gnomad_ancestry_panel),
+the worked example for RM761 and for [D43](DECISIONS.md). It carries `ancestry_markers.csv` and
+`ancestry_groups.csv` and **no `variants.csv`** — the corpus's one module that is purely a detector's
+reference panel:
+
+```csv
+rsid,chrom,start,ref,alt,allele_counts,allele_numbers
+rs2072467,22,16808098,T,C,685|73|2029|2871|2160|2211|446|65268|3300|6451,72746|912|49812|25888|44448|61904|5754|1153198|59954|81944
+```
+
+The two tables are joined by position in a list: `ancestry_groups.csv` names the group at each index, and
+every marker states one count and one called total per group, in that order. The genome under test never
+enters the module — a reader counts `alt` in its own VCF and compares — which is the whole of what D43
+settled: published counts *about a group* are annotation, and "no sample data" is about the genome being
+annotated.
+
+78 sites of `chr22:16,808,098-50,744,057`, picked by
+[`scripts/build-ancestry-example.py`](../scripts/build-ancestry-example.py) rather than copied from another
+project's panel, so nothing here carries terms nobody has read. Their largest pairwise Hudson F_ST runs
+from 0.024 to 0.618. The example's README records what the first run got wrong: with no frequency floor it
+kept 45 sites whose largest F_ST was 0.002, because Ensembl's variation set is mostly rare variants. Two of
+gnomAD's ten groups, `ami` and `remaining`, publish their counts but select no site.
 
 ## The meta-table (0.8): APOE alleles, KL-VS × ε4 and the legacy tier
 
