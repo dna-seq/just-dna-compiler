@@ -2035,12 +2035,9 @@ def _run_enrichment(
             # evidence would invent a selection the row never made.
             # A locus holding an allele two authorities place as different events is not written
             # (RM267); the rest of the rsID's loci are, and `disputed` above caught the all-withheld case.
-            all_loci = [
-                piece
-                for lo in rsid_to_loci.get(v.rsid, [])
-                for piece in placement.pieces(v.rsid, lo)
-                if placement.keeps(v.rsid, piece)
-            ]
+            # RM785: ask about the same whole loci as the resolver chain. A placement split
+            # separates witness verdicts, but the call can name ALTs on both sides of it.
+            all_loci = rsid_to_loci.get(v.rsid, [])
             # Everything the links offered for the rsID this run, before any of the filters below narrow
             # it: what the rows written here record as `source_loci` when they place less (RM387).
             offered = [
@@ -2049,17 +2046,43 @@ def _run_enrichment(
             ]
             loci = []
             unit = "allele" if v.origin == "haplotypes.csv" else "genotype"
+            # One resolution key can serve several variants. Keep each row's exact
+            # ALT when splitting a mirror, even if another row asked first.
+            constraints = (
+                key_genotypes.get(key, [v.constraint]) if v.origin == "variants.csv" else [v.constraint]
+            )
             # RM381: the genotype read in its site's frame, so a padded `G/GTTT` and the per-ALT pieces the
             # readers hand on meet (`site_verdicts`, inside `_hostings`); a piece of the site it does not
             # name is not hosted.
-            for lo, (verdict, settled) in zip(
-                all_loci, _hostings(v.constraint, all_loci, read_window), strict=True
+            # A spanning call read first may reject the reverse spelling that
+            # another call names. Check the other calls at the split site too.
+            split_sites = {
+                (lo.get("chrom"), lo.get("start")) for lo in all_loci if len(placement.pieces(v.rsid, lo)) > 1
+            }
+            readings_by_call = (
+                [
+                    (call, _hostings(call, all_loci, read_window))
+                    for call in constraints
+                    if call != v.constraint
+                ]
+                if split_sites
+                else []
+            )
+            for index, (lo, (verdict, settled)) in enumerate(
+                zip(all_loci, _hostings(v.constraint, all_loci, read_window), strict=True)
             ):
+                constraint = v.constraint
+                if verdict is False and (lo.get("chrom"), lo.get("start")) in split_sites:
+                    for call, readings in readings_by_call:
+                        if readings[index][0] is not False:
+                            constraint = call
+                            verdict, settled = readings[index]
+                            break
                 if (
                     verdict is False
                     and settled is None
-                    and v.constraint is not None
-                    and hosting_verdict(v.constraint, lo.get("ref"), lo.get("alts")) is not False
+                    and constraint is not None
+                    and hosting_verdict(constraint, lo.get("ref"), lo.get("alts")) is not False
                 ):
                     logger.info(
                         "%s: %s:%s %s>%s is left out: read in its site's frame, the authored %s %s names "
@@ -2070,7 +2093,7 @@ def _run_enrichment(
                         lo.get("ref"),
                         lo.get("alts"),
                         unit,
-                        v.constraint,
+                        constraint,
                     )
                     continue
                 if settled is not None:
@@ -2086,14 +2109,23 @@ def _run_enrichment(
                         lo.get("alts"),
                         "hosts" if settled else "cannot host",
                         unit,
-                        v.constraint,
+                        constraint,
                         "is" if settled else "is never",
                     )
                 if settled is False:
                     reference_rejected.append(f"{v.rsid} {lo.get('chrom')}:{lo.get('start')}")
                 if verdict is not False:
-                    loci.append(lo)
-                if verdict is None and v.constraint is not None:
+                    selected = placement.pieces_for_calls(v.rsid, lo, constraints=constraints)
+                    if selected is None:
+                        # Only a call without an exact ALT selection needs a second hosting pass.
+                        # Never let the first row's event size discard another row's exact piece.
+                        parts = placement.pieces(v.rsid, lo)
+                        readings = _hostings(constraint, list(parts), read_window)
+                        selected = tuple(
+                            p for p, (fits, _) in zip(parts, readings, strict=True) if fits is not False
+                        )
+                    loci.extend(p for p in selected if placement.keeps(v.rsid, p))
+                if verdict is None and constraint is not None:
                     # **Kept, and named for what it is.** The predicate reconciles the two common
                     # spellings of one indel by stripping the flank they share — a SHOX deletion drafted
                     # from ClinVar as `X:634689 CAG>C` now matches the `X:634690 AGAG>AG` Ensembl
@@ -2116,10 +2148,10 @@ def _run_enrichment(
                         lo.get("ref"),
                         lo.get("alts"),
                         unit,
-                        v.constraint,
-                        undecided_reason(v.constraint, lo.get("ref"), lo.get("alts")),
+                        constraint,
+                        undecided_reason(constraint, lo.get("ref"), lo.get("alts")),
                     )
-                elif verdict is False and settled is None and v.constraint is not None:
+                elif verdict is False and settled is None and constraint is not None:
                     # **The verdict is right and the old sentence was not.** `hosting_verdict` returns
                     # a confident `False` from two different arms — step 6 (the locus is a substitution
                     # or MNV, so there is no flank and no spelling freedom) and step 8 (an event length
@@ -2138,8 +2170,8 @@ def _run_enrichment(
                         lo.get("ref"),
                         lo.get("alts"),
                         unit,
-                        v.constraint,
-                        contradiction_reason(v.constraint, lo.get("ref"), lo.get("alts")),
+                        constraint,
+                        contradiction_reason(constraint, lo.get("ref"), lo.get("alts")),
                     )
             if all_loci and not loci:
                 # **The source answered and every locus was rejected** — the fourth state (S85). Only
