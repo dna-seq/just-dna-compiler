@@ -2026,6 +2026,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "ancestry_count_above_number",
         "ancestry_number_above_people",
         "ancestry_repeated_position",
+        "ancestry_site_allele",
         "ancestry_markers_missing",
         "ancestry_groups_missing",
         "ancestry_axes_missing",

@@ -3393,6 +3393,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `ancestry_index_gap` | group or axis indices skip a position | Number each index consecutively from one. | `ancestry_checks.py:_check_ancestry_panel` |
 | `ancestry_population_repeated` | two groups share a population token | Give each group a distinct token. | `ancestry_checks.py:_check_ancestry_panel` |
 | `ancestry_repeated_position` | a position occurs more than once | Keep one alternate per position so an absence counts once. | `ancestry_checks.py:_site_errors` |
+| `ancestry_site_allele` | a marker or loading has a symbolic allele or its alleles match after case folding | Spell `ref` and `alt` as different sequences of A, C, G and T, including for insertions and deletions. | `ancestry_panel.py:_PanelSite._site_alleles` |
 | `ancestry_marker_shape` | a marker has neither complete shape or has both | Give both count lists or only the frequency list. | `ancestry_panel.py:AncestryMarkerRow._shape` |
 | `ancestry_mixed_shapes` | some sites give counts and others give frequencies | Use one shape throughout. | `ancestry_checks.py:_check_ancestry_panel` |
 | `ancestry_list_length` | a list does not match its index or its paired list | Keep a member for every group, including unknowns, or a number for every axis. | `ancestry_panel.py:AncestryMarkerRow._shape`, `ancestry_checks.py:_length_errors` |

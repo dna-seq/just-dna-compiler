@@ -3354,6 +3354,13 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** In both site tables `ref` and `alt` are plain bases, and they differ once both are in their key form; anything else is refused in both modes. The rule says what is allowed, so a symbolic type added to the grammar later is refused too. Insertions and deletions spelled in bases stay legal. One new error code, `ancestry_site_allele`: the reviewer proposed reusing `ancestry_marker_shape`, which has another remedy (give counts or frequencies).
 
+**Built (2026-12-30, on the `0.16` branch).** The shared site model checks each declared allele
+in key form and refuses symbolic or identical alleles as `ancestry_site_allele`. Validation and
+compilation group affected lines once per table in both modes. The shared allele grammar and the
+spelling written back by reverse are unchanged.
+
+**Residuals** none
+
 ## RM782 — `ancestry_axes.correction` does not say what a reader does with it
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, ancestry B; placed by the pm, 2026-12-30: blocks the cut, text only) · **Owner** docs (SCHEMAS.md, CONSUMING.md) + format (`ancestry_panel`, the field description) · *related* RM762
@@ -3363,6 +3370,12 @@ without re-derivation. The build did not measure how many real misses this settl
 **Why it holds the cut.** The column is new in 0.16 and permanent, and the meaning readers guess during the 0.16 line would be as hard to change as the column.
 
 **Repair, as placed.** Text only; the column stays. A reader multiplies the coordinate of the genome being placed, on that axis, by `correction`. It is never applied to a group's centroid or to a reference person's position, and it has nothing to do with `singular_value`, which turns a person's `axis_values` into a position. Empty means none is published, so nothing is multiplied. The pm read the convention from the column's one reader, just-vcf's port of Privé's method (`ancestry/prive.py`, `_solve`, at c1c290d); of the panels in hand only Privé's has a correction, sixteen numbers from 1 to 1.443. The rule goes into the field description, SCHEMAS.md and CONSUMING.md.
+
+**Built (2026-12-30, on the `0.16` branch).** The field description, schema reference and reader
+guide now say which coordinate to multiply, which positions to leave alone and what an empty cell
+means. The column remains an optional positive float. No calculation was added to the compiler.
+
+**Residuals** none
 
 ## RM783 — one `judged_coordinate` is bound to the ALT list of whichever row came first, so another row of the same rsID reads as never judged and `strict` refuses it
 
