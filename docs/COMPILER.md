@@ -263,11 +263,15 @@ Since 0.13 the union skips a coordinate-only site's `source=authored` alleles (R
 They can come straight from the haplotype definitions. A reversed site with that key and no
 authority also withholds. Other loci still contribute, and an empty comparison stays unknown.
 
-**A mirrored insertion and deletion are settled by the witness, not by the strings (RM449, 0.8.9).** At one
+**A witness can settle a mirrored insertion and deletion (RM449, 0.8.9).** At one
 position, `C>CT` and `CT>C` both hold the strings `C` and `CT`, so an rsID row's `C/CT` is hosted by both,
 yet it means an inserted T on one and a deleted T on the other. The fill reads `ResolutionRow.placement_verdict`
 there. Since 0.16 the enricher can supply a separate row for each ALT of a checked mirror (RM674).
-An unwitnessed sibling no longer masks the swapped allele on re-derivation. The spellings a
+An unwitnessed sibling no longer masks the swapped allele on re-derivation.
+Since 0.16 (RM785), if any spelling at the mirror contains every observable allele in
+the genotype, only those exact spellings compete. For example, a witness for
+`AGGAGTC>A` cannot place `AGGAGTCGGAGTC/AGGAGTCGGAGTC` on that deletion when
+`A>AGGAGTCGGAGTC` is available. When the call still reads both ways, the spellings a
 second source placed as `same_event` are filled, and the others are not. If both are
 witnessed, the rsID names both events, so both stay, and a warning says so in both compile modes. If none is (`unplaced` on every
 spelling, RM453, 0.8.10), that is no evidence for either: both stay, under a warning saying the source asked "placed neither as the same event". 0.8.9 left that
@@ -301,7 +305,7 @@ rows at all.
 `locus_count`, stamped at the expansion loop, which is the only site that knows a row is a member of
 anything — after it the row is ordinary, with a real coordinate, a real reference allele and the
 module's own conclusion. `locus_count > 1` is the predicate a consumer applies while holding a single
-row; `locus_index` is the 0-based ordinal that lines that row up with its `resolution.csv` row. Four
+row. `locus_index` is the 0-based ordinal within that genotype's expansion. Four
 things about the pair:
 
 - **The ordinal counts within `usable`**, i.e. after `_hostable_loci` dropped any locus that positively
@@ -309,7 +313,8 @@ things about the pair:
   padded frame, `GTT/GTTT`, is read in it, so only the piece it names is usable, and a compound het no
   single piece holds is usable on the piece each allele names; anything else is `hosting_verdict` per
   locus) — not within the injected table's own `locus_index`, which `_sorted_loci`
-  only *orders* by. Under `strict` a dropped locus is a refusal, so the two coincide there.
+  only *orders* by. Even under `strict` the ordinals can differ when a sibling genotype
+  uses a locus this row skipped at a mirrored site (RM785).
 - **`locus_count` defaults to `1`, not `0`.** A row that was never expanded genuinely resolves to one
   locus. A zero default would make the predicate read `locus_count > 1 or locus_count == 0`, which is
   the same under-determination `locus_index` alone has and which the columns exist to remove.
@@ -1579,6 +1584,21 @@ Pure, and mirrors the DuckDB resolver's semantics from the injected table:
   `derive_variant_key`. A locus whose `{ref} ∪ alts` **cannot host the authored genotype** is not
   expanded onto (`hosting_verdict`): one authored genotype is copied to every locus, so a locus that
   lacks those alleles would be emitted as a row asserting an allele it does not have.
+  A rejection (`locus_cannot_host_genotype`) warns in `best_effort` and refuses in
+  `strict` even if another row fills that locus, with one exception since 0.16 (RM785).
+  At a position where the table records both an insertion and a deletion for the key,
+  `strict` warns if another `variants.csv` row under that key fills the rejected locus.
+  Only a lost locus at that mirror causes a hosting refusal. **Lost means rejected by
+  a row and filled by none.** Count the final fills after mirror selection. A kept
+  undecided spelling counts. A discarded candidate or a haplotype fill does not.
+  Other positions of the same rsID keep the ordinary rule. A row with no host
+  stays unresolved and gets its own `rsid_no_hosting_locus` finding.
+  At rs746071566, `A/AGGAGTC` uses both witnessed spellings and the long homozygote
+  uses `A>AGGAGTCGGAGTC`. If `AGGAGTC/AGGAGTCGGAGTC` also appears, it uses the
+  intact insertion group alongside those single-ALT pieces. With only the long
+  homozygote, mirror selection can pass over the witnessed deletion `AGGAGTC>A`
+  in favour of the exact insertion. No row rejected the deletion, so it is not lost.
+  `reverse` rebuilds the table from the recorded loci in `resolution_loci`.
 - **verify** — a row carrying both rsid and coordinate is checked against the table; a disagreement
   warns in `best_effort` and refuses in `strict`. A locus whose recorded `authored_event` is
   `same_event` is agreement (RM375: the enricher read the reference, the compiler cannot); `undecided`
@@ -1800,7 +1820,7 @@ compile only on GRCh38 with resolution switched on: on a GRCh37 rsID-only module
 `--no-resolve`, `validate --strict` said valid and `compile --strict` refused. And the exemption itself
 did not hold for an injected table — resolving it is computation over bytes the pre-flight has
 already loaded — so `locus_cannot_host_genotype`, `rsid_coordinate_disagrees` and the post-resolution
-duplicate are refused by both commands now. What stays the compile's alone is the deprecated
+duplicate are checked by both commands now. What stays the compile's alone is the deprecated
 `ensembl_cache` reference, which the pre-flight is not handed. Under `strict` the pre-flight's error is
 the compile's, verbatim.
 
@@ -1843,7 +1863,8 @@ fails in `strict` — enumerated and enforced in `compiler/tests/test_resolution
 | **withdrawn**, a row places the rsID | ⚠️ uses placement and warns | ⚠️ same warning | placement stable, currency is sidecar provenance |
 | **ambiguous** — a positional fill with multiple rsIDs for one recorded VRS allele | ⚠️ duplicate-label warning | ⚠️ same warning | reverse drops the candidate list |
 | **ambiguous** — authored rsID or candidates without a single known VRS allele | ⚠️ warning | ❌ refuses | stable |
-| expansion drops a locus that cannot host the genotype | ⚠️ warning | ❌ refuses | stable since RM364 |
+| at a mirror, a genotype rejects a locus another variant row fills under that rsID | ⚠️ warning | ⚠️ same warning | stable |
+| a genotype rejects an ordinary locus or a mirrored locus no variant row fills under that rsID | ⚠️ warning | ❌ refuses | stable since RM364 |
 | every candidate locus contradicts the genotype → unresolved | ⚠️ warning | ❌ refuses | stable since RM364 |
 | `not_found` — the table records the rsid as genuinely absent | ⚠️ warning | ❌ refuses | unstable |
 | no resolution row at all | ⚠️ warning | ❌ refuses | stable (nothing to lose) |
@@ -3290,7 +3311,7 @@ return:
 
 | Finding | Phrase | What it says |
 |---|---|---|
-| `unresolved_positions` | `have unresolved genomic positions after resolution` | resolution left rows without a coordinate, so the parquet bytes would not be reproducible. The refusal counts unplaced rows and shows examples. Cache misses without a recorded history read say “dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot.” Misses with a recorded read say “dbSNP history was read and supplied no placement”. Each group gives its own rsID count and examples. RM584 groups the other cases by variant count and examples. The reasons can overlap, in order of action. “drop --no-resolve” enables resolution. Where “the resolution table is not read for this build”, the compiler reads no resolution table outside GRCh38: author chrom and start, copying them from `resolution.csv` where enrich placed them (RM683 places an animal's rsIDs there). With “no resolution.csv”, run `just-dna-enricher enrich` on the module for GRCh38. Only compile can say “the deprecated Ensembl reference supplied no position”. Even a header-only file counts as a table. With “no row for the key in resolution.csv”, check the enrich report for rejected alleles, placements that disagree, an unreachable link or a row authored after the run. `just-dna-enricher enrich --strict` refuses with the reason. A key listed “only on another build” needs a GRCh38 placement, an “incomplete coordinate” needs chrom and start, and a plain “resolution.csv records not_found” calls for checking the rsID or authoring coordinates. If the compiler rejected every locus, “see the refusal above” points to the locus errors both commands return from pre-flight. If “authored coordinate rows already claim every matching event”, check for duplicate claims. All cases end with “Compiling without strict publishes these rows unplaced. That is an author's choice, not a fix.” |
+| `unresolved_positions` | `have unresolved genomic positions after resolution` | resolution left rows without a coordinate, so the parquet bytes would not be reproducible. The refusal counts unplaced rows and shows examples. Cache misses without a recorded history read say “dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot.” Misses with a recorded read say “dbSNP history was read and supplied no placement”. Each group gives its own rsID count and examples. RM584 groups the other cases by variant count and examples. The reasons can overlap, in order of action. “drop --no-resolve” enables resolution. Where “the resolution table is not read for this build”, the compiler reads no resolution table outside GRCh38: author chrom and start, copying them from `resolution.csv` where enrich placed them (RM683 places an animal's rsIDs there). With “no resolution.csv”, run `just-dna-enricher enrich` on the module for GRCh38. Only compile can say “the deprecated Ensembl reference supplied no position”. Even a header-only file counts as a table. With “no row for the key in resolution.csv”, check the enrich report for rejected alleles, placements that disagree, an unreachable link or a row authored after the run. `just-dna-enricher enrich --strict` refuses with the reason. A key listed “only on another build” needs a GRCh38 placement, an “incomplete coordinate” needs chrom and start, and a plain “resolution.csv records not_found” calls for checking the rsID or authoring coordinates. If the compiler rejected every locus for a genotype, “see the refusal above” points to the locus errors both commands return from pre-flight. The pointer is omitted when a sibling row has a position, since the other genotypes may cover every locus. If “authored coordinate rows already claim every matching event”, check for duplicate claims. All cases end with “Compiling without strict publishes these rows unplaced. That is an author's choice, not a fix.” |
 | `genome_build_disagreement` | `whose coordinates the enricher diagnosed as another assembly's` | `verification.json` records the enricher's finding that rows sit on a different assembly than the module's `genome_build`: two authored files contradict each other. Cleared by fixing the coordinates and re-running the checks |
 
 Both phrases are contract, as the four constants above are, and the table is the registry:

@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-30 — RM785: a mirrored indel keeps both called alleles (a minor, for 0.16)
+
+At rs746071566, `AGGAGTC/AGGAGTCGGAGTC` now keeps both ALTs in one resolution row.
+The compiler also places the long homozygote on the insertion that spells it, even
+when a second source witnessed only the shorter insertion and its reverse. A module
+listing these genotypes beside `A/AGGAGTC` compiles under `strict` in either row order.
+At a mirrored site, a locus that one genotype rejects now warns under `strict`
+if another `variants.csv` row for the same rsID fills it. A rejected locus with
+no such fill still refuses. At other positions a rejection still refuses even
+if another row fills the locus. For affected modules enriched by an earlier
+0.16 build, or by 0.15.3 for the homozygote, run
+`enrich --rederive` with the witness snapshots and recompile.
+
 ## 2026-12-30 — RM783: rows at one coordinate share a verdict through agreeing ALTs (a minor, for 0.16)
 
 A blank ALT no longer makes a strict compile depend on row order. The enricher checks

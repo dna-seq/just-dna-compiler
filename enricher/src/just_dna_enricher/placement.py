@@ -68,6 +68,7 @@ from pathlib import Path
 
 from just_dna_compiler.compiler import load_overlay
 from just_dna_compiler.resolution import LocusSpelling
+from just_dna_format.alleles import is_unobservable_allele, split_genotype
 from just_dna_format.keys import key_allele, key_compared, key_int
 from just_dna_format.overrides import overlay_key
 
@@ -227,6 +228,42 @@ class PlacementCheck:
     def pieces(self, rsid: str, locus: ResolvedLocus) -> tuple[ResolvedLocus, ...]:
         """The loci to pass to keeps and row_columns, one per ALT for a checked multi-ALT mirror."""
         return self._splits.get((rsid, locus_key(locus)), (locus,))
+
+    def pieces_for_calls(
+        self, rsid: str, locus: ResolvedLocus, *, constraints: Sequence[str | None]
+    ) -> tuple[ResolvedLocus, ...] | None:
+        """Return the pieces named by individual calls and the group for any spanning call.
+
+        An unsplit locus stays whole. None requests loose hosting when no call
+        names an ALT exactly in the source frame (RM785).
+        """
+        pieces = self.pieces(rsid, locus)
+        if len(pieces) == 1:
+            return pieces
+        ref = key_allele("ref", locus.get("ref") or "")
+        alts = [key_allele("alts", p.get("alts") or "") for p in pieces]
+        whole = False
+        named: set[str] = set()
+        for constraint in constraints:
+            if constraint is None:
+                continue
+            called = {
+                key_allele("allele", a) for a in split_genotype(constraint) if not is_unobservable_allele(a)
+            }
+            called.discard(ref)
+            if not called.issubset(alts):
+                continue
+            # As for a left-alignment split (RM270), ALTs in one call need the group
+            # verdict. Separate rows can each name their own piece under the shared key.
+            if len(called) > 1:
+                whole = True
+            else:
+                named.update(called)
+        if not named and not whole:
+            # A reference-only call picks no ALT. A different frame still needs the hosting filter.
+            return None
+        selected = tuple(p for p, alt in zip(pieces, alts, strict=True) if alt in named)
+        return (*selected, locus) if whole else selected
 
     @property
     def contested(self) -> list[str]:
