@@ -3554,6 +3554,58 @@ The opposite tag is a cost. A `<dimension>` of `A1:XFD<n>` makes openpyxl build 
 
 **Proposed.** An `authored_ident` given as an array is not reported as missing. The report proposes no repair and the placement names only the class, so whether the array is read as the list it holds, or refused with its real reason, is settled when the item is built.
 
+## RM800 — the workbook and PDF readers leave out comments, drawings, images and attached files without naming them as unread
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L2.2 to L2.4; placed by the pm, 2026-12-30: a known issue of 0.16) · **Owner** enricher (`literature._supplement_text`, `literature._pdf_text`) · *related* RM767, RM770
+
+**What happens.** A reader that takes only part of a file should name the rest as a gap, or a search that missed a quote counts as complete. `_docx_text` does. The workbook reader says nothing about cell comments, or about text boxes and images (`xl/drawings/`, `xl/media/`), and the PDF reader says nothing about files attached to the PDF. Run by the reviewer with the quote in the part named: a workbook with a cell comment, one with a text box and an image, and a PDF with an attached file each end as `quote_source=supplement`, found 0 of 1, checked 1, nothing unread. It is already in 0.15.3.
+
+It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the files of 50 of the 51 cited articles RM767 was measured on: one workbook holds an image and one a chart, none has comments or text in a drawing, and no PDF has an attached file.
+
+**Proposed.** Name as a gap `xl/comments*`, `xl/threadedComments/`, `xl/drawings/` parts holding text, `xl/media/`, `xl/charts/`, `xl/embeddings/`, and a PDF's attachments. One parametrized test over `_READABLE_FILES`, each type with a part its reader does not read. INTEGRATION_0_16 § 3 carries it as a known issue until then.
+
+**Not a gap, by the pm's ruling.** A PDF page with both text and an image: 52 of the 87 PDFs have one in their first 60 pages, so most searches would stay open over logos and figures. That a table printed as an image is not read is a documented limit.
+
+## RM801 — reading an article's supplements has no time budget outside packed PDFs, and each file from PMC's store has its own download clock
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L4 without its wide sheet; placed by the pm, 2026-12-30) · **Owner** enricher (`literature`) · *related* RM767, RM670
+
+**What happens.** Only packed PDFs have a reading limit per article, so a large file is slow and never wrong. Measured by the reviewer at nice 18 on a busy host: a workbook of 250,000 rows by 10 columns (6.3 MB, 88 MB unpacked, inside the default allowance) took 241 s, and a Word file of 15 million empty paragraphs (131 kB, 90 MB unpacked) took 171 s. Each object in PMC's store has its own `supplement_seconds`, with no cap on the number of objects and no stop after the first timeout: with a 0.3 s limit and six slow files the article took 2.9 s, and at the default each hung file costs 300 s. 0.15.3 made one archive request per article. A loose PDF from the store also gets its own 60 s of startup and 60 s of reading. Workbook parsing without a limit is already in 0.15.3; the Word reader and the per-object clock are new in 0.16.
+
+**Proposed.** One reading budget and one download deadline an article, on every route, with every parser run through `_bounded` as PDFs are. The sheet with a wide `<dimension>`, the same class's other case, is removed in 0.16 by `reset_dimensions()`.
+
+## RM802 — the supplement allowance counts unpacked bytes, not the memory used to read them
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L5; placed by the pm, 2026-12-30) · **Owner** enricher (`literature._safe_xml`, `literature._checked_workbook`, `literature._member`) · *related* RM770, RM670, RM767
+
+**What happens.** Two mechanisms, and no run crashed. (1) `_safe_xml` builds a full element tree to refuse a document type declaration, and `_checked_workbook` discards it. Measured by the reviewer: a 6.3 MB workbook peaked at 1,739 MB, against 488 MB with that check stubbed out; an 83 kB workbook with one 80 MB part peaked at 2,044 MB, and a 131 kB Word file at 1,722 MB. This one is new in 0.16. (2) On some supported Python patch releases `zipfile` unpacks a bzip2 block with no output bound, whatever size the entry declares. A 414-byte ZIP declaring 100 bytes, under a 1,000,000-byte allowance, took the reader from 126 to 882 MB on 3.14.4 and spent 514 bytes of the allowance. 3.13.5 does the same in a standard-library probe; 3.13.16 and 3.14.8 do not. It is already in 0.15.3 for Europe PMC's ZIP and `.xlsx`, and now reaches publisher ZIPs and `.docx`.
+
+**Proposed.** A document type check that builds no tree, and one helper that opens an archive's member, used by `_member`, `_docx_text` and `_checked_workbook`. The reviewer proposes that the helper refuse any method but stored and deflate.
+
+## RM803 — falling back to Europe PMC searches and charges the files already read from PMC's store a second time
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L7; placed by the pm, 2026-12-30) · **Owner** enricher (`literature`) · *related* RM767
+
+**What happens.** If one name the JATS gives is missing from PMC's store, or one object fails, the whole ZIP from Europe PMC is read, including the files already searched, and they are charged to the allowance and to the 200-file cap again. Run by the reviewer: `a.txt` (0.6 MB) is in both routes under a 1 MB allowance, and the one file the fallback was for ends as `'size cap': ['lost.txt']`. The answer is withheld, not wrong. It is new in 0.16.
+
+**Proposed.** After a finished listing, read from the ZIP only the names still missing or failed.
+
+## RM804 — an archive member's name is printed whole in the coverage sentence, whatever its length
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L8; placed by the pm, 2026-12-30) · **Owner** enricher (`literature._display_name`) · *related* RM767, RM774
+
+**What happens.** Run by the reviewer: a 5,023-byte `.tgz` holding one file with a 5 MB name gave a coverage sentence of 5,000,348 characters, which the pass logs. It is new in 0.16.
+
+**Proposed.** `_display_name` shortens a long name.
+
+## RM805 — `heritability.csv` cannot say whether its range is a confidence interval or a spread across studies
+
+**Severity** low · **Status** open — **a minor, decided: 0.18** (review round 1, traits T7.1; placed by the pm, 2026-12-30: a feature, legal later) · **Owner** format (`trait_facts.HeritabilityRow`) · *related* RM648, RM763
+
+**What happens.** `low` and `high` may be a confidence interval or a spread across studies, and nothing on the row says which. A point estimate published with its interval has to drop one of them. `condition_facts.csv` has `interval` for this reason. Reported by the reviewer, who notes that rows written before the column exists will stay ambiguous.
+
+**Proposed.** An optional column saying what the range is. A new optional column is minor-legal, so 0.16 does not need it.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
