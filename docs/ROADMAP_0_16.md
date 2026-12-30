@@ -188,7 +188,7 @@ One reviewer read the sixteen merged fixes. Fourteen are clean. RM785 and RM783 
 Rejected: fixing forward with the pair-and-triple guard. **The cost of leaving it out:** 0.15.3's own defect stays one more release (a homozygous longer
 insertion is filled on the deletion), a known issue in INTEGRATION_0_16.
 
-**What proves the removal** is equality with 0.15.3 over the reviewer's sets, which stay in the suite. RM674 returns in 0.17, design first (this seat), with that matrix as its acceptance test.
+**What proves the removal** is equality with 0.15.3 over the reviewer's sets, which stay in the suite. RM674 returns in 0.17 by the design in [PROPOSAL_0_17](proposals/PROPOSAL_0_17.md), with that matrix as its acceptance test.
 
 **No third round.** The same reviewer re-runs its scripts on the result and reads those two diffs, beside CI and the full acceptance. Only something worse than 0.15.3 still blocks.
 
