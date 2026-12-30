@@ -53,6 +53,7 @@ from typing import Annotated
 import polars as pl
 import typer
 from just_dna_enricher.gnomad import GnomadClient, GnomadSettings
+from just_dna_enricher.locations import default_ensembl_cache_dir
 from just_dna_format.vocab import population_sort_key
 
 logger = logging.getLogger(__name__)
@@ -160,9 +161,10 @@ def _spread(counts: dict[str, tuple[int, int]]) -> float | None:
 @app.command()
 def build(
     out: Annotated[Path, typer.Option(help="The example's spec directory; its CSVs are overwritten.")],
-    snapshot: Annotated[Path, typer.Option(help="The local Ensembl variation snapshot.")] = Path(
-        "/just-dna-cache/ensembl_variations"
-    ),
+    snapshot: Annotated[
+        Path | None,
+        typer.Option(help="The local Ensembl variation snapshot; by default the enricher's own cache lane."),
+    ] = None,
     chrom: Annotated[str, typer.Option(help="Chromosome the candidates come from.")] = "22",
     start: Annotated[int, typer.Option(help="First position of the window, 1-based.")] = 16_000_000,
     end: Annotated[int, typer.Option(help="Last position of the window, 1-based.")] = 50_800_000,
@@ -180,7 +182,11 @@ def build(
 ) -> None:
     """Write `ancestry_markers.csv` and `ancestry_groups.csv` into `out`."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    picked = _candidates(snapshot, chrom, (start, end), spacing, candidates, max_rsid)
+    # Resolved here and not as the option's default: a default computed as an argument runs before
+    # the enricher has read its environment, and a literal path builds on one machine only.
+    picked = _candidates(
+        snapshot or default_ensembl_cache_dir(), chrom, (start, end), spacing, candidates, max_rsid
+    )
     logger.info("%d candidates on chr%s:%d-%d", len(picked), chrom, start, end)
     ids = [f"{chrom}-{position}-{ref}-{alt}" for position, ref, alt, _ in picked]
     with GnomadClient(settings=GnomadSettings()) as client:

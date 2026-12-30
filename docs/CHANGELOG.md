@@ -75,6 +75,57 @@ A condition fact needs a statistic only when it states a central age. An author 
 a range alone or explain why an age is missing without guessing which statistic to name.
 Kinds other than ages still refuse a statistic.
 
+## 2026-12-30 — RM790: scripts calling the literature pass have a documented startup guard (a minor, for 0.16)
+
+Put the call under `if __name__ == "__main__":` so a child reading a PDF or matching a
+pattern on Python 3.14 does not run it again. The upgrade note and enricher reference
+also explain which files count toward the 200-file limit and where a workbook or PDF
+can still hide a quote. This changes the guidance only.
+
+## 2026-12-30 — RM789: a worksheet's declared range no longer hides cells (a minor, for 0.16)
+
+The literature pass reads the cells present in each worksheet in both the value and
+formula views. A short range used to turn a hit outside it into a miss. An overwide
+range could make the reader fill out every row to column XFD. Use `literature --rederive`
+to repeat a pinned search.
+
+## 2026-12-30 — RM788: a folder packed into a tar supplement can complete a search (a minor, for 0.16)
+
+The literature pass skips directory entries in `.tgz` and `.tar.gz` supplements as it
+does in a ZIP. A directory used to leave every miss open even after the reader searched
+all its files. Links, devices and sparse files still count as unread.
+
+## 2026-12-30 — RM787: an unrecognized image in PMC's store keeps a quote miss open (a minor, for 0.16)
+
+Only an image that JATS identifies as an article figure can be left out of the search.
+The pass reads inline supplement links too. Other images appear under `unsupported type`,
+including all images when BioC supplied the body. A hit in a readable table still counts.
+
+## 2026-12-30 — RM786: a mapping on another assembly no longer counts against a good placement (a minor, for 0.16)
+
+When Ensembl places an rsID on the module's assembly, a mapping elsewhere no longer puts it in
+`partially_withheld_rsids` or logs it as withheld. If no locus survives on the module's assembly,
+the enricher still reports the other mapping under `other_assembly` in `withheld_rsids`.
+
+## 2026-12-30 — RM784: a shared structural extent keeps the variant's key and position (a minor, for 0.16)
+
+Adding a haplotype leaves the three join cells in `sv_extents.parquet` as 0.15 wrote them for
+a matching variant. Only an extent with no matching variant takes its key and position from
+haplotypes. Readers match a haplotype by chromosome, start and its defining allele.
+
+## 2026-12-30 — RM782: readers know which coordinate to multiply by an axis's correction (a minor, for 0.16)
+
+The field description and reading guide now say to multiply the coordinate of the genome being
+placed by the published `correction` on that axis. Group centroids and reference people keep their
+positions. The factor is independent of `singular_value`. An empty cell leaves the coordinate alone.
+
+## 2026-12-30 — RM781: ancestry sites require two distinct sequences (a minor, for 0.16)
+
+A panel counts copies of its alternate allele. In both modes, validation and compilation now
+refuse a symbolic allele or an alternate identical to the reference even when their case differs.
+`ancestry_site_allele` reports the affected rows once per table. Insertions and deletions spelled
+in bases still compile.
+
 ## 2026-12-30 — RM761: an ancestry reference panel joins the reference examples (a minor, for 0.16)
 
 `reference_examples/gnomad_ancestry_panel/` is the corpus's first module whose only tables

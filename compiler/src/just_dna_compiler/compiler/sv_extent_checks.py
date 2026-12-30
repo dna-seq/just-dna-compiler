@@ -16,8 +16,9 @@ rows so the two report one sentence:
   nothing the module matches, which is almost always a typo in the allele or the position.
 
 The parquet carries every authored cell verbatim, which is what `reverse_module` reads back, plus the
-`variant_key`, `variant_chrom` and `variant_start` of the site the extent describes in either table.
-For an rsid-named row that is the position `resolution.csv` gave the variant row. Several distinct keys or places
+`variant_key`, `variant_chrom` and `variant_start` of the site the extent describes in `variants.csv`,
+falling back to `haplotypes.csv` only when no variant row matches. For an rsid-named row that is the
+position `resolution.csv` gave the row. Several distinct keys or places within the chosen table
 (for example, an rsID that resolved to several loci) or none leave the three empty rather than picking one.
 """
 
@@ -197,10 +198,14 @@ def sv_extent_frame(
     chroms: list[str | None] = []
     starts: list[int | None] = []
     for extent in extents:
-        described = described_variants(extent, variants, haplotypes=haplotypes)
+        # Keep the 0.15 variant join even if a haplotype spells its key differently (no ALT)
+        # or places the same rsID elsewhere. Fall back only on no match, never on ambiguity.
+        described = described_variants(extent, variants)
+        if not described:
+            described = described_variants(extent, (), haplotypes=haplotypes)
         found_keys = {v.variant_key for v in described if v.variant_key}
         places = {(v.chrom, v.start) for v in described if v.chrom is not None and v.start is not None}
-        # Several distinct keys or places leave all three empty together, even across tables:
+        # Several distinct keys or places in that table leave all three empty together:
         # a key kept beside a withheld place (one rsID resolved to two loci) would claim the extent
         # describes one row. Repeated definitions at one site agree.
         if len(found_keys) > 1 or len(places) > 1:

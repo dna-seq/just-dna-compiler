@@ -91,6 +91,14 @@ to the count of `alt`. When `ancestry_people.parquet` is present, multiply each 
 by that axis's `singular_value` for the reference person's position. Join people to groups by
 `population`. A source's `source_group` may still identify a broader group when `ancestry` is null; it is on every group or on none.
 
+For the genome you are placing, multiply its coordinate on each axis by that axis's `correction`.
+Never apply this factor to a group's centroid or a reference person's position. It is independent
+of `singular_value`. A null `correction` means none was published, so leave the coordinate unchanged.
+
+A genome counts two copies of `alt` and a frequency in `ancestry_markers.parquet` is per copy. To place
+a group from its frequencies, use twice the frequency as its count, then centre and scale it with the
+same `mean` and `std` as the genome.
+
 ### Identity
 
 `variant_key` is the join key, minted as rsID → VRS allele id → `chrom:start:ref[:alts]`, in that
@@ -252,9 +260,16 @@ Pass the call's POS, not its first deleted base, and its length as `FORMAT/LEN` 
 else `abs(INFO/SVLEN)`, else `END - POS`.
 
 When the module carries `sv_extents.parquet`, select the row with the same non-null `variant_key` as the
-`weights.parquet` row and the same allele. Since 0.16 the same join works for `haplotypes.parquet`.
-Use the haplotype's defining `allele` even when `alts` lists several possibilities. Several haplotypes
-can share the row. Skip a null key, which may mean that several keys or placements matched. Compare `keys.key_allele("allele", row["allele"])` with
+`weights.parquet` row and the same allele. Skip a null key, which may mean that several keys or
+placements matched.
+
+For `haplotypes.parquet` (since 0.16), match the extent's non-null `variant_chrom` and `variant_start`
+to the haplotype's `chrom` and `start` and match its defining `allele` even when `alts` lists several
+possibilities. Never join a haplotype on `variant_key`. Several haplotypes can share one extent,
+and a matching `variants.csv` row supplies the key and position even if a haplotype places the rsID
+elsewhere.
+
+For either join, compare `keys.key_allele("allele", row["allele"])` with
 `keys.key_allele("allele", allele)` for the single ALT you are asking about (`from just_dna_format import keys`).
 The parquet keeps the author's spelling, so `<del:926>` can describe `<DEL:926>`. The row's
 `variant_chrom` and `variant_start` give the described position when known. Pass the matching row's

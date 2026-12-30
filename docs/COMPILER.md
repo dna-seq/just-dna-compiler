@@ -2111,8 +2111,10 @@ on `(rsid, chrom, start, allele)` through `_TABLE_DUPE_KEYS` with every cell can
   it on the deprecated `ensembl_cache` path, where only the compile sees the resolved rows.
 - **`sv_extent_checks.sv_extent_frame` writes `sv_extents.parquet`**: every authored cell as the row model stores it (a `chrom` spelled `chrM`
   is `MT`, as on every table with a `ChromCell`), in authored order, then `variant_key`, `variant_chrom` and `variant_start` from
-  the matching rows in either table. Multiple definitions can agree on one key and place. No match,
-  distinct keys or distinct places leave all three empty. An unplaced rsID can supply just the key. `reverse` writes the authored columns back through the
+  matching `variants.csv` rows alone, even if a haplotype places the rsID elsewhere. Only when no variant
+  matches does it use matching haplotypes (RM784). Multiple definitions can agree on one key and place.
+  No match, distinct keys or distinct places within the selected table leave all three empty.
+  An unplaced rsID can supply just the key. `reverse` writes the authored columns back through the
   generic writer, so the three fall away and the recompile derives them again.
 - **Matching a sample's call is the consumer's**, through `just_dna_format.sv_extents.sv_call_verdict`. The
   compiler reads no sample and applies no rule.
@@ -3395,6 +3397,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `ancestry_index_gap` | group or axis indices skip a position | Number each index consecutively from one. | `ancestry_checks.py:_check_ancestry_panel` |
 | `ancestry_population_repeated` | two groups share a population token | Give each group a distinct token. | `ancestry_checks.py:_check_ancestry_panel` |
 | `ancestry_repeated_position` | a position occurs more than once | Keep one alternate per position so an absence counts once. | `ancestry_checks.py:_site_errors` |
+| `ancestry_site_allele` | a marker or loading has a symbolic allele or its alleles match after case folding | Spell `ref` and `alt` as different sequences of A, C, G and T, including for insertions and deletions. | `ancestry_panel.py:_PanelSite._site_alleles` |
 | `ancestry_marker_shape` | a marker has neither complete shape or has both | Give both count lists or only the frequency list. | `ancestry_panel.py:AncestryMarkerRow._shape` |
 | `ancestry_mixed_shapes` | some sites give counts and others give frequencies | Use one shape throughout. | `ancestry_checks.py:_check_ancestry_panel` |
 | `ancestry_list_length` | a list does not match its index or its paired list | Keep a member for every group, including unknowns, or a number for every axis. | `ancestry_panel.py:AncestryMarkerRow._shape`, `ancestry_checks.py:_length_errors` |

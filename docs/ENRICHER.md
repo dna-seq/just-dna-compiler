@@ -589,7 +589,7 @@ or a failed read leaves the reference unknown. A complete ACGT sequence can esta
 Either failure withholds the whole locus, including any length-changing ALT sharing that REF. A locus
 with only length-changing ALTs keeps the existing one-sided indel anchor check and gets no further read.
 
-Warnings group the counts by reason even if another locus survives. With no surviving locus, an
+Warnings group failures on the module's assembly by reason even if another locus survives. With no surviving locus, an
 unreadable or contradicted reference leaves the rsID unanswered, even beside a non-nucleotide mapping.
 
 Since 0.16 (RM731), `EnrichmentResult.withheld_rsids` groups rsIDs with no new row by the reason
@@ -600,6 +600,9 @@ when the warning counts several failed mappings for one rsID. An rsID can have s
 
 `enrich.outcome.VALID_SPECIES_WITHHELD_REASONS` contains `other_assembly`, `off_contig`,
 `other_strand`, `ref_mismatch`, `ref_unreadable`, `unanchored`, `non_nucleotide` and `no_mapping`.
+`other_assembly` means Ensembl mapped the rsID on another assembly and no locus survived on the
+module's assembly. It can appear only in `withheld_rsids`. If a locus survives, the other assembly
+contributes neither a warning nor an entry in `partially_withheld_rsids` (RM786).
 An unreadable anchor can appear in both `unanchored_rsids` and `withheld_rsids`. A solely
 non-nucleotide answer gives a `not_found` row and stays in `non_nucleotide_rsids` alone.
 A non-nucleotide mapping beside another cause or placement contributes its own reason.
@@ -6334,9 +6337,10 @@ because that column records how far the search reached and not which host served
 **A body search alone settles a miss only on an authored `supplementary_files=false` (RM496, 0.11).**
 The literature pass writes `true` when Europe PMC returns `hasSuppl=Y` in a PMID or DOI search,
 when a preprint file listing carries `metadata.hasSupplements=true`, or when the JATS body contains
-a `<supplementary-material>` element. A search flag of `N`, a preprint flag of `false`, and silence
-all leave the field blank. None establishes that the body was the whole work. Body and abstract hits
-still count. The report names articles whose body misses remain unchecked.
+a `<supplementary-material>` or `<inline-supplementary-material>` element. A search flag of `N`,
+a preprint flag of `false`, and silence all leave the field blank. None establishes that the body
+was the whole work. Body and abstract hits still count. The report names articles whose body
+misses remain unchecked.
 
 **Searching supplements (RM496, 0.14).** With `just-dna-enricher[supplements]` installed,
 the online literature pass follows a positive supplement flag only if at least one quote
@@ -6362,8 +6366,11 @@ until its own `fetch_article` reports addresses.
 ListObjectsV2 continuation tokens and searches files in key order across every numbered
 prefix. A higher number can identify a manuscript. Coverage names the versions, and unread
 names include their prefix even when two versions use the same filename. An article's
-own PDF, text, XML and JSON bear the exact prefix as their stem. Those files and inline
-images are excluded. An image named by a JATS supplement link stays in scope as unread.
+own PDF, text, XML and JSON bear the exact prefix as their stem and are excluded.
+The pass excludes an image only when a JATS `graphic` or `inline-graphic` outside both
+kinds of supplement names it. The href can give the filename with or without its extension.
+A supplement link takes precedence. Every other image is unread under `unsupported type`,
+including every image when BioC supplied the body and there are no JATS links (RM787).
 The article's recorded licence still governs. The store adds no row to `sources.csv`.
 
 An empty listing means the article is absent from the store. An unreadable or failed
@@ -6417,6 +6424,11 @@ a regex match. It gets 60 seconds after the child signals readiness, with a sepa
 60 seconds for startup. A timeout leaves that PDF unread. The pass neither runs formulas nor performs OCR.
 The article's terms still apply. Neither files nor extracted text go to the cache or the module.
 
+**Calling the pass from a script (RM790).** Put the call to `enrich_literature` and any
+setup that should run only once under `if __name__ == "__main__":`. Reading a PDF or matching
+a regular expression starts a child process. On Python 3.14 the default start method
+(`forkserver` on Linux) imports the script's main module again and repeats unguarded code.
+
 `enrich_literature(supplement_max_bytes=…)` and `literature --supplement-max-bytes` set a
 positive limit per article per run. `DEFAULT_SUPPLEMENT_MAX_BYTES` is 100 MB (100,000,000
 bytes). The archive download and the sum of its decompressed files must each fit that limit.
@@ -6438,10 +6450,11 @@ ZIP inside it also gets one level. An archive inside the publisher archive stays
 under `nested archive`. Each regular member goes to the same document reader separately.
 A quote cannot cross a file boundary. Names such as `tables.tgz/../results.csv` are labels
 only. Control characters are escaped and duplicate names are read in archive order.
-Links, devices, directories and sparse entries supply no text.
+The pass skips tar directories and ZIP names ending in `/` without recording a gap (RM788).
+Links, devices and sparse tar entries remain unread under `not a regular file`.
 
 The first 200 regular files across all archives of the article are eligible. Loose files
-in the delivery ZIP count too. A publisher archive counts through its members only.
+in Europe PMC's delivery ZIP count too. A publisher archive counts through its members only.
 The archive itself costs its downloaded size, or its size as a member of the delivery ZIP.
 Unpacking spends the same remaining allowance. The pass reserves each ZIP member's size
 before reading it and charges every byte of the tar stream, including headers, skipped
@@ -6461,8 +6474,22 @@ wall-clock limit and each regex its own worker limits.
 the Word reader’s XML check runs on each XML part, including relationships (`.rels`),
 VML drawings (`.vml`) and unused parts. A DTD or entity declaration leaves the whole
 workbook under `unreadable file`. Other readable supplements can still supply hits.
-The two views reuse the checked parts without decompressing them again. Macro-enabled
-`.xlsm` files remain under `unsupported type`.
+The two views reuse the checked parts without decompressing them again. Both the value
+and formula views ignore each sheet's declared `<dimension>` (RM789). A range that ends
+early no longer hides cells, and one that extends to column XFD no longer pads every row
+to that width. Macro-enabled `.xlsm` files remain under `unsupported type`.
+
+**Known issue in 0.16, filed for 0.17.** The pass neither reads nor reports as unread
+workbook cell comments, text boxes, images, charts, embedded files or files attached to
+a PDF. An otherwise complete search records a quote found only there as absent. The 0.17
+work will report these gaps. Among 132 workbooks and 87 PDFs from 50 cited articles,
+one workbook had an image and one a chart. None had cell comments, text in drawings
+or a cell lost to the declared range. No PDF had an attachment.
+
+**PDF search limit.** On a page with text, the pass reads the caption but cannot read
+a table printed as an image. Such pages will stay outside gap reporting. Of those 87 PDFs,
+52 had both text and an image on a page within the first 60 pages. Flagging these pages
+would leave most searches open even for a logo.
 
 **Word supplements (RM670, 0.16).** The standard library reads `.docx` within the existing
 supplements extra. It joins runs within a paragraph without inserting spaces and reads

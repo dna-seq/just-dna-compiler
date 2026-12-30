@@ -125,6 +125,10 @@ or `ancestry_loadings.csv` with `ancestry_axes.csv`, `ancestry_people.csv` and g
 A combined panel can omit people. Both halves can use `ancestry_parameters.csv`. Each yields a parquet of the same stem. The compiler's
 `subjects.names_module_sites(model)` excludes reference sites from subject discovery.
 See the [compiler refusal catalogue](COMPILER.md#error-codes-014-rm378) for the new `ancestry_` codes.
+In both modes, `ancestry_site_allele` refuses a marker or loading unless `ref` and `alt` are
+distinct sequences of A, C, G and T after case folding (RM781).
+For the genome being placed, multiply each coordinate by its axis's `correction` when present
+(RM782, [Reading an ancestry panel](CONSUMING.md#reading-an-ancestry-panel-016)).
 `reference_examples/gnomad_ancestry_panel/` is the worked example to read and compile against:
 markers and groups, no `variants.csv`, and it round-trips under `strict`
 ([REFERENCE_EXAMPLES § 18](REFERENCE_EXAMPLES.md)).
@@ -168,6 +172,14 @@ markers and groups, no `variants.csv`, and it round-trips under `strict`
 - **RM751.** `sv_extents.csv` can describe a symbolic `haplotypes.csv` allele. The existing range,
   chromosome and duplicate checks now include those rows. `sv_extent_describes_nothing` names
   both tables. The parquet columns and `sv_call_verdict` are unchanged.
+- **RM784.** An extent that describes a `variants.csv` row keeps its 0.15 key and position even
+  when a haplotype places the rsID elsewhere. Two extents for one haplotype allele, one by rsID
+  and one by position, compiled under 0.15.3 with `sv_extent_describes_nothing`. In 0.16 the
+  compiler refuses them with `duplicate_row_key` because they state two tolerances for one allele.
+  Keep one extent for that allele.
+- **RM786.** Species placement reports `other_assembly` only if no locus survives on the module's
+  assembly. A mapping elsewhere beside a good placement no longer triggers a withholding warning
+  or an entry in `partially_withheld_rsids`.
 - **RM748.** `spec_tables` raises `SpecError` where `module_spec.yaml` is missing, unreadable or invalid, as `content_signature` has since
   0.15. It used to return rows read under GRCh38 with no defaults folded. `SpecError` is a `ValueError`, so a caller that already
   catches that for a bad table needs no change.
@@ -208,7 +220,16 @@ image decodes. A mismatch becomes a refusal at 1.0.
 - **RM774.** The literature pass searches one level of publisher archives (`.tgz`,
   `.tar.gz`, `.zip`) on both PMC routes and for preprints. Coverage can now name
   `ARCHIVE/MEMBER`. The 200-file limit and the two PDF clocks apply across all
-  archives of one article. Use `literature --rederive` to repeat a pinned search.
+  archives of one article. Loose files in Europe PMC's delivery ZIP count toward
+  the same 200 files as publisher archive members. Use `literature --rederive` to repeat a pinned search.
+- **RM787, RM788 and RM789.** A store image leaves a miss open unless JATS identifies
+  it as an article figure. The pass recognizes inline supplements, skips tar directories
+  and searches worksheet cells beyond a mistaken declared range. Repeat a pinned search
+  with `literature --rederive` if the old reader could have missed a quote.
+- **RM790.** In a script, put the literature pass and any one-time setup under
+  `if __name__ == "__main__":`. Reading a PDF or matching a regular expression runs in a
+  child process. On Python 3.14 the default start method (`forkserver` on Linux)
+  imports the caller's main module again, repeating any unguarded side effects.
 
 ### Corrected derivations
 
@@ -231,8 +252,9 @@ zero. A reader that treated an absent key as zero sees no difference; one that t
 - **Publishers (RM747)** should upgrade the compiler before refreshing verdicts with the 0.16
   enricher. A 0.15 compiler cannot recognize a spelled ALT in the key and may refuse a strict build.
   Run `enrich --rederive` to refresh old verdicts or after an ALT edit. A fresh answer can still disagree.
-- **Structural call readers (RM751)** can join `sv_extents.parquet` to `haplotypes.parquet` by
-  non-null `variant_key` and case-folded `allele`. Several definitions can share one extent.
+- **Structural call readers (RM751, RM784)** join `sv_extents.parquet` to `haplotypes.parquet` by
+  matching non-null `variant_chrom` and `variant_start` to `chrom` and `start`, plus the case-folded
+  defining `allele`. Never join a haplotype by `variant_key`. Several definitions can share one extent.
 - Report readers can display `heritability.parquet` and `condition_facts.parquet` by section.
   Respect the source unit and show numbers only for `estimated`, including zero. A `condition_facts` row whose `interval` is
   `reported_range` can have no `value`: draw its two ends, never a midpoint.
@@ -247,4 +269,16 @@ zero. A reader that treated an absent key as zero sees no difference; one that t
 
 ## 3. Known issues
 
-None yet. INTEGRATION_0_15 § 3's two items that waited for 0.16 (RM748, RM750) are fixed on this branch.
+INTEGRATION_0_15 § 3's two items that waited for 0.16 (RM748, RM750) are fixed on this branch.
+
+**Supplement searches in 0.16 (RM800, placed in 0.17).** The pass skips workbook cell comments,
+text boxes, images, charts and embedded files, and files attached to PDFs, without naming
+them as unread. An otherwise complete search records a quote present only there as absent.
+RM800 names these gaps. A check of 132 workbooks and 87 PDFs from 50 cited
+articles found one workbook with an image and one with a chart. None had comments, text
+in drawings or a cell lost to the worksheet range. No PDF had an attachment.
+
+**Limit of the PDF search.** A table printed as an image on a page that also has text
+is outside the search and will not be reported as a gap. Of the 87 PDFs, 52 had a page
+with both text and an image in the first 60 pages. Even a logo would keep a search open
+under such a rule, affecting most of those PDFs.
