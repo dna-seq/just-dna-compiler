@@ -13335,4 +13335,7 @@ that measurement are both right, and "published" was wrong. The two docstrings a
 **For you now:** nothing in a module has to change. After replacing a quote, delete that paper's row from `literature.csv` before running the
 literature pass again: with the row gone, our replaced quote came back 0 of 1. To find titles beside passages before a release carries RM810, your own per-row check is right.
 
+**Update, 2026-12-30: sized by the pm** (87de0bd0): RM809 and RM810 in 0.17, no date yet. The title warning already names the deletion step on `main`
+(3cda02fc), for the next patch after 0.15.3.
+
 <!-- triaged: filed as RM810, RM809 · sha 0ef0b82567ef -->
