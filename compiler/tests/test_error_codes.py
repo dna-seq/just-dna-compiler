@@ -1085,6 +1085,7 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
     "ancestry_index_gap": lambda tmp: _panel_codes(tmp, groups="2,afr,African,1"),
     "ancestry_population_repeated": lambda tmp: _panel_codes(tmp, ",,0|1", "1,afr,A,1\n2,afr,B,1"),
     "ancestry_repeated_position": lambda tmp: _panel_codes(tmp, ",,0.5\n16,23603657,AC,C,,,0.1"),
+    "ancestry_site_allele": lambda tmp: _panel_codes(tmp, ",,0.5\n19,44908684,T,t,,,0.5"),
     "ancestry_marker_shape": lambda tmp: _panel_codes(tmp, "1,2,0.5"),
     "ancestry_mixed_shapes": lambda tmp: _panel_codes(tmp, "1,2,\n19,44908684,T,C,,,0.5"),
     "ancestry_list_length": lambda tmp: _panel_codes(tmp, ",,0|1"),

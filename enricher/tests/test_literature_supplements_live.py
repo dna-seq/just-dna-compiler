@@ -185,7 +185,7 @@ def test_live_store_article_names_and_figures() -> None:
         versions = {key.partition("/")[0] for key in entries}
         assert versions and all(f"{v}/{v}.xml" in entries for v in versions)
         assert any(Path(key).suffix.lower() in literature._INLINE_IMAGES for key in entries)
-        files = literature._store_supplements(entries, names)
+        files = literature._store_supplements(entries, names, figures=article._figure_names)
         assert {Path(key).name for key in files} == set(names)
 
 

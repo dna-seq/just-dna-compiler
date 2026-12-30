@@ -1,6 +1,7 @@
 """Section facts from the curators, Kuan et al. 2019 (PMID 31650125, CC BY 4.0) and synthetic cases."""
 
 import csv
+import shutil
 from pathlib import Path
 
 import polars as pl
@@ -357,3 +358,81 @@ def test_diplotype_category_and_content_identity(tmp_path: Path, name: str) -> N
     for column in ("caption", "note"):
         _write(spec / name, [dict(row, **{column: "A qualification"})])
         assert content_signature(spec) != signature
+
+
+def test_onset_range_round_trips_without_a_statistic(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec")
+    row = dict(_RANGE, kind="age_at_onset", unit="years", value_low="20", value_high="40")
+    _write(spec / _C, [row])
+    valid = validate_spec(spec)
+    first = compile_module(spec, tmp_path / "out")
+    assert valid.valid and first.success, first.errors
+    back = reverse_module(tmp_path / "out", tmp_path / "back")
+    with (back / _C).open() as stream:
+        (returned,) = csv.DictReader(stream)
+    assert returned["value"] == returned["statistic"] == ""
+    for field in ("value_low", "value_high", "unit", "interval"):
+        assert returned[field] == row[field]
+    second = compile_module(back, tmp_path / "second")
+    assert second.success, second.errors
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+    assert content_signature(back) == content_signature(spec)
+
+
+@pytest.mark.parametrize(
+    "example",
+    [
+        "htt_repeat_expansion",
+        "metaprs_cad",
+        "hla_alleles",
+        "pgx_slco1b1_simvastatin",
+        "rs334_dosage",
+        "hirisplex",
+    ],
+)
+def test_no_category_check_without_a_category_table(tmp_path: Path, example: str) -> None:
+    spec = shutil.copytree(
+        Path(__file__).resolve().parents[2] / "reference_examples" / example, tmp_path / "spec"
+    )
+    _write(spec / _H, [_POINT])
+    _write(spec / _C, [_RATE])
+    valid = validate_spec(spec)
+    result = compile_module(spec, tmp_path / "out")
+    assert valid.valid and result.success, result.errors
+    assert not any("unused category" in w for w in valid.warnings)
+    assert "trait_category_unused" not in result.manifest.compilation.warnings_summary
+    _write(spec / _C, [_FAKE])
+    assert "condition_source_missing" in validate_spec(spec).errors_summary
+
+
+def test_category_table_with_no_section_names_still_warns(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec")
+    variants = spec / "variants.csv"
+    variants.write_text(variants.read_text().replace(",lipids", ","))
+    _write(spec / _H, [_POINT])
+    result = compile_module(spec, tmp_path / "out")
+    assert result.success, result.errors
+    assert "trait_category_unused" in result.manifest.compilation.warnings_summary
+
+
+@pytest.mark.parametrize(
+    ("name", "row", "fields"),
+    [
+        (_H, _POINT, ("low", "high")),
+        (_C, dict(_RATE, interval="middle_half"), ("value", "value_low", "value_high", "age_min", "age_max")),
+    ],
+)
+def test_negative_zero_round_trips_as_zero(
+    tmp_path: Path, name: str, row: dict[str, str], fields: tuple[str, ...]
+) -> None:
+    spec = _spec(tmp_path / "spec")
+    _write(spec / name, [{**row, **dict.fromkeys(fields, "-0.0")}])
+    first = compile_module(spec, tmp_path / "out")
+    assert first.success, first.errors
+    back = reverse_module(tmp_path / "out", tmp_path / "back")
+    second = compile_module(back, tmp_path / "second")
+    assert second.success, second.errors
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+    assert content_signature(back) == content_signature(spec)
+    stored = pl.read_parquet(tmp_path / "out" / Path(name).with_suffix(".parquet"))
+    assert {field: str(stored[field][0]) for field in fields} == dict.fromkeys(fields, "0.0")

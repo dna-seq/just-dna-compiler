@@ -19,6 +19,7 @@ item in its hundred, under the status or round heading it had in the single file
 - [items 500–599](RM_TOC_500_599.md)
 - [items 600–699](RM_TOC_600_699.md)
 - [items 700–799](RM_TOC_700_799.md)
+- [items 800–899](RM_TOC_800_899.md)
 
 **Add an entry whenever you add an item, on the page for its hundred.** A new item goes under that
 page's *⏳ Open, no release decided* heading until its release is decided. A new hundred opens its

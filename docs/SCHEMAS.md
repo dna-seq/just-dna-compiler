@@ -67,7 +67,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `trait_facts` | `HeritabilityRow` and `ConditionFactRow`, cited claims about a report section (0.16) |
-| `ancestry_panel` | One ancestry reference panel per module, with group frequencies, PCA data or both (0.16, RM761 and RM762). | `base`, `findings`, `spec`, `spelling`, `vocab` |
+| `ancestry_panel` | One ancestry reference panel per module, with group frequencies, PCA data or both (0.16, RM761 and RM762). | `base`, `findings`, `keys`, `spec`, `spelling`, `vocab` |
 | `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature; `override_rows` reads them from `model_terms.parquet` (0.16, RM746); `term_locus` is the key an override addresses a term by (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
@@ -197,6 +197,9 @@ the file, with one pipe-separated member per group in increasing `population_ind
   An empty member is unknown. In a three-group panel, `|0.5|` has just one known member and `||` has none.
   A row with every list cell empty states neither shape and is refused.
 
+In both markers and loadings, spell `ref` and `alt` as nonempty sequences of A, C, G and T.
+They must differ after case folding. Insertions and deletions can use as many bases as needed.
+
 Number the groups from one without gaps. Give each a unique `population` token as in `frequencies.csv`
 and keep the original spelling in `source_label`. Leave `ancestry` empty if no member of
 `VALID_SUPERPOPULATIONS` fits. Keep the source’s broader label verbatim in the optional `source_group`,
@@ -221,6 +224,9 @@ or markers. Either half can use `ancestry_parameters.csv`. Groups require marker
   IDs retain their spelling after the usual cell trim. Uniqueness ignores case and collapses whitespace
   runs as for other text keys. Each vector entry times its axis's singular value gives the person's
   position on that axis.
+- Multiply the coordinate of the genome being placed on each axis by that axis's `correction`.
+  Never apply it to a group's centroid or a reference person's position. It is independent of
+  `singular_value`. An empty cell means no correction is published, so leave the coordinate unchanged.
 - With people present, `loadings` and `axis_values` are the two factors of one decomposition. On every axis the
   squares sum to 1 over all sites, and to 1 over all people. A panel off by more than 1e-6 is refused, since a table that lost
   rows or was scaled otherwise places people wrongly with no error. Loadings without people are not held to it.
@@ -229,31 +235,54 @@ or markers. Either half can use `ancestry_parameters.csv`. Groups require marker
 
 Both tables are optional companions to a module. A row needs a `category` and a `status`.
 Leave `trait` empty when the section itself names what was measured. A missing row says nothing.
-Only `estimated` carries a figure, including a measured zero. A row without a figure may still cite
-a paper. Both use `CitationPair`, including `pmid=NONE` with a DOI for work outside PubMed.
+Both tables use `CitationPair`, including `pmid=NONE` with a DOI for work outside PubMed.
+A row without a figure may still cite a paper.
+
+- **Status.** Use `estimated` for a reported figure, including a measured zero. Otherwise say why
+  the figure is absent. With `not_estimated` nobody has published an estimate. With `not_applicable`
+  the measure does not apply to the group. Use `unknown` when a search left the reason unclear.
+  Only a condition fact can be `withheld`, meaning the source hid a small count.
+- **Limits.** For a single figure, `at_most` gives an upper bound and `at_least` a lower bound.
+  Leave `bound` empty for a point or a range.
 
 **Heritability** has key `(category, trait, population, kind, pmid, doi)`. A figure needs its
 kind and citation. Give both ends of a share between zero and one, in ascending order.
-Repeat a single figure in both cells and set `bound` only if the paper gives a limit.
-A share of the heritable part has a different denominator from a share of total variation.
-Keep the one-region estimate separate too. Suppression of small counts (`withheld`) has no
-meaning here.
+Repeat a single figure in both cells. Keep these kinds apart when comparing estimates.
+
+- **Variation between people.** `twin_or_family` gives the share estimated from twins or families.
+  `common_variants` gives the share explained by common variants.
+- **Denominator and scope.** `share_of_heritable` takes a share of the inherited part alone.
+  `one_region` covers a single stretch of the genome.
 
 **Condition facts** have key `(category, trait, population, kind, statistic, sex, age_min, age_max,
-source, dataset, endpoint, pmid, doi)`. Each row needs a kind. State `trait_match` whenever
-you name a source trait. The optional ontology IDs describe the section even when the source
-counts a broader condition. An empty sex means no split by sex. The optional age limits are in
-years and may be open at either end. Lifetime incidence uses `cumulative_incidence` with an open end.
+source, dataset, endpoint, pmid, doi)`. Each row needs a kind. A figure or a withheld count needs
+a citation or a named source. An empty sex means no split by sex. The optional age limits are in
+years and may be open at either end.
 
-Three prevalences count different people and are never added or compared: `prevalence` (have it now), `period_prevalence` (on record
-within a stated period, which the author names in `population`) and `ever_had` (RM773).
+- **Trait match.** Compare the source condition with the section. Use `same` for the same condition
+  and `close` for a near match. The source may be `broader` (any dementia beside Alzheimer's disease)
+  or `narrower` (the reverse). State `trait_match` with `trait`. Only `same` can stand without it.
+  Ontology IDs always describe the section.
+- **Frequency.** The three prevalences count different people and are never added or compared (RM773).
+  `prevalence` counts those who have the condition now, `period_prevalence` those with it on record
+  during the period named in `population`, and `ever_had` those who have ever had it.
+  `cumulative_incidence` counts those who develop it between two ages. Leave the upper end open
+  for lifetime incidence.
+- **Age.** The three ages in `trait_facts.CONDITION_AGE_KINDS` distinguish the first entry in the
+  source's records (`age_at_first_record`), the diagnosis (`age_at_diagnosis`) and the beginning
+  of the condition (`age_at_onset`). For an age with a `value`, state the `statistic` the source
+  reports, `median` for the middle age or `mean` for the average age. It is optional on an age row
+  without a `value` and refused for every other kind.
+- **Units.** Ages alone use `years`. Keep a share on the source scale, up to a full share.
+  `percent` is per 100, `per_1000` per 1,000, `per_10000` per 10,000 and `per_100000` per 100,000.
+- **Intervals.** A limit takes just `value`. An interval takes both ends and their meaning.
+  The `middle_half` contains half the people. `confidence_95` gives a 95% confidence interval
+  for the estimate. Both need a central value. Use `reported_range` when the source gives two
+  ends without further explanation. Only this range can omit `value`. Its ends still need a unit
+  and a citation or source. With a central value, `value_low <= value <= value_high`.
 
-A figure needs a citation or a named source. Give a statistic exactly for ages at first record,
-diagnosis or onset (`trait_facts.CONDITION_AGE_KINDS`), and report those figures in years. Shares keep the scale the source prints
-(`percent`, `per_1000`, `per_10000`, `per_100000`), each up to a full share. A limit takes just `value`. An interval needs
-both ends and its meaning, with `value_low <= value <= value_high`. Only a `reported_range`, two ends the source gives
-with no more said, may leave `value` empty; its ends still need a unit and a citation or source. The middle half of a population describes spread,
-whereas a confidence interval describes uncertainty in an estimate.
+Both tables store `-0.0` as zero before hashing and writing the parquet, so reversing a zero
+leaves the digest and `content_signature` unchanged on recompilation.
 
 ## Conventions (the idioms every model obeys)
 
@@ -419,7 +448,7 @@ whereas a confidence interval describes uncertainty in an estimate.
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
   | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
   | `VALID_WARNING_CODES` | 121 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 92 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_ERROR_CODES` | 93 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -775,6 +804,12 @@ beyond its key (`REQUIRED_ANY_OF` spells that as six groups: the variant, and on
 start range or the length range). **Warned** (`sv_extent_describes_nothing`, both modes): an extent whose allele no
 `variants.csv` or `haplotypes.csv` row carries at that variant. Copy-number rows have no site to
 describe (RM65).
+
+In `sv_extents.parquet`, `variant_key`, `variant_chrom` and `variant_start` come from the matching
+`variants.csv` rows alone. Only when none matches does the compiler use the matching `haplotypes.csv`
+rows. Distinct keys or positions within the chosen table leave all three cells null, as does no match.
+An unplaced rsID can supply the key alone. Join a haplotype by the two coordinates and its case-folded
+`allele`, never by `variant_key`.
 
 ## Row models — key fields
 

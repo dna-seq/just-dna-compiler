@@ -3296,6 +3296,13 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** `statistic` is required when an age kind has a `value`, optional on an age row without one, refused on every other kind. The field's description, SCHEMAS.md and TABLES.md say so. A test over `CONDITION_AGE_KINDS` × every status × (a `value`, a range only), and the round trip of a range-only age row.
 
+**Built (2026-12-30, on the `0.16` branch).** The row model asks for `statistic` only with an age's `value`.
+An age range or absence may still name one. Other kinds still refuse it. Tests cross all
+age kinds and statuses with a value, a range alone and an absence, and round-trip an onset
+range without a statistic. Neither the key nor the columns changed.
+
+**Residuals** none
+
 ## RM776 — a spec keeping its own `heritability.csv` or `condition_facts.csv` is refused by 0.16, and the upgrade note does not say so
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, traits T2; placed by the pm, 2026-12-30: blocks the cut, documentation only) · **Owner** docs (INTEGRATION_0_16, COMPILER.md) + a guard test · *related* RM648, RM763, RM678, S260
@@ -3306,6 +3313,13 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** The note's entry (rename your own file, or convert it to the 0.16 columns), the line on the old compiler, another example name in COMPILER.md, and a test that every CSV name in the table registries that v0.15.0's registries lack is named in the note, as `test_old_reader_breaks.py` does for closed members.
 
+**Built (2026-12-30, on the `0.16` branch).** The behaviour changes name all eight files, the migration and
+what a 0.15 compiler leaves out. The compiler reference uses an unclaimed name. A test
+compares the compiler's known CSV names with the same registry at `v0.15.0` and checks the
+difference against that section. No compiler behaviour changed.
+
+**Residuals** none
+
 ## RM777 — `condition_facts.csv` accepts `trait_match` beside an empty `trait`, and `withheld` with no source to name
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, traits T3.1 and T3.2; placed by the pm, 2026-12-30: before the cut) · **Owner** format (`trait_facts.ConditionFactRow`) · *related* RM763
@@ -3314,7 +3328,11 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** (1) Refuse `close`, `broader` and `narrower` beside an empty `trait`. `same` stays legal: it is redundant and true, and a refusal could not be withdrawn later; so not a mutual pair. (2) Refuse `withheld` without a source or a citation. Tests for each arm, `same` included.
 
-**Residuals.** A `period_prevalence` with no `population` loses its period silently; a warning, placed in 0.17 as its own item.
+**Built (2026-12-30, on the `0.16` branch).** An unnamed trait allows only `same` or no match. A withheld
+count needs a named source or a citation. Tests cover the accepted and refused combinations.
+The pair remains one-way and the period check stays separate.
+
+**Residuals** to file: warn when `period_prevalence` has no `population` to carry the period (0.17).
 
 ## RM778 — `trait_category_unused` fires on a module where no table has a `category` column, and its advice cannot be followed
 
@@ -3323,6 +3341,13 @@ without re-derivation. The build did not measure how many real misses this settl
 **What happens.** Only `VariantRow` and `DiplotypeRow` declare `category`. A prediction model, a repeat, an HLA or a drug-response module can never use a section name, yet a `heritability.csv` or `condition_facts.csv` row in it draws `trait_category_unused` and is told to check the spelling against the module's annotation rows. Run by the reviewer: one heritability row added to `htt_repeat_expansion`, `metaprs_cad`, `hla_alleles`, `pgx_slco1b1_simvastatin`, `rs334_dosage` and `hirisplex`; all six compile and all six warn. Heritability beside a polygenic score is an obvious use.
 
 **Repair, as placed.** Withhold the check when the module carries no table whose model declares `category`; derive that from the models, not from a list of names. No surface moves. A test over a module of each shape, and one where the check still fires.
+
+**Built (2026-12-30, on the `0.16` branch).** The preflight withholds the category warning when no surviving
+annotation row belongs to a model with `category`. Tests cover all six reported modules
+and a table with empty section names that still warns. Source checks still run.
+No warning code or message changed.
+
+**Residuals** none
 
 ## RM779 — a negative zero in the trait tables' float columns does not survive the round trip
 
@@ -3334,7 +3359,12 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** `canonical_double` on the seven columns, with a round-trip test stating `-0.0` in each.
 
-**Residuals.** `weight` in `variants.csv` has the same defect since before 0.16, and other plain float columns were not walked; a registry walk asserting every authored float field folds `-0.0`, placed in 0.17 as its own item.
+**Built (2026-12-30, on the `0.16` branch).** The two shares, the condition value and its two ends, and both
+age limits pass through `canonical_double`. Tests state `-0.0` in all seven cells and
+compare the stored zeros, digest and content signature across the round trip.
+No other model changed.
+
+**Residuals** to file: walk every authored float field for signed-zero round trips and address the known `variants.csv` `weight` failure (0.17).
 
 ## RM780 — several closed members of the trait tables are defined only in the proposal
 
@@ -3343,6 +3373,12 @@ without re-derivation. The build did not measure how many real misses this settl
 **What happens.** `not_estimated` against `unknown` in `VALID_TRAIT_STATUSES`, and `close` in `VALID_TRAIT_MATCHES`, have no definition in SCHEMAS.md, TABLES.md or the field descriptions `describe` prints; PROPOSAL_0_16 § 8 is the only place that says what they mean. A member's meaning is contract at the release, and a proposal is a closed record nobody maintains.
 
 **Repair, as placed.** Each member of `VALID_TRAIT_STATUSES`, `VALID_TRAIT_BOUNDS`, `VALID_TRAIT_MATCHES`, `VALID_HERITABILITY_KINDS` and the four `VALID_CONDITION_*` sets is defined in SCHEMAS.md and in its field's description, grouped by axis rather than as a flat list, and TABLES.md's two sections say which cells a person decides. Taken from the proposal's wording as corrected.
+
+**Built (2026-12-30, on the `0.16` branch).** The field descriptions and schema reference explain the eight
+vocabularies by axis. The table pages describe the curator's choices. A test walks the
+field bindings against both references. No vocabulary or validation rule changed here.
+
+**Residuals** none
 
 ## RM781 — an ancestry panel site accepts an `alt` no panel can mean, a symbolic allele or the reference allele itself, in both modes and with no finding
 
@@ -3354,6 +3390,13 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** In both site tables `ref` and `alt` are plain bases, and they differ once both are in their key form; anything else is refused in both modes. The rule says what is allowed, so a symbolic type added to the grammar later is refused too. Insertions and deletions spelled in bases stay legal. One new error code, `ancestry_site_allele`: the reviewer proposed reusing `ancestry_marker_shape`, which has another remedy (give counts or frequencies).
 
+**Built (2026-12-30, on the `0.16` branch).** The shared site model checks each declared allele
+in key form and refuses symbolic or identical alleles as `ancestry_site_allele`. Validation and
+compilation group affected lines once per table in both modes. The shared allele grammar and the
+spelling written back by reverse are unchanged.
+
+**Residuals** none
+
 ## RM782 — `ancestry_axes.correction` does not say what a reader does with it
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, ancestry B; placed by the pm, 2026-12-30: blocks the cut, text only) · **Owner** docs (SCHEMAS.md, CONSUMING.md) + format (`ancestry_panel`, the field description) · *related* RM762
@@ -3363,6 +3406,12 @@ without re-derivation. The build did not measure how many real misses this settl
 **Why it holds the cut.** The column is new in 0.16 and permanent, and the meaning readers guess during the 0.16 line would be as hard to change as the column.
 
 **Repair, as placed.** Text only; the column stays. A reader multiplies the coordinate of the genome being placed, on that axis, by `correction`. It is never applied to a group's centroid or to a reference person's position, and it has nothing to do with `singular_value`, which turns a person's `axis_values` into a position. Empty means none is published, so nothing is multiplied. The pm read the convention from the column's one reader, just-vcf's port of Privé's method (`ancestry/prive.py`, `_solve`, at c1c290d); of the panels in hand only Privé's has a correction, sixteen numbers from 1 to 1.443. The rule goes into the field description, SCHEMAS.md and CONSUMING.md.
+
+**Built (2026-12-30, on the `0.16` branch).** The field description, schema reference and reader
+guide now say which coordinate to multiply, which positions to leave alone and what an empty cell
+means. The column remains an optional positive float. No calculation was added to the compiler.
+
+**Residuals** none
 
 ## RM783 — one `judged_coordinate` is bound to the ALT list of whichever row came first, so another row of the same rsID reads as never judged and `strict` refuses it
 
@@ -3409,6 +3458,14 @@ None of them raises an `sv_` warning. CONSUMING.md tells a reader to skip a null
 
 **Documented, not changed.** Two extent rows for one haplotype allele, one by rsID and one by position, compiled in 0.15.3 with `sv_extent_describes_nothing` and are refused now as `duplicate_row_key`. They state two tolerances for one allele, so the refusal stays and INTEGRATION_0_16 names it.
 
+**Built (2026-12-30, on the `0.16` branch).** `sv_extent_frame` uses the matching variants alone
+and falls back to haplotypes only if none matches. The guard compares all six pairs of key spellings
+and a separate placement of the same rsID against the variant-only compile, then reverses and
+recompiles each. The reader guides give the haplotype join. The duplicate refusal is unchanged
+and documented in the upgrade note.
+
+**Residuals** none
+
 ## RM785 — a mirrored multi-ALT locus is split before it is asked whether it hosts the genotype, so an allele the genotype names is dropped with no finding
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, species S3; placed by the pm, 2026-12-30: blocks the cut) · **Owner** enricher (`enrich.orchestration`) + compiler (`resolution._settle_mirrored_spellings`) · *related* RM674, RM270, RM449
@@ -3438,6 +3495,13 @@ The homozygous genotype `AGGAGTCGGAGTC/AGGAGTCGGAGTC` was already wrong in 0.15.
 
 **Repair, as placed.** `other_assembly` is counted only when no locus survives; the other causes stay as they are.
 
+**Built (2026-12-30, on the `0.16` branch).** `_withheld_reasons` counts `other_assembly` only
+when the species client returns no locus on the module's assembly. Tests cover the result and log
+with and without a surviving locus, including a placement beside failed reference checks. The
+other reasons and the resolution rows are unchanged.
+
+**Residuals** none
+
 ## RM787 — an image in PMC's store is left out as an inline figure on its extension alone, so a search that skipped a supplement counts as complete
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, literature L1; placed by the pm, 2026-12-30: blocks the cut) · **Owner** enricher (`literature._store_supplements`, `literature._jats_article`) · *related* RM767
@@ -3458,6 +3522,10 @@ In the first three rows an authored quote is recorded as absent from an article 
 
 **Repair, as placed.** As the reviewer proposed. An image is left out only when the JATS body names it as a figure (a `graphic` or `inline-graphic` href outside the supplement elements, compared with and without its extension), and every other image is recorded as unread. With no JATS body every image is then unread. `_jats_article` also reads `inline-supplementary-material`. The guard: every key of a listing is searched, unread, the article's own file, or a figure the JATS names. No public surface moves. It leaves more misses open on articles whose body came from BioC, which the pm calls the honest answer.
 
+**Built (2026-12-30, on the `0.16` branch).** The store excludes only images named by JATS graphics outside either kind of supplement. It accepts figure links with or without the extension and reads inline supplement links. Every other image stays unread, all of them for a BioC body. The listing test accounts for each key. No image reader or public API was added.
+
+**Residuals** none.
+
 ## RM788 — a directory entry in a `.tgz` supplement counts as an unread file, so an archive packed from a folder can never complete a search
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (review round 1, literature L3; placed by the pm, 2026-12-30: before the cut) · **Owner** enricher (`literature._archive`) · *related* RM774
@@ -3465,6 +3533,10 @@ In the first three rows an authored quote is recorded as absent from an article 
 **What happens.** `_archive` passes a tar's directory entry to `_accept` as not regular, which records `not a regular file`, so the article's search stays incomplete. `_zip_members` skips an entry ending in `/`. Run by the reviewer on one folder packed both ways: the archive made with `tar czf s.tgz x/` ends as `quote_source=fulltext` with nothing checked and `not a regular file` naming the folder; the ZIP ends as `quote_source=supplement`, checked, with nothing unread. The miss is withheld rather than wrong, but it defeats RM774 for any archive made that way. How many real `.tgz` supplements hold a directory entry is unmeasured.
 
 **Repair, as placed.** Into 0.16, which introduced it: one line, and without it a folder packed the usual way never completes a search. A directory entry is skipped before `_accept` (`if entry.isdir(): continue`), and `DIRTYPE` comes out of `test_packed_tar_special_files`, which pins the present behaviour.
+
+**Built (2026-12-30, on the `0.16` branch).** A tar directory skips the regular-file check. The same folder now settles a miss packed as a tar or a ZIP. Links, devices and sparse entries still leave gaps. No archive limit changed.
+
+**Residuals** none.
 
 ## RM789 — a worksheet whose `<dimension>` is too small loses every cell outside it, and the search counts as complete
 
@@ -3476,7 +3548,9 @@ The opposite tag is a cost. A `<dimension>` of `A1:XFD<n>` makes openpyxl build 
 
 **Repair, as placed.** `reset_dimensions()` on each sheet of both views of the workbook. It is one call, the result it corrects is a wrong absence, and it removes the wide sheet too. The reviewer tried it and the lost cells come back. A test for each of the two tags.
 
-**Residuals.** The parts of a workbook and a PDF the readers do not name as unread, and a reading budget for an article, are placed in 0.17 as their own items.
+**Built (2026-12-30, on the `0.16` branch).** Both workbook views reset every worksheet's dimensions before reading. Tests recover a quote beyond A1 and measure the widths of rows from both views when the range extends to XFD. This changes cell reading only. The remaining workbook and PDF gaps and the article budgets stay with 0.17.
+
+**Residuals** to file: report unread workbook cell comments · report unread workbook text boxes, images, charts and embedded files · report unread PDF attachments · give each article one reading budget and one download deadline
 
 ## RM790 — on Python 3.14 reading a PDF runs an unguarded host script again, and no document says the script needs the `__main__` guard
 
@@ -3485,6 +3559,10 @@ The opposite tag is a cost. A `<dimension>` of `A1:XFD<n>` makes openpyxl build 
 **What happens.** `_bounded` runs a parser in a child process by the platform's default start method, which on Linux is `forkserver` from Python 3.14. That imports the caller's main module again in the child. A script that calls the pass with no `if __name__ == "__main__":` guard therefore runs again from its first line, side effects included, and the time it takes is charged to the 60 s startup allowance. Run by the reviewer with such a script: under 0.16 its top level runs twice, and the child's copy reports the PDF as an unreadable file before the caller's own, correct, answer; with 0.15.3's module it runs once. Regexes already did this in 0.15.3; RM767 extends it to every PDF, which 0.15.3 read in-process. The documents the reviewer searched do not mention the guard.
 
 **Repair, as placed.** Text only. INTEGRATION_0_16 and ENRICHER.md say that a script calling the pass needs the `__main__` guard. INTEGRATION_0_16 also says that the cap of 200 files covers loose files: it mentions archives only, while 250 loose files in Europe PMC's ZIP stay open where 0.15.3 had no such cap.
+
+**Built (2026-12-30, on the `0.16` branch).** Both references give the script guard, explain the child process and count loose files in Europe PMC's ZIP toward the cap. They record the workbook and attachment gaps filed for 0.17 and distinguish the permanent limit on tables printed as images on pages with text. No process, cap or gap reporting changed here.
+
+**Residuals** none.
 
 ## RM791 — a `period_prevalence` row with no `population` loses its period, and nothing says so
 
@@ -3557,6 +3635,58 @@ The opposite tag is a cost. A `<dimension>` of `A1:XFD<n>` makes openpyxl build 
 **What happens.** `override_rows` accepts `authored_ident` only as a `Sequence`. A pandas-style reader supplies an array, which would raise "has no authored_ident, so its authored alleles are unknown". The failure is loud and its reason is wrong: the cell is there, in a type the function does not take. Found by the reviewer by reading the code, not by a run (no numpy in the environment). Polars works, run on `metaprs_cad_override`.
 
 **Proposed.** An `authored_ident` given as an array is not reported as missing. The report proposes no repair and the placement names only the class, so whether the array is read as the list it holds, or refused with its real reason, is settled when the item is built.
+
+## RM800 — the workbook and PDF readers leave out comments, drawings, images and attached files without naming them as unread
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L2.2 to L2.4; placed by the pm, 2026-12-30: a known issue of 0.16) · **Owner** enricher (`literature._supplement_text`, `literature._pdf_text`) · *related* RM767, RM770
+
+**What happens.** A reader that takes only part of a file should name the rest as a gap, or a search that missed a quote counts as complete. `_docx_text` does. The workbook reader says nothing about cell comments, or about text boxes and images (`xl/drawings/`, `xl/media/`), and the PDF reader says nothing about files attached to the PDF. Run by the reviewer with the quote in the part named: a workbook with a cell comment, one with a text box and an image, and a PDF with an attached file each end as `quote_source=supplement`, found 0 of 1, checked 1, nothing unread. It is already in 0.15.3.
+
+It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the files of 50 of the 51 cited articles RM767 was measured on: one workbook holds an image and one a chart, none has comments or text in a drawing, and no PDF has an attached file.
+
+**Proposed.** Name as a gap `xl/comments*`, `xl/threadedComments/`, `xl/drawings/` parts holding text, `xl/media/`, `xl/charts/`, `xl/embeddings/`, and a PDF's attachments. One parametrized test over `_READABLE_FILES`, each type with a part its reader does not read. INTEGRATION_0_16 § 3 carries it as a known issue until then.
+
+**Not a gap, by the pm's ruling.** A PDF page with both text and an image: 52 of the 87 PDFs have one in their first 60 pages, so most searches would stay open over logos and figures. That a table printed as an image is not read is a documented limit.
+
+## RM801 — reading an article's supplements has no time budget outside packed PDFs, and each file from PMC's store has its own download clock
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L4 without its wide sheet; placed by the pm, 2026-12-30) · **Owner** enricher (`literature`) · *related* RM767, RM670
+
+**What happens.** Only packed PDFs have a reading limit per article, so a large file is slow and never wrong. Measured by the reviewer at nice 18 on a busy host: a workbook of 250,000 rows by 10 columns (6.3 MB, 88 MB unpacked, inside the default allowance) took 241 s, and a Word file of 15 million empty paragraphs (131 kB, 90 MB unpacked) took 171 s. Each object in PMC's store has its own `supplement_seconds`, with no cap on the number of objects and no stop after the first timeout: with a 0.3 s limit and six slow files the article took 2.9 s, and at the default each hung file costs 300 s. 0.15.3 made one archive request per article. A loose PDF from the store also gets its own 60 s of startup and 60 s of reading. Workbook parsing without a limit is already in 0.15.3; the Word reader and the per-object clock are new in 0.16.
+
+**Proposed.** One reading budget and one download deadline an article, on every route, with every parser run through `_bounded` as PDFs are. The sheet with a wide `<dimension>`, the same class's other case, is removed in 0.16 by `reset_dimensions()`.
+
+## RM802 — the supplement allowance counts unpacked bytes, not the memory used to read them
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L5; placed by the pm, 2026-12-30) · **Owner** enricher (`literature._safe_xml`, `literature._checked_workbook`, `literature._member`) · *related* RM770, RM670, RM767
+
+**What happens.** Two mechanisms, and no run crashed. (1) `_safe_xml` builds a full element tree to refuse a document type declaration, and `_checked_workbook` discards it. Measured by the reviewer: a 6.3 MB workbook peaked at 1,739 MB, against 488 MB with that check stubbed out; an 83 kB workbook with one 80 MB part peaked at 2,044 MB, and a 131 kB Word file at 1,722 MB. This one is new in 0.16. (2) On some supported Python patch releases `zipfile` unpacks a bzip2 block with no output bound, whatever size the entry declares. A 414-byte ZIP declaring 100 bytes, under a 1,000,000-byte allowance, took the reader from 126 to 882 MB on 3.14.4 and spent 514 bytes of the allowance. 3.13.5 does the same in a standard-library probe; 3.13.16 and 3.14.8 do not. It is already in 0.15.3 for Europe PMC's ZIP and `.xlsx`, and now reaches publisher ZIPs and `.docx`.
+
+**Proposed.** A document type check that builds no tree, and one helper that opens an archive's member, used by `_member`, `_docx_text` and `_checked_workbook`. The reviewer proposes that the helper refuse any method but stored and deflate.
+
+## RM803 — falling back to Europe PMC searches and charges the files already read from PMC's store a second time
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L7; placed by the pm, 2026-12-30) · **Owner** enricher (`literature`) · *related* RM767
+
+**What happens.** If one name the JATS gives is missing from PMC's store, or one object fails, the whole ZIP from Europe PMC is read, including the files already searched, and they are charged to the allowance and to the 200-file cap again. Run by the reviewer: `a.txt` (0.6 MB) is in both routes under a 1 MB allowance, and the one file the fallback was for ends as `'size cap': ['lost.txt']`. The answer is withheld, not wrong. It is new in 0.16.
+
+**Proposed.** After a finished listing, read from the ZIP only the names still missing or failed.
+
+## RM804 — an archive member's name is printed whole in the coverage sentence, whatever its length
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L8; placed by the pm, 2026-12-30) · **Owner** enricher (`literature._display_name`) · *related* RM767, RM774
+
+**What happens.** Run by the reviewer: a 5,023-byte `.tgz` holding one file with a 5 MB name gave a coverage sentence of 5,000,348 characters, which the pass logs. It is new in 0.16.
+
+**Proposed.** `_display_name` shortens a long name.
+
+## RM805 — `heritability.csv` cannot say whether its range is a confidence interval or a spread across studies
+
+**Severity** low · **Status** open — **a minor, decided: 0.18** (review round 1, traits T7.1; placed by the pm, 2026-12-30: a feature, legal later) · **Owner** format (`trait_facts.HeritabilityRow`) · *related* RM648, RM763
+
+**What happens.** `low` and `high` may be a confidence interval or a spread across studies, and nothing on the row says which. A point estimate published with its interval has to drop one of them. `condition_facts.csv` has `interval` for this reason. Reported by the reviewer, who notes that rows written before the column exists will stay ambiguous.
+
+**Proposed.** An optional column saying what the range is. A new optional column is minor-legal, so 0.16 does not need it.
 
 # Not format scope
 

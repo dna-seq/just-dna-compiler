@@ -869,7 +869,7 @@ are not unknown: they travel.)
 **What stays behind is named, once, as information** (RM678, 0.14.1). `validate` prints the notices from
 `ValidationResult.info`, and `compile` sends the same file notices to the `just_dna_compiler.compiler` logger
 at INFO. Unknown files share one line,
-`Files not carried into the artifact and not uploaded (N): heritability.csv, notes.md`. Every such
+`Files not carried into the artifact and not uploaded (N): calculations.csv, notes.md`. Every such
 file directly in the spec root or `derived/` is listed, sorted, relative to the spec root; hidden
 files (`.gitignore`, `.DS_Store`) are left out, and a file in a subdirectory is not looked at. The
 names come from the same derived sets the compiler reads by, so a table kind it reads cannot be listed,
@@ -2083,8 +2083,10 @@ and every authored column. Reverse writes both CSVs at the spec root. Nulls surv
 cells. The caption and note can qualify the claim and both contribute to `content_signature`.
 
 The preflight checks categories against surviving annotation rows whose models declare
-`category`. Case and spacing differences compare equal. A repeated condition key is a duplicate
-even across units. Keep the figure in one source unit. A source name joins to the annotation
+`category`. Without such a table it withholds `trait_category_unused`. A table with that column
+but no section names still allows the check. Case and spacing differences compare equal.
+A repeated condition key is a duplicate even across units. Keep the figure in one source unit.
+A source name joins to the annotation
 layer of `licensing.csv` (also read as `sources.csv`), including under `derived/`. This is the
 layer the licence gate checks for authored content. State each release on the figure when
 one source supplies several releases. The licence row can leave its release empty.
@@ -2113,8 +2115,10 @@ on `(rsid, chrom, start, allele)` through `_TABLE_DUPE_KEYS` with every cell can
   it on the deprecated `ensembl_cache` path, where only the compile sees the resolved rows.
 - **`sv_extent_checks.sv_extent_frame` writes `sv_extents.parquet`**: every authored cell as the row model stores it (a `chrom` spelled `chrM`
   is `MT`, as on every table with a `ChromCell`), in authored order, then `variant_key`, `variant_chrom` and `variant_start` from
-  the matching rows in either table. Multiple definitions can agree on one key and place. No match,
-  distinct keys or distinct places leave all three empty. An unplaced rsID can supply just the key. `reverse` writes the authored columns back through the
+  matching `variants.csv` rows alone, even if a haplotype places the rsID elsewhere. Only when no variant
+  matches does it use matching haplotypes (RM784). Multiple definitions can agree on one key and place.
+  No match, distinct keys or distinct places within the selected table leave all three empty.
+  An unplaced rsID can supply just the key. `reverse` writes the authored columns back through the
   generic writer, so the three fall away and the recompile derives them again.
 - **Matching a sample's call is the consumer's**, through `just_dna_format.sv_extents.sv_call_verdict`. The
   compiler reads no sample and applies no rule.
@@ -3397,6 +3401,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `ancestry_index_gap` | group or axis indices skip a position | Number each index consecutively from one. | `ancestry_checks.py:_check_ancestry_panel` |
 | `ancestry_population_repeated` | two groups share a population token | Give each group a distinct token. | `ancestry_checks.py:_check_ancestry_panel` |
 | `ancestry_repeated_position` | a position occurs more than once | Keep one alternate per position so an absence counts once. | `ancestry_checks.py:_site_errors` |
+| `ancestry_site_allele` | a marker or loading has a symbolic allele or its alleles match after case folding | Spell `ref` and `alt` as different sequences of A, C, G and T, including for insertions and deletions. | `ancestry_panel.py:_PanelSite._site_alleles` |
 | `ancestry_marker_shape` | a marker has neither complete shape or has both | Give both count lists or only the frequency list. | `ancestry_panel.py:AncestryMarkerRow._shape` |
 | `ancestry_mixed_shapes` | some sites give counts and others give frequencies | Use one shape throughout. | `ancestry_checks.py:_check_ancestry_panel` |
 | `ancestry_list_length` | a list does not match its index or its paired list | Keep a member for every group, including unknowns, or a number for every axis. | `ancestry_panel.py:AncestryMarkerRow._shape`, `ancestry_checks.py:_length_errors` |

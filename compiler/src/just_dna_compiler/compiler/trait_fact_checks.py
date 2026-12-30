@@ -32,7 +32,9 @@ def _check_trait_facts(
     warnings: list[str] = []
     if not any(facts.values()):
         return errors, warnings
-    if _CATEGORY_TABLES.isdisjoint(unreadable):
+    # The loader supplies empty lists even for absent tables. A surviving row is
+    # enough to check its table, even when every category cell is empty.
+    if _CATEGORY_TABLES.isdisjoint(unreadable) and any(annotations.get(name) for name in _CATEGORY_TABLES):
         used = {
             key_text(category)
             for name in _CATEGORY_TABLES

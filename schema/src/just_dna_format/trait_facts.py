@@ -2,9 +2,9 @@
 
 from typing import ClassVar, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 
-from just_dna_format.base import AuthoredModel, Companion, both_or_neither, since, vocabulary
+from just_dna_format.base import AuthoredModel, Companion, _stated, both_or_neither, since, vocabulary
 from just_dna_format.meta import VALID_SEXES
 from just_dna_format.spec import CitationPair, validate_pmid_cell
 from just_dna_format.vocab import (
@@ -16,6 +16,7 @@ from just_dna_format.vocab import (
     VALID_TRAIT_BOUNDS,
     VALID_TRAIT_MATCHES,
     VALID_TRAIT_STATUSES,
+    canonical_double,
     check_vocab,
 )
 
@@ -36,12 +37,20 @@ class _TraitFact(CitationPair, AuthoredModel):
     )
     status: str = Field(
         json_schema_extra={**since("0.16.0"), **vocabulary("trait_status", VALID_TRAIT_STATUSES)},
-        description="Estimated for a reported figure, including zero. Otherwise why it is absent.",
+        description=(
+            "Use `estimated` for a reported figure, including zero. For an absence, `not_estimated` means nobody "
+            "has published an estimate, `not_applicable` means the measure does not apply to this group, and "
+            "`unknown` means a search could not establish why the figure is absent. Only for condition facts, "
+            "`withheld` means a source suppressed a small count. Name the source or cite it."
+        ),
     )
     bound: str | None = Field(
         None,
         json_schema_extra={**since("0.16.0"), **vocabulary("trait_bound", VALID_TRAIT_BOUNDS)},
-        description="A limit on a single figure. Empty for a point or range.",
+        description=(
+            "For a single limit, `at_most` gives an upper bound and `at_least` a lower bound. "
+            "Leave empty for a point or range."
+        ),
     )
     pmid: str | None = Field(
         None, json_schema_extra=since("0.16.0"), description="PubMed citation, or NONE with a DOI."
@@ -57,6 +66,13 @@ class _TraitFact(CitationPair, AuthoredModel):
         json_schema_extra=since("0.16.0"),
         description="The curator's description or qualification of the claim.",
     )
+
+    @field_validator(
+        "low", "high", "value", "value_low", "value_high", "age_min", "age_max", check_fields=False
+    )
+    @classmethod
+    def _double(cls, value: float | None, info: ValidationInfo[object]) -> float | None:
+        return canonical_double(value, str(info.field_name))
 
     @field_validator("pmid")
     @classmethod
@@ -93,7 +109,12 @@ class HeritabilityRow(_TraitFact):
     kind: str | None = Field(
         None,
         json_schema_extra={**since("0.16.0"), **vocabulary("heritability_kind", VALID_HERITABILITY_KINDS)},
-        description="Which share the source estimated. Required with a figure.",
+        description=(
+            "Required with a figure. For a share of variation between people, `twin_or_family` uses twin or "
+            "family studies and `common_variants` gives the share explained by common variants. "
+            "`share_of_heritable` uses only the inherited part as its denominator. "
+            "`one_region` covers one stretch of the genome."
+        ),
     )
     low: float | None = Field(
         None,
@@ -134,7 +155,8 @@ class HeritabilityRow(_TraitFact):
         return self
 
 
-#: The kinds of `VALID_CONDITION_KINDS` that are an age: each needs `statistic` and `years`, and no other kind takes them.
+#: The kinds of `VALID_CONDITION_KINDS` that are an age: figures use `years`, central values need
+#: `statistic`, and no other kind takes either. An age range can have no central value (RM775).
 CONDITION_AGE_KINDS: frozenset[str] = frozenset({"age_at_first_record", "age_at_diagnosis", "age_at_onset"})
 
 #: What a full share is on each scale. `years` has no ceiling.
@@ -173,11 +195,21 @@ class ConditionFactRow(_TraitFact):
     trait_match: str | None = Field(
         None,
         json_schema_extra={**since("0.16.0"), **vocabulary("trait_match", VALID_TRAIT_MATCHES)},
-        description="How the source trait compares with the section. Required with trait.",
+        description=(
+            "Compare the source condition to the section. Use `same` for the same condition, `close` for a "
+            "near match, `broader` when the source covers more and `narrower` when it covers less. "
+            "Required with trait. Only `same` may stand without it."
+        ),
     )
     kind: str = Field(
         json_schema_extra={**since("0.16.0"), **vocabulary("condition_kind", VALID_CONDITION_KINDS)},
-        description="What the figure measures. First record, diagnosis and onset differ, and so do now, a period and ever.",
+        description=(
+            "Frequency counts people who have the condition now (`prevalence`), have it on record during the "
+            "period named in population (`period_prevalence`) or have ever had it (`ever_had`). "
+            "`cumulative_incidence` counts those who develop it between two ages. Ages refer to the first "
+            "entry in the source records (`age_at_first_record`), diagnosis (`age_at_diagnosis`) or the start "
+            "of the condition (`age_at_onset`)."
+        ),
     )
     statistic: str | None = Field(
         None,
@@ -185,7 +217,10 @@ class ConditionFactRow(_TraitFact):
             **since("0.16.0"),
             **vocabulary("condition_statistic", VALID_CONDITION_STATISTICS),
         },
-        description="Required exactly for an age kind.",
+        description=(
+            "Use `median` for the middle age or `mean` for the average age. Required for an age with a value, "
+            "optional for an age without a value and forbidden for all other kinds."
+        ),
     )
     sex: str | None = Field(
         None,
@@ -216,7 +251,10 @@ class ConditionFactRow(_TraitFact):
     unit: str | None = Field(
         None,
         json_schema_extra={**since("0.16.0"), **vocabulary("condition_unit", VALID_CONDITION_UNITS)},
-        description="Source unit, years for ages. No conversion.",
+        description=(
+            "Keep the source scale. Ages alone use `years`. Shares use `percent` per 100, `per_1000` per 1,000, "
+            "`per_10000` per 10,000 or `per_100000` per 100,000. No conversion."
+        ),
     )
     value_low: float | None = Field(
         None,
@@ -235,13 +273,18 @@ class ConditionFactRow(_TraitFact):
     interval: str | None = Field(
         None,
         json_schema_extra={**since("0.16.0"), **vocabulary("condition_interval", VALID_CONDITION_INTERVALS)},
-        description="Meaning of the two ends. Give all three cells together.",
+        description=(
+            "Give both ends with their meaning. The `middle_half` contains half the people. "
+            "`confidence_95` gives the 95% confidence interval for the estimate. Both need a central value. "
+            "Use `reported_range` when the source gives two ends without further explanation. "
+            "Only this range can omit the central value."
+        ),
     )
     source: str | None = Field(
         None,
         min_length=1,
         json_schema_extra=since("0.16.0"),
-        description="Name in the licence table. A figure needs this or a citation.",
+        description="Name in the licence table. A figure or withheld count needs this or a citation.",
     )
     dataset: str | None = Field(
         None, json_schema_extra=since("0.16.0"), description="Release of the named source."
@@ -289,8 +332,14 @@ class ConditionFactRow(_TraitFact):
         if self.unit is not None and not present:
             raise ValueError("a unit needs a value or a reported_range to scale")
         age = self.kind in CONDITION_AGE_KINDS
-        if age != (self.statistic is not None):
-            raise ValueError("statistic is required for an age kind and forbidden for other kinds")
+        if age and self.value is not None and self.statistic is None:
+            raise ValueError("an age with a value needs a statistic")
+        if not age and self.statistic is not None:
+            raise ValueError("statistic is only for an age kind")
+        if self.trait_match not in (None, "same") and not _stated(self.trait):
+            raise ValueError(f"trait_match {self.trait_match} needs a trait to compare with the section")
+        if self.status == "withheld" and not _stated(self.source) and self.pmid is None:
+            raise ValueError("withheld needs a source or a citation (pmid or pmid NONE with doi)")
         if self.age_min is not None and self.age_max is not None and self.age_min > self.age_max:
             raise ValueError("age_min must not exceed age_max")
         if self.interval is not None or self.value_low is not None or self.value_high is not None:

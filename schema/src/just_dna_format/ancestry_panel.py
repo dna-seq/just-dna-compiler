@@ -6,9 +6,11 @@ from pydantic import AfterValidator, ConfigDict, Field, ValidationInfo, field_va
 
 from just_dna_format.base import CASE_INSENSITIVE_ALLELE, AuthoredModel, since, vocabulary
 from just_dna_format.findings import CodedRefusal
+from just_dna_format.keys import key_allele
 from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import ASSEMBLY_CONTIGS, fold_chrom
 from just_dna_format.vocab import (
+    ALLELE_PATTERN,
     VALID_SUPERPOPULATIONS,
     canonical_double,
     check_vocab,
@@ -57,11 +59,23 @@ class _PanelSite(AuthoredModel):
         VariantRow.validate_chrom(value, genome_build=None)
         return value
 
-    @field_validator("ref", "alt")
+    @field_validator(*ALLELE_COLUMNS)
     @classmethod
     def _allele(cls, value: str) -> str:
         validate_allele(value)
         return value
+
+    @model_validator(mode="after")
+    def _site_alleles(self) -> Self:
+        # A panel counts copies of a specific alternate sequence. Report either defect once per row
+        # so the panel loader groups both under one remedy, even when the offending columns differ.
+        alleles = {key_allele(column, getattr(self, column)) for column in self.ALLELE_COLUMNS}
+        if len(alleles) != len(self.ALLELE_COLUMNS) or not all(ALLELE_PATTERN.fullmatch(a) for a in alleles):
+            raise CodedRefusal(
+                "ancestry_site_allele",
+                "Give distinct ref and alt sequences using only A, C, G and T. Case does not distinguish alleles.",
+            )
+        return self
 
 
 def _members(value: object) -> object:
@@ -268,7 +282,11 @@ class AncestryAxisRow(AuthoredModel):
         default=None,
         gt=0,
         json_schema_extra=since("0.16.0"),
-        description="Positive shrinkage correction for a projection, where published.",
+        description=(
+            "Positive shrinkage correction. Multiply the coordinate of the genome being placed on this axis "
+            "by this factor. Never apply it to a group's centroid or a reference person's position. "
+            "It is independent of singular_value. Empty means no correction is published, so leave the coordinate unchanged."
+        ),
     )
 
     @field_validator("singular_value", "correction")

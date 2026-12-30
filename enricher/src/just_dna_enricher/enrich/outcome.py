@@ -435,10 +435,12 @@ class EnrichmentResult:
     """Distinct variant keys considered, including those already placed. None means the count was not supplied."""
 
     withheld_rsids: dict[str, list[str]] = field(default_factory=dict)
-    """Species mapping causes for rsIDs with no new row, even if a recorded row was carried."""
+    """Species mapping causes for rsIDs with no new row, even if a recorded row was carried.
+    `other_assembly` means Ensembl mapped the rsID elsewhere and no locus survived on this assembly."""
 
     partially_withheld_rsids: dict[str, list[str]] = field(default_factory=dict)
-    """The same causes where a sibling placement produced a new resolved row."""
+    """Causes where a sibling placement produced a new resolved row. A mapping on another assembly
+    does not withhold a locus here, so `other_assembly` never appears in this dictionary."""
 
     def __post_init__(self) -> None:
         for reason in self.withheld_rsids.keys() | self.partially_withheld_rsids.keys():

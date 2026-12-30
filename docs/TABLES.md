@@ -524,6 +524,11 @@ place. They also stay empty when matching rows disagree on the key or place.
 
 ## heritability.csv
 
+Choose the section and decide which trait each estimate belongs to. Check the denominator
+before choosing the kind. A share of what is inherited and a share of all variation between
+people would give the same bar two different meanings. If you found no figure, distinguish
+a search that ruled out a published estimate from one that left the reason unclear.
+
 Write one row for each trait and estimate in a report section. Two traits can share both
 the paper and the section. Name them separately so a reader can tell which bar describes
 which trait. For a paper giving only an upper limit, repeat that figure at both ends
@@ -531,10 +536,19 @@ and mark the limit. Filling in a lower end of zero would invent a range.
 
 ## condition_facts.csv
 
+Decide how closely the source condition matches the section before putting a label on
+the figure. For example, a count of all dementia cases covers more than Alzheimer's disease.
+Name the source trait when they differ. Choose the time span the source actually counted.
+
+Give the statistic for a central age. It is optional for an age range with no central
+value or a stated absence, and refused for every other kind. If the paper says only
+“usually begins between 20 and 40”, keep both ends without inventing a median.
+
 Write one row per population figure. Keep the endpoint and release with it. A first entry in
 a register may come years after onset, so record the age the source actually measured.
-Keep a suppressed band as a row without a number. A reader can then distinguish suppression
-from a measured zero and from a band the source never reported.
+Keep a suppressed band as a row without a number and name or cite the source that
+suppressed it. A reader can then distinguish suppression from a measured zero and
+from a band the source never reported.
 
 When a dataset supplies a figure, record its terms on the annotation layer in
 [the licence table](#licensingcsv). Cite a paper directly on the row.
