@@ -2993,7 +2993,7 @@ a miss there never reads as "not in the supplements".
 
 ## RM809 — a quote replaced by another keeps the old one's verdict, so a passage that is not in the paper is reported as found
 
-**Severity** medium · **Status** open — **a minor, proposed** (found answering S291, 2026-12-30; the pm sizes) · **Owner** enricher (`literature`, `_tally_quotes`) + format (`LiteratureRow`) · *related* RM277, RM119, `@sidecar-authoritative`, `@quote-attestation`
+**Severity** medium · **Status** open — **a minor, decided: 0.17, candidate 1, with RM810; one sentence of the warning in the next patch** (found answering S291, 2026-12-30; sized by the pm the same day) · **Owner** enricher (`literature`, `_tally_quotes`) + format (`LiteratureRow`) · *related* RM277, RM119, `@sidecar-authoritative`, `@quote-attestation`
 
 **What happens.** The literature pass refetches a pinned citation only when the number of its quotes changed (RM277). Reproduced on `main` (0.15.3)
 and on `0.16` (ceb058ec), online, on the suite's recorded payloads: one row quotes the title and is found, 1 of 1. The quote is replaced by *"words
@@ -3017,9 +3017,24 @@ old verdict in it.
 
 **Until then:** delete the citation's row from `literature.csv` after editing a quote, and run the pass again.
 
+**Sized by the pm, 2026-12-30: 0.17, candidate 1, built in one round with RM810.** It corrects a check that ships, so it belongs in the
+fix minor; it needs a column, so it is no patch; and 0.16 is past its review.
+
+- **The column follows `doi_checked`**, which already records which DOI a stored verdict is about, for this same reason. It is provenance of the
+  verdict, so it stays outside `literature_signature`.
+- **What is digested** is each locator normalised as the search normalises it, so a respaced quote asks nothing again. The set is distinct and sorted, so
+  row order asks nothing again either.
+- **A row without a digest** is asked once online. RM810's title is filled in that same visit, never in a second one.
+- **Offline, or when the article cannot be reached,** the old verdict is *unexamined*, never found and never missing.
+- **Acceptance:** the reproduction above ends at 0 of 1; a quote changed at the same count is refetched; two rows swapped are not; a second run over a filled
+  table asks nothing.
+
+**The patch half, in the next patch after 0.15.3:** the title warning tells the author to replace the quote, and that edit is what sets this off. It gains one
+sentence: delete the article's row from `literature.csv` before the next run. The sentence goes when the digest ships.
+
 ## RM810 — a title quoted as evidence is reported only when every quote of the paper is one, and nothing in the module records it
 
-**Severity** medium · **Status** open — **a minor, proposed** (S291, just-dna-curation's lead, forge #67, 2026-12-30; the pm sizes) · **Owner** enricher (`literature`) + format (`LiteratureRow`) + compiler (`_cross_check_literature`) · *related* RM118, RM119, RM358, RM809, `@quote-attestation`
+**Severity** medium · **Status** open — **a minor, decided: 0.17, candidate 1, with RM809** (S291, just-dna-curation's lead, forge #67, 2026-12-30; sized by the pm the same day) · **Owner** enricher (`literature`) + format (`LiteratureRow`) + compiler (`_cross_check_literature`) · *related* RM118, RM119, RM358, RM809, `@quote-attestation`
 
 **What happens.** `_quote_is_the_title` answers for a citation, not a row, and answers only when every quote is the whole title. Reproduced on
 `main` (0.15.3) and on `0.16` (ceb058ec), on the recorded PubMed and full-text payloads the suite uses:
@@ -3061,6 +3076,16 @@ argument is about the author. The finding is about a row, and that row's `quotes
 - **A regex-only row** is unjudged and is left out of the count, without silencing the rows beside it.
 - **A citation by DOI alone** is never compared, although `DoiCitation.title` is in hand. The enricher's half can cover it here; the
   stored half waits for RM358.
+
+**Sized by the pm, 2026-12-30: 0.17, candidate 1, built in one round with RM809.** Per row is right: RM118's *every* judged the author, and the
+count is read as evidence for each row. The pinning test changes on purpose.
+
+- **A piece of the title is counted apart from the whole title,** on whole words only. The warning gives both numbers: how many quotes are the title, and how
+  many are words from it. For the second it says only that a match proves nothing, because a genuine short passage can be one.
+- **One warning a module, one code,** since the remedy is the same: quote the passage the claim rests on. Never a refusal, `--strict` included.
+- **A regex-only row** is left out of the count and said to be unjudged. **An empty `title`** is unknown, and is said as such.
+- **`title` stays outside `literature_signature`:** PubMed corrects titles, and a corrected title is no change to the module.
+- **A DOI-only citation** gets the enricher's half here; the stored half waits for RM358.
 
 # Not format scope
 
