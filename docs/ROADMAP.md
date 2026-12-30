@@ -3344,6 +3344,67 @@ without re-derivation. The build did not measure how many real misses this settl
 
 **Repair, as placed.** Each member of `VALID_TRAIT_STATUSES`, `VALID_TRAIT_BOUNDS`, `VALID_TRAIT_MATCHES`, `VALID_HERITABILITY_KINDS` and the four `VALID_CONDITION_*` sets is defined in SCHEMAS.md and in its field's description, grouped by axis rather than as a flat list, and TABLES.md's two sections say which cells a person decides. Taken from the proposal's wording as corrected.
 
+## RM781 — an ancestry panel site accepts an `alt` no panel can mean, a symbolic allele or the reference allele itself, in both modes and with no finding
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, ancestry A; placed by the pm, 2026-12-30: blocks the cut) · **Owner** format (`ancestry_panel._PanelSite`) + compiler (`ancestry_checks._site_errors`) · *related* RM761, RM762, RM764
+
+**What happens.** Every number on a row of `ancestry_markers.csv` or `ancestry_loadings.csv` is about copies of `alt`, which a reader counts in its own VCF. Both tables take their alleles from `_PanelSite`, which validates them with `vocab.validate_allele` only, the grammar written for `variants.csv`, where a symbolic allele with a length is legitimate. The compiler's own check refuses a symbolic allele in `ref` and one without a length anywhere, and nothing compares `ref` with `alt`. Run by the reviewer on a two-group panel: `alt` as `<DEL:50>`, `<INS:300>` and `<CNV:TR:30>`, and an `alt` equal to its `ref`, are each valid under `strict` with no finding about the allele, and are published. The symbolic panel also reverses and recompiles to the same digest and signature. A row whose alternate is the reference allele publishes the reference's frequency where a reader expects the alternate's.
+
+**Why it holds the cut.** The two tables are new in 0.16. A module 0.16 accepts has to stay valid for the rest of the major, so refusing these rows later would refuse published modules.
+
+**Repair, as placed.** In both site tables `ref` and `alt` are plain bases, and they differ once both are in their key form; anything else is refused in both modes. The rule says what is allowed, so a symbolic type added to the grammar later is refused too. Insertions and deletions spelled in bases stay legal. One new error code, `ancestry_site_allele`: the reviewer proposed reusing `ancestry_marker_shape`, which has another remedy (give counts or frequencies).
+
+## RM782 — `ancestry_axes.correction` does not say what a reader does with it
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, ancestry B; placed by the pm, 2026-12-30: blocks the cut, text only) · **Owner** docs (SCHEMAS.md, CONSUMING.md) + format (`ancestry_panel`, the field description) · *related* RM762
+
+**What happens.** The column is described only as "Positive shrinkage correction for a projection, where published". SCHEMAS.md repeats that, COMPILER.md says only that it is a Float64, and CONSUMING.md's section on reading a panel gives the rule for `singular_value` and does not mention `correction`. The reviewer notes that shrinkage corrections are published in both conventions, a factor to multiply the projected coordinate by and one to divide it by, so two readers of one panel can place the same genome differently and nothing we ship contradicts either. The panel's other numbers (`mean`, `std`, `singular_value`, a parameter's `value` with its `basis`) are each stated; this is the one that is not.
+
+**Why it holds the cut.** The column is new in 0.16 and permanent, and the meaning readers guess during the 0.16 line would be as hard to change as the column.
+
+**Repair, as placed.** Text only; the column stays. A reader multiplies the coordinate of the genome being placed, on that axis, by `correction`. It is never applied to a group's centroid or to a reference person's position, and it has nothing to do with `singular_value`, which turns a person's `axis_values` into a position. Empty means none is published, so nothing is multiplied. The pm read the convention from the column's one reader, just-vcf's port of Privé's method (`ancestry/prive.py`, `_solve`, at c1c290d); of the panels in hand only Privé's has a correction, sixteen numbers from 1 to 1.443. The rule goes into the field description, SCHEMAS.md and CONSUMING.md.
+
+## RM783 — one `judged_coordinate` is bound to the ALT list of whichever row came first, so another row of the same rsID reads as never judged and `strict` refuses it
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, species S1; placed by the pm, 2026-12-30: blocks the cut) · **Owner** compiler (`resolution.recorded_verdicts`, `resolution._verdicts_of`) + enricher (`enrich.orchestration`) · *related* RM747
+
+**What happens.** `judged_coordinate` is one cell per `resolution.csv` row, shared by every authored row with that `variant_key`. RM747 binds it to the ALT list of the row collected first, so a sibling that leaves `alts` empty, or states another list, is not answered by it. It takes an rsID whose authored coordinate the source spells differently (a shifted indel) and rows that differ in `alts`; no module in `reference_examples/` has such a pair. Run by the reviewer on both versions, on the repository's NUDT15 fixture (rs761191455, authored `13:48041104 G>GG`, table `13:48041103 T>TG`), a fresh `enrich` and then a strict compile:
+
+| Two rows of one rsID | 0.15.3 | 0.16 |
+| --- | --- | --- |
+| both state `GG` | passes | passes |
+| first `GG`, second empty | passes | refused, `rsid_coordinate_disagrees` |
+| first `GG`, second `GG,A` | passes | refused, `rsid_coordinate_disagrees` |
+| first empty, second `GG` | passes | passes |
+| `variants.csv` `GG` and a `haplotypes.csv` row with `ref` | passes, no finding | passes, with a new `positional_identity_contradicted` and the haplotype left unfilled |
+
+`--rederive`, which the error text recommends, clears none of these. The reverse order leaks the other way: with the empty row first the record is the bare coordinate, which accepts any ALT on the second row, so RM747's stale verdict survives there. Row order decides which failure an author gets. A sidecar recorded by 0.15 still compiles.
+
+**Why it holds the cut.** A module 0.15.3 enriches and compiles under `strict` is refused once 0.16 writes its verdict, and the cell's new spelling is a recorded one.
+
+**Repair, as placed.** In the compiler, a row that states no ALT claims only its coordinate, so a bound record at that coordinate answers it. In the enricher, every distinct ALT list under the key is judged, and the record binds the sorted union of the lists judged `same_event`; a list judged otherwise is left out, so its row keeps its contradiction. (The reviewer proposed binding the union only if every list is the same event.) A row is answered when its list is part of the bound one. The bare coordinate is recorded only when no row states an ALT, which closes the reverse order too. The tests run both orders, and `variants.csv` beside each positional table. The assertion that pins the defect, `recorded_verdicts(*place, [bound]) == set()`, changes.
+
+## RM784 — an extent described by both `variants.csv` and `haplotypes.csv` loses its key and its place in `sv_extents.parquet`, with no warning
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, species S2; placed by the pm, 2026-12-30: blocks the cut) · **Owner** compiler (`sv_extent_checks.sv_extent_frame`) · *related* RM751
+
+**What happens.** Since RM751 `sv_extent_frame` pools `variant_key` from two tables that spell a key differently for one site, reads the difference as ambiguity, and nulls `variant_key`, `variant_chrom` and `variant_start`. A position-named variant's key includes its ALT and a haplotype's never does, so the two agree only when both rows are keyed by the same rsID. Run by the reviewer on both versions, one `<DEL:1500>` at 22:42126000:
+
+| Module | 0.15.3 | 0.16 |
+| --- | --- | --- |
+| variant and haplotype, both by position | `22:42126000:G:<DEL:1500>`, 22, 42126000 | null, null, null |
+| variant by rsID and position, haplotype by position | `rs1667266283`, 22, 42126000 | null, null, null |
+| variant by position, haplotype by rsID and position | `22:42126000:G:<DEL:1500>`, 22, 42126000 | null, null, null |
+| variant alone | `rs1667266283`, 22, 42126000 | the same |
+
+None of them raises an `sv_` warning. CONSUMING.md tells a reader to skip a null key, so the row falls back to the default rule and the answer changes: in the reviewer's run one 20 kb call covering the row is a match when joined with `contained_counts=true`, a no when joined with `false`, and unknown unjoined. INTEGRATION_0_16 says the parquet's columns are unchanged.
+
+**Why it holds the cut.** A valid 0.15 module recompiled under 0.16 publishes nulls where it published the join.
+
+**Repair, as placed.** When a `variants.csv` row is described, the three cells come from `variants.csv` alone, by 0.15's rule; a haplotype's are used only when no variant row is. So adding a haplotype row never changes them, a haplotype at another place included. This is smaller than the reviewer's repair, which would still withhold on differing places. A `haplotypes.parquet` reader joins on `variant_chrom`, `variant_start` and the allele, never on `variant_key`, and CONSUMING.md and INTEGRATION_0_16 say so. `test_extent_in_both_tables_requires_one_unambiguous_key`, which pins the null, changes.
+
+**Documented, not changed.** Two extent rows for one haplotype allele, one by rsID and one by position, compiled in 0.15.3 with `sv_extent_describes_nothing` and are refused now as `duplicate_row_key`. They state two tolerances for one allele, so the refusal stays and INTEGRATION_0_16 names it.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
