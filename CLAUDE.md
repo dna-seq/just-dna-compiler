@@ -510,7 +510,8 @@ questions vs answers. A blocker is never a dead end: dissolved, closed additivel
   `resolution.csv` and skips with a warning when nothing is injected.
 - **Data-agnostic — a north star, not a totality claim.** A module is pure *annotation*: lookup tables
   and bounded rules, **no sample data, no genotype under test, no measured value** — the consumer
-  supplies the measurement at query time. *But* the schemas generalize a **practical subset** of real
+  supplies the measurement at query time. "Sample" is the genome being annotated: cohort, group and
+  published reference-person data is annotation (D43). *But* the schemas generalize a **practical subset** of real
   data items, so when a real item does not fit, that is a schema gap to widen *additively*, not a
   consumer error.
 - **Human-authorable ⇔ machine-precise — the gate on every schema change.** The authored DSL must be
