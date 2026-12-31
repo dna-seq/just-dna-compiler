@@ -31,7 +31,7 @@ detector's reference panel in a module ([D42](DECISIONS.md)), and the trial show
 it is tables of its own, RM761, and the survey's precondition, `dataset` in `FrequencyRow`'s key, is **not** in 0.16:
 [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 1. The other three candidates, sorted on 2026-12-29:
 
-- **AlphaMissense** (RM23) is asked again by itself ([desk #1455](https://github.com/fogbank-isles/desk/issues/1455)), since [desk #1383](https://github.com/fogbank-isles/desk/issues/1383)
+- **AlphaMissense** (RM23): **not in 0.16**, by default on 2026-12-31 ([D44](DECISIONS.md)). It was asked again by itself ([desk #1455](https://github.com/fogbank-isles/desk/issues/1455)), since [desk #1383](https://github.com/fogbank-isles/desk/issues/1383)
   was closed with only its first item answered. Default no, 2026-12-31.
 - **Haplogroups**: not asked again. The person's answer to item 1 ("in just-vcf we have a population detector") says what
   "ancestry" meant.
