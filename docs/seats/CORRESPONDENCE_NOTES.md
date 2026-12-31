@@ -4,7 +4,7 @@ The seat's working state, a section per part, rewritten to the present before ea
 `just-dna-compiler/liaison` until 2026-12-16, when `just-dna-compiler/triage` merged into it (the kit's D318, the person's
 word in this session the same night).
 
-## Present state (rewritten 2026-12-30 ~03:05 CET)
+## Present state (rewritten 2026-12-31 ~03:05 CET)
 
 - **Posted 2026-12-30 ~03:03 CET on silence (D35), both issues left open:**
   [the #66 reply](https://github.com/dna-seq/just-dna-compiler/issues/66#issuecomment-8206830710) (S289, desk #1459) and
@@ -17,9 +17,9 @@ word in this session the same night).
   review round 1's blocking classes as known defects. Reports until the cut go to the pm. **RM674 and RM785 left 0.16 in round 2** (the pm,
   656740743): the five were told 2026-12-30 ~11:55 CET (656741617, 656741711). Hold the note at 4a077ce1. Owed: the revised note to the same five
   when the lead names its commit, and at the publish the item-by-item diff `git log 89b727aa..v0.16.0`.
-- **Timed step: [desk #1533](https://github.com/fogbank-isles/desk/issues/1533) posts on forge #60 at 2026-12-31 03:00 CET on silence** (D35; the pm
-  656562992): 0.16 refuses the curators' 21 `heritability.csv` files (247 rows at 9c42819d; all pass the row model after `short` →
-  `caption`, `groups` dropped, two statuses renamed; lipidmetabolism lines 6 and 8 need a `trait`). The cut waits for it (the pm, 656565095).
+- **Posted 2026-12-31 ~03:03 CET on silence (D35):** [the #60 notice](https://github.com/dna-seq/just-dna-compiler/issues/60#issuecomment-8241324422)
+  (desk #1533): 0.16 refuses the curators' `heritability.csv` files, and the four changes that make them pass. The 0.16 cut no longer waits on it (the pm,
+  656565095). At just-dna-curation 13b03fe5 all 21 files still had the old columns, 264 rows (247 at 9c42819d, the commit the notice names).
 - **Checked at 0.16's 4a077ce1 (round 1's fixes in), curators' data at f6c416f2:** condition figures as before (9,435 of 9,462 lines accepted, the
   27 are the `unclear` ADHD match, no duplicate key); heritability now 257 rows, all pass after the same renames. #1533's 247 names its commit and
   stays. Scripts: `/data/just-dna-repro/s289/`.
