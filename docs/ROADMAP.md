@@ -3035,7 +3035,7 @@ sentence: delete the article's row from `literature.csv` before the next run. Th
 
 ## RM810 — a title quoted as evidence is reported only when every quote of the paper is one, and nothing in the module records it
 
-**Severity** medium · **Status** open — **a minor, decided: 0.17, candidate 1, with RM809** (S291, just-dna-curation's lead, forge #67, 2026-12-30; sized by the pm the same day) · **Owner** enricher (`literature`) + format (`LiteratureRow`) + compiler (`_cross_check_literature`) · *related* RM118, RM119, RM358, RM809, `@quote-attestation`
+**Severity** low · **Status** open — **a minor, decided: 0.17, candidate 1, with RM809** (S291, just-dna-curation's lead, forge #67, 2026-12-30; sized by the pm the same day) · **Owner** enricher (`literature`) + format (`LiteratureRow`) + compiler (`_cross_check_literature`) · *related* RM118, RM119, RM358, RM809, `@quote-attestation`
 
 **What happens.** `_quote_is_the_title` answers for a citation, not a row, and answers only when every quote is the whole title. Reproduced on
 `main` (0.15.3) and on `0.16` (ceb058ec), on the recorded PubMed and full-text payloads the suite uses:
@@ -3078,6 +3078,9 @@ argument is about the author. The finding is about a row, and that row's `quotes
 - **A citation by DOI alone** is never compared, although `DoiCitation.title` is in hand. The enricher's half can cover it here; the
   stored half waits for RM358.
 
+**Low since 2026-12-31**, by the reporter's own later note on forge #67: no current module is affected. It keeps its place in 0.17 because RM809 opens the same
+table and the same pass; alone it would not be worth a round, and it is the first to leave if that round grows.
+
 **Sized by the pm, 2026-12-30: 0.17, candidate 1, built in one round with RM809.** Per row is right: RM118's *every* judged the author, and the
 count is read as evidence for each row. The pinning test changes on purpose.
 
@@ -3087,6 +3090,30 @@ count is read as evidence for each row. The pinning test changes on purpose.
 - **A regex-only row** is left out of the count and said to be unjudged. **An empty `title`** is unknown, and is said as such.
 - **`title` stays outside `literature_signature`:** PubMed corrects titles, and a corrected title is no change to the module.
 - **A DOI-only citation** gets the enricher's half here; the stored half waits for RM358.
+
+## RM811 — a row that says "protective" and "pathogenic" at once compiles with no word about it
+
+**Severity** medium · **Status** open — **a minor, decided: 0.17** (found by the pm, 2026-12-31, planting errors for a grant proposal; sized the same day) · **Owner** compiler (a check in `table_checks`), format (one or two warning codes) · *related* `@clinsig-never-escalates`, `@absent-is-not-different`, `@warning-code-names-the-finding`
+
+**What happens.** One cell was reversed at a time in copies of 27 reference examples: `state` or `direction` between risk and protective, `clin_sig` between
+pathogenic and benign. Of 146 such edits, `validate --strict` reported none. With `enrich` online, ClinVar's cross-check caught 32, all in `clin_sig`.
+
+**The check.** A row whose own cells disagree about the sign: `state` against `direction`, `clin_sig` against either, `clin_sig` against the `pathogenic` and
+`benign` booleans. It would report 105 of the 146.
+
+**What it costs in false findings, measured.** No finding on the 473 rows of the unchanged examples that carry one of the three columns. In 252 distinct
+tables on this machine (this repository's `data/`, just-module-creator, just-dna-lite, longevity-loci), 12 of 1,044,411 rows: 7 with `state` against
+`direction`, 5 with a risk sign beside `benign`. Whether those 12 are mistakes was not checked.
+
+**Decided.**
+
+- **A warning in both modes, never an error.** The `clin_sig` half can be true: a variant pathogenic for one trait may protect against another, as sickle-cell
+  carriers against malaria. The message says so.
+- **Two findings, two codes:** `state` against `direction` is one author giving two answers to one question; `clin_sig` against the sign may be two traits.
+- **Only cells that are stated on both sides are compared.** `neutral`, `unknown`, `contested` and an empty cell take no part, and nothing is filled.
+- **It runs on every table that carries two of the columns**, by a walk over the models, never a list.
+
+**Residual:** the 41 reversals it cannot see are rows with one such column only. No offline check can judge those.
 
 # Not format scope
 
