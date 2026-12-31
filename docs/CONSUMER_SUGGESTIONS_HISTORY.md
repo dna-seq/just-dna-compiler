@@ -13338,4 +13338,9 @@ literature pass again: with the row gone, our replaced quote came back 0 of 1. T
 **Update, 2026-12-30: sized by the pm** (87de0bd0): RM809 and RM810 in 0.17, no date yet. The title warning already names the deletion step on `main`
 (3cda02fc), for the next patch after 0.15.3.
 
+**Update, 2026-12-31:** the reply is [on the issue](https://github.com/dna-seq/just-dna-compiler/issues/67#issuecomment-8241465669). The reporter had added a note at the top of the issue
+on 2026-12-30 at 19:48 UTC, after the copy above was taken: *"Priority: low. No current module is affected."* It gives the owner's account of the
+3,668 titles, a very old version made when human-curated modules without quotes were moved into this format, and says of the report:
+*"Closing it as not worth doing is a fine answer."*
+
 <!-- triaged: filed as RM810, RM809 · sha 0ef0b82567ef -->
