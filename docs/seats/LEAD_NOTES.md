@@ -5,7 +5,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**State 2026-12-30 23:08 UTC. On Opus 5.5 (the bosun's move, Fable's weekly limit spent until 2027-01-05). 0.16: round 2's two Codex builds BOTH ENDED, exit 0 (the back-out about 11:21 UTC, RM808 about 11:27 UTC), neither read, checked, committed or landed. `0.16` on origin is `ceb058ec`.**
+**State 2026-12-30 23:08 UTC. On Fable 5.2 again since 2026-12-31 (the bosun moved the session to Opus 5.5 overnight while Fable's weekly limit was spent, then back); every subagent gets `model: "opus"`. 0.16: round 2's two Codex builds BOTH ENDED, exit 0 (the back-out about 11:21 UTC, RM808 about 11:27 UTC), neither read, checked, committed or landed. `0.16` on origin is `ceb058ec`.**
 
 **‼ THE LEAD IS STOPPED ON 0.16 BY THE PERSON.** At about 15:32 UTC they interrupted this session with no words. An attempt to go on by my own reading was refused by the auto-mode check, so nothing of items 1 to 5 below moves (not even reading the builds' final messages) until the person says so, in this chat or on [desk #1560](https://github.com/fogbank-isles/desk/issues/1560) (S2, milestone 0.16; its default on silence is to stay stopped; the pm knows, 656868251, and its dashboard says 0.16 is blocked on it). Check #1560 against the present once a day. Do not offer again in chat: it was offered once. The round-2 reviewer's background agent of the previous session reported `completed` (task `ac899934f9b4f7a83`, its output under `/tmp/claude-1000/-sources-just-dna-compiler/5612c1b7-e473-4d26-87f2-5215714ef5fb/tasks/`): unread, part of the held work.
 
