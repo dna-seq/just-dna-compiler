@@ -50,7 +50,7 @@ REFUSED: gene-metrics (enrich_gene_metrics) cannot use gnomAD for stated species
 ```
 
 The refusal changes no file, and it sees only what the refused pass writes: check the outputs of passes you
-have not re-run too ([known issues](INTEGRATION_0_15.md#3-known-issues)). You can still run `literature` to check
+have not re-run too ([known issues](history/INTEGRATION_0_15.md#3-known-issues)). You can still run `literature` to check
 citations. A human module (`species: 9606`), or one with no species statement on a human or unknown build,
 follows the usual steps below.
 
@@ -1186,7 +1186,7 @@ allele-level questions answered position-level: rs10455872, rs2802292
 
 ## Calling it from Python: what 0.15 added
 
-[Integrating 0.15](INTEGRATION_0_15.md#new-public-names-and-fields) lists every new name. Two a host meets
+[Integrating 0.15](history/INTEGRATION_0_15.md#new-public-names-and-fields) lists every new name. Two a host meets
 first: the CPIC lane's terms now differ by table, and a species refusal says which of its two causes it is.
 Run offline, beside the two dog copies from the top of this page:
 

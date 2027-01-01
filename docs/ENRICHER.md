@@ -440,7 +440,7 @@ its warning nor a strict error about unresolved variants includes the advice.
 Delete sidecars left by human runs before compiling an animal module. Save manual and
 animal placements first. Deleting `verification.json` also removes other passes' checks
 and any closure. The refusal changes no files. Check the outputs of passes you have
-not rerun too, as described in [the upgrade note](INTEGRATION_0_15.md#3-known-issues).
+not rerun too, as described in [the upgrade note](history/INTEGRATION_0_15.md#3-known-issues).
 
 Since 0.16 (RM741), validation and compilation also report
 `derived_rows_of_another_species` for incompatible sources in derived CSVs.

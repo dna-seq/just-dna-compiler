@@ -409,7 +409,7 @@ contradicts the size's sign warns, here `increase` on a row whose odds ratio is 
 
 Two optional additions, and a module that states neither needs no edit. A 0.14 validator refuses a
 `studies.csv` with a `breed` column. What an older compiler does with an `sv_extents.csv` it does not know
-is in [INTEGRATION_0_15.md](INTEGRATION_0_15.md) § 1.
+is in [INTEGRATION_0_15.md](history/INTEGRATION_0_15.md) § 1.
 
 - **`breed`** on `studies.csv`: the breeds a non-human study's animals came from, as the paper names
   them. Separate several with `;` or `|`, never a comma, which many breed names contain.

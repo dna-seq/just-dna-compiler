@@ -7,11 +7,11 @@ patch was published as 0.15.1 (the enricher alone) on 2026-12-27, tag `v0.15.1` 
 **Complete for the release** (the 0.15.0 cut, 2026-12-27). It was opened with the `0.15` branch on 2026-12-25, the
 day 0.14.0 was published, when the first two 0.15 items merged (RM687, RM688), and grew as each item merged (DECISIONS
 D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was this note at 11806eca, sent on 2026-12-25; § 4 names
-what changed since. It is written in the shape of [INTEGRATION_0_14.md](history/INTEGRATION_0_14.md), for the consumers named
+what changed since. It is written in the shape of [INTEGRATION_0_14.md](INTEGRATION_0_14.md), for the consumers named
 there.
 
 **What 0.15 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_15.md](history/ROADMAP_0_15.md). Everything 0.14 changed is in [INTEGRATION_0_14.md](history/INTEGRATION_0_14.md) and is
+[ROADMAP_0_15.md](ROADMAP_0_15.md). Everything 0.14 changed is in [INTEGRATION_0_14.md](INTEGRATION_0_14.md) and is
 not repeated here.
 
 **Versions.** All three packages are 0.15.0, and both other tiers' floors are `>=0.15.0`: the compiler imports
@@ -48,7 +48,7 @@ checks used `offline` for a missing key as well as for a run without egress.
 
 `VALID_ERROR_CODES` gains `sv_extent_start_outside_range`, `sv_extent_start_contradicts_variant` and `sv_extent_chrom_contradicts_variant` (RM688) and stays out of this table, by the pm's ruling of
 2026-12-24: no manifest, spec or verification field binds it. Its members are in [COMPILER.md § Error
-codes](COMPILER.md#error-codes-014-rm378).
+codes](../COMPILER.md#error-codes-014-rm378).
 
 | Compiler result only (RM693) | Effect on a 0.14 caller |
 | --- | --- |
@@ -91,8 +91,8 @@ The table is keyed `(rsid, chrom, start, allele)`. It states how exactly a paper
 allele: a `start_min`–`start_max` range, a `length_min`–`length_max` range, and `contained_counts`. The parquet keeps
 the authored cells as the row model stores them (`chrM` is `MT`, as on every table) and adds `variant_key`, `variant_chrom` and `variant_start`. All three stay empty when the
 extent describes several distinct rows, or none. The rule and its thresholds are in [SCHEMAS.md § When a sample's
-structural call is the row's allele](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688). The
-consumer recipe is in [CONSUMING.md](CONSUMING.md).
+structural call is the row's allele](../SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688). The
+consumer recipe is in [CONSUMING.md](../CONSUMING.md).
 
 ### New public names and fields
 
@@ -363,5 +363,5 @@ item:
   from CPIC's diplotypes alone, now compiles to `sources.commercial_use=true`; the other three carry `cpic_definitions`
   and stay non-commercial, and the warfarin example keeps its `clinpgx` row. Only `sources.parquet` moves in each, so
   `artifact.digest` moves and `content_signature` does not.
-- **From `main`:** 0.14.2, 0.14.3 and 0.14.4's patches, listed in [INTEGRATION_0_14](history/INTEGRATION_0_14.md) § 1
+- **From `main`:** 0.14.2, 0.14.3 and 0.14.4's patches, listed in [INTEGRATION_0_14](INTEGRATION_0_14.md) § 1
   (RM643, RM644, RM681, RM712, RM725, RM726, S280's GWAS Catalog builder, RM729, RM730, RM732 part 1).

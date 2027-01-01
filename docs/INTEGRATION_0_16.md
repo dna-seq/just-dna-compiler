@@ -2,11 +2,11 @@
 
 **A preview, in progress.** Opened with the `0.16` branch on 2026-12-29, the day 0.15.3 was published. It grows as each item
 merges (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6) and is complete only at the 0.16 cut; until then a section here can
-still change. It is written in the shape of [INTEGRATION_0_15.md](INTEGRATION_0_15.md), for the consumers named there.
+still change. It is written in the shape of [INTEGRATION_0_15.md](history/INTEGRATION_0_15.md), for the consumers named there.
 
 **What 0.16 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
 [ROADMAP_0_16.md](ROADMAP_0_16.md). Everything 0.15 changed, its patches included, is in
-[INTEGRATION_0_15.md](INTEGRATION_0_15.md) and is not repeated here.
+[INTEGRATION_0_15.md](history/INTEGRATION_0_15.md) and is not repeated here.
 
 **Versions on the branch.** `just-dna-format` and `just-dna-compiler` are 0.16.0 on the branch, and the floors on them are `>=0.16.0`: the compiler imports
 `just_dna_format.ancestry_panel` and `trait_facts`, and the enricher imports `subjects.names_module_sites` from the compiler, none of which a published version carries.

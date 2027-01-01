@@ -732,7 +732,7 @@ describes the field (`Compilation.diplotype_ambiguities`) and COMPILER.md how it
 
 ## 11. What 0.15 changes for a reader
 
-0.15 is a fixes release; [Integrating 0.15](INTEGRATION_0_15.md) lists every change by surface. Raise the format
+0.15 is a fixes release; [Integrating 0.15](history/INTEGRATION_0_15.md) lists every change by surface. Raise the format
 tier first: a 0.14 `just-dna-format` refuses a manifest whose `compilation.warnings_summary` names one of the new
 codes (`breed_on_human_module`, `sv_extent_describes_nothing`, `resolution_off_primary`,
 `haplotype_multiple_bases`), a verification record skipped as `no_credential` or `no_client` (in
@@ -743,7 +743,7 @@ codes (`breed_on_human_module`, `sv_extent_describes_nothing`, `resolution_off_p
 - **`breed` in `studies.parquet`**, the breeds a non-human study's animals came from, a list of free-text
   names per row. The column is there only when a row states one.
 - **Corrected placements and ambiguity groups.** A recompile under 0.15 can change `weights.parquet` and
-  `diplotype_ambiguities` while `content_signature` stays; [the corrected derivations](INTEGRATION_0_15.md#corrected-derivations)
+  `diplotype_ambiguities` while `content_signature` stays; [the corrected derivations](history/INTEGRATION_0_15.md#corrected-derivations)
   say which modules move.
 - **`diplotype_ambiguities` lists only real disagreements**, as the section above shows. Recompile a module
   compiled by 0.14 to refresh it.
@@ -833,7 +833,7 @@ withholds the analytic reference for a score that retains both.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
-- **[Upgrading to 0.15](INTEGRATION_0_15.md)** — the 0.14 → 0.15 surface delta, the old-reader breaks, the
+- **[Upgrading to 0.15](history/INTEGRATION_0_15.md)** — the 0.14 → 0.15 surface delta, the old-reader breaks, the
   corrected derivations and the known issues 0.15.0 ships with.
 - **[Upgrading to 0.14](history/INTEGRATION_0_14.md)** (archived) — the 0.13 → 0.14 surface delta, the old-reader breaks, the species
   block and the known issues 0.14.0 ships with.

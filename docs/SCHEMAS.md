@@ -393,9 +393,9 @@ leaves the digest and `content_signature` unchanged on recompilation.
   they are `authoring_reference()` and the constants themselves (`@fieldnames-from-model`); what a
   hand-kept table can carry without rotting is the count, the openness and what the set is *for*.
   Walked by `test_schemas_vocabulary_roster.py`, so a new vocabulary joins by existing.
-  For the members added since v0.14.0 and the records an older reader rejects, see the
-  [0.15 upgrade note](INTEGRATION_0_15.md); for 0.14's, 0.13's, 0.12's, 0.11's and 0.10's, the archived
-  [0.14 upgrade note](history/INTEGRATION_0_14.md), [0.13 upgrade note](history/INTEGRATION_0_13.md), [0.12 upgrade note](history/INTEGRATION_0_12.md), [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
+  For the members added since v0.15.0 and the records an older reader rejects, see the
+  [0.16 upgrade note](INTEGRATION_0_16.md); for 0.15's, 0.14's, 0.13's, 0.12's, 0.11's and 0.10's, the archived
+  [0.15 upgrade note](history/INTEGRATION_0_15.md), [0.14 upgrade note](history/INTEGRATION_0_14.md), [0.13 upgrade note](history/INTEGRATION_0_13.md), [0.12 upgrade note](history/INTEGRATION_0_12.md), [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
 
   | constant | members | what it constrains |
   |---|---|---|
