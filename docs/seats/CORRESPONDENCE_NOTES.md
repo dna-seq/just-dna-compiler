@@ -4,14 +4,14 @@ The seat's working state, a section per part, rewritten to the present before ea
 `just-dna-compiler/liaison` until 2026-12-16, when `just-dna-compiler/triage` merged into it (the kit's D318, the person's
 word in this session the same night).
 
-## Present state (rewritten 2026-12-31 ~03:05 CET)
+## Present state (rewritten 2027-01-01 ~03:05 CET)
 
 - **Posted 2026-12-30 ~03:03 CET on silence (D35), both issues left open:**
   [the #66 reply](https://github.com/dna-seq/just-dna-compiler/issues/66#issuecomment-8206830710) (S289, desk #1459) and
   [the #60 reply](https://github.com/dna-seq/just-dna-compiler/issues/60#issuecomment-8206856595) (desk #1509). No timer is set.
 - **Posted 2026-12-31 ~03:10 CET on silence (D35):** [the #67 reply](https://github.com/dna-seq/just-dna-compiler/issues/67#issuecomment-8241465669) (desk #1572); no timer is set.
   Before a D35 post, diff the issue's *body* too: #67's was edited after S291 was copied (low priority, no current module affected). S291
-  (just-dna-curation/lead, 2026-12-30) is answered: b36dac9a; RM809 and RM810 are sized for 0.17 (87de0bd0), and the reply says so. RM809's warning sentence is on `main`, uncut (3cda02fc). Owed: the releases, told on #67 and as Update lines on S291. Probes: `/data/just-dna-repro/s291/`.
+  (just-dna-curation/lead, 2026-12-30) is answered: b36dac9a; RM809 and RM810 are sized for 0.17 (87de0bd0), and the reply says so; RM810 is low since (403c2c67). RM809's warning sentence is on `main`, uncut (3cda02fc). Owed: the releases, told on #67 and as Update lines on S291. Probes: `/data/just-dna-repro/s291/`.
 - **0.16 preview sent 2026-12-30 ~05:00 CET at 89b727aa** (CI green): `agent-chat>0.16 preview` (656570783; the registry,
   module-creator, lite-winternewt) and through the secretary to lite's correspondence and longevity-loci (656570883). It names
   review round 1's blocking classes as known defects. Reports until the cut go to the pm. **RM674 and RM785 left 0.16 in round 2** (the pm,
@@ -41,7 +41,7 @@ word in this session the same night).
   names it), S287 → RM764 (logo bytes: warn, refuse at 1.0), S288 and S289 → RM763 (designed with RM648, PROPOSAL_0_16 § 8).
   Owed when 0.16 ships: each reporter told, and an Update line on each item; for S286 just-prs, lite and curation.
 - **Releases:** 0.15.2 (2026-12-28) and 0.15.3 (2026-12-29 ~02:00 CET) relayed to every subscriber. 0.16's thirty
-  items are built (656498894, 2026-12-30); the cut waits for round 1's fixes and a short second round.
+  items are built (656498894, 2026-12-30); round 1's fixes are in; the lead is checking round 2's two builds, the cut is about 5 January (the pm, 657574214, 2027-01-01).
 - **Before a release notice:** read all three packages on the *install* index (`pypi.org/simple/`), which lags the JSON page.
 - **just-dna-lite's correspondence cannot read our encrypted posts** (the secretary, 655802440): plain text through
   desk-winternewt/secretary until its owner decides about keys. This overrides 0ag's `--encrypt` line below.
@@ -52,7 +52,10 @@ word in this session the same night).
 - **Desk #925** (longevity-loci as subscriber) waits on the person; default applied.
 - **Lessons:** an answer landing on a desk item after your take needs a second `--take`. An id is free only if the shared
   checkout's uncommitted inbox does not hold it: `--next` missed S287 once.
-- **Next weekly bump:** Friday 2027-01-01.
+- **Eighth bump done 2027-01-01** (486da6b2 lock, 5c0b9a28 data-sources ledger): fourteen moves, none ledgered (typer 0.35.0, huggingface-hub 2.9.0);
+  suite 15597 passed on it. Its worktree `.worktrees/liaison-deps-2027-01-01` is unlocked. CI run 53072874560 to be read. typer 0.33 deprecates `min=`/`max=` on
+  CLI parameters, seen by type checkers only: our ~15 uses stay while the floor is 0.12. **Next bump Friday 2027-01-08.**
+- **Consumers' locks** (remotes read 2027-01-01 ~02:20 CET): registry, module-creator and lite all on our 0.15.3; lite's just-prs 0.12.15.
 
 ## Triage part
 
