@@ -199,6 +199,8 @@ insertion is filled on the deletion), a known issue in INTEGRATION_0_16.
 
 The reviewer then re-runs the probe matrix on the second pass and reads that diff alone.
 
+**The second pass, read (2027-01-01, on 749c180b): the outcomes are right.** The 108 cases differ from 0.15.3 in exactly the four, and wider probes of other tables, two terms and wrong coordinates found nothing. One residue of words: with a scoring term that agrees at another coordinate beside the wrong ALT, the refusal only says to run `enrich --rederive`, which repeats it. It gets one conditional sentence in the message (correct the ALT or the coordinate if re-deriving leaves the refusal), and its three cases are asserted. No verdict changes, so no reviewer reads it again: once the lead shows the 108 outcomes unchanged, the review has passed. Any later finding of that kind, a right outcome with imperfect words, is 0.17's.
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).
