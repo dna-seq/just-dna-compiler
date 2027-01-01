@@ -447,8 +447,8 @@ leaves the digest and `content_signature` unchanged on recompilation.
   | `VALID_TRAIT_BOUNDS` | 2 (closed) | which way a single figure limits the estimate |
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
   | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
-  | `VALID_WARNING_CODES` | 123 (closed) | codes for compiler and enricher findings, including `state_direction_disagree` and `clin_sig_opposite_sign` for opposite signs on one row (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 93 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_WARNING_CODES` | 124 (closed) | codes for compiler and enricher findings, including `state_direction_disagree` and `clin_sig_opposite_sign` for opposite signs on one row (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_ERROR_CODES` | 94 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet

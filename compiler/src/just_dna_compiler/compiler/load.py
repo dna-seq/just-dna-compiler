@@ -24,8 +24,11 @@ from just_dna_compiler.compiler.table_checks import _examples, _validate_table_k
 from just_dna_compiler.compiler.tables import (
     _PANEL_COMPANIONS,
     _PANEL_MODELS,
+    _TABLE_DUPE_KEYS,
     AUTHORED_NON_KIND_TABLES,
     TABLE_KINDS,
+    _model_rows,
+    _RowKey,
     _Tables,
 )
 from just_dna_compiler.compiler.variant_checks import _another_build_names_contig, restamp_for_build
@@ -374,22 +377,32 @@ def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[AuthoredMod
         return (rows if table.cites else []), errors, warnings
     if not rows:
         return [], [CodedError("table_empty", f"{table.csv} is present but has no rows.")], warnings
-    key_errors, key_warnings = _validate_table_kind(table.csv, table.model, rows)
-    if table.model is ConditionFactRow:
-        key_errors = [
-            restate_error(
-                e, f"{e}. Unit does not split a group. Keep one figure, on the scale the source prints."
-            )
-            if error_code(e) == "duplicate_row_key"
-            else e
-            for e in key_errors
-        ]
+    duplicates: set[int] = set()
+    key_errors, key_warnings = _validate_table_kind(
+        table.csv, table.model, rows, duplicate_indices=duplicates
+    )
+    if duplicates and table.model is ConditionFactRow:
+        # Match each refusal to its own group, even when other keys intervene.
+        keyfn = _TABLE_DUPE_KEYS[ConditionFactRow]
+        first: dict[_RowKey, ConditionFactRow] = {}
+        repeated = iter(i for i, e in enumerate(key_errors) if error_code(e) == "duplicate_row_key")
+        for index, row in enumerate(_model_rows(rows, ConditionFactRow)):
+            previous = first.setdefault(keyfn(row), row)
+            if index not in duplicates:
+                continue
+            i = next(repeated)
+            advice = "Unit does not split a group. Keep one figure, on the scale the source prints."
+            if previous.interval and row.interval and previous.interval != row.interval:
+                advice = f"Choose one interval ({previous.interval} or {row.interval}) for this figure."
+            key_errors[i] = restate_error(key_errors[i], f"{key_errors[i]}. {advice}")
 
-    if key_errors and table in _PANEL_COMPANIONS:
+    if duplicates and table in _PANEL_COMPANIONS:
+        keyfn = _TABLE_DUPE_KEYS[table.model]
+        keys = [str(keyfn(rows[i])) for i in sorted(duplicates)]
         errors.append(
             CodedError(
                 "duplicate_row_key",
-                f"{table.csv}: {len(key_errors)} repeated keys ({_examples(key_errors)}).",
+                f"{table.csv}: {len(keys)} repeated keys ({_examples(keys)}).",
             )
         )
         return rows, errors, warnings

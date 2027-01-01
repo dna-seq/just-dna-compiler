@@ -1894,6 +1894,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "meta_member_drug_disagrees",  # a drug-scoped meta row whose member reaches rows about another drug
         # ── cited section facts (0.16, RM648 and RM763) ──
         "trait_category_unused",  # no annotation row uses the report section
+        "period_prevalence_missing_population",  # no cell names the observation period
         "condition_source_terms_unknown",  # no commercial verdict for a named condition source
         # ── structural-variant extents (sv_extents.csv, 0.15, RM688) ──
         "sv_extent_describes_nothing",  # an extent row whose allele no variant or haplotype row carries at that variant
@@ -2058,6 +2059,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         # ── the files shipped beside the parquets ──
         "provenance_invalid",  # provenance.json does not validate
         "provenance_unreadable",  # provenance.json could not be read
+        "readme_unreadable",  # the selected readme could not be read
         "logo_unreadable",  # the selected logo could not be read
         "ancillary_extension_unsupported",  # a logo or readme whose extension the manifest cannot carry
         # ── the overlay (overrides.csv) ──

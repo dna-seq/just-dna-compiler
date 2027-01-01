@@ -132,3 +132,40 @@ def test_directory_named_logo_is_not_selected(spec: Path, tmp_path: Path) -> Non
     assert validate_spec(spec, strict=True).valid
     compiled = compile_module(spec, tmp_path / "out", strict=True)
     assert compiled.success and compiled.manifest and compiled.manifest.logo is None
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_rm793_unreadable_readme_refuses_before_output(spec: Path, tmp_path: Path, strict: bool) -> None:
+    readme = spec / "README.md"
+    readme.chmod(0)
+    try:
+        readme.read_bytes()
+    except PermissionError:
+        pass
+    else:
+        pytest.skip("this user can read a mode-zero file")
+    out = tmp_path / "out"
+    checked = validate_spec(spec, strict=strict)
+    compiled = compile_module(spec, out, strict=strict)
+    assert not checked.valid and not compiled.success
+    assert checked.errors == compiled.errors
+    assert checked.errors_summary == compiled.errors_summary == {"readme_unreadable": 1}
+    assert "README.md could not be read" in checked.errors[0]
+    assert not out.exists()
+
+
+def test_rm793_explicit_readme_takes_precedence(spec: Path, tmp_path: Path) -> None:
+    chosen = tmp_path / "chosen.md"
+    chosen.touch(mode=0)
+    try:
+        chosen.read_bytes()
+    except PermissionError:
+        pass
+    else:
+        pytest.skip("this user can read a mode-zero file")
+    assert validate_spec(spec).valid
+    out = tmp_path / "out"
+    result = compile_module(spec, out, readme_file=chosen)
+    assert result.errors_summary == {"readme_unreadable": 1}
+    assert "chosen.md could not be read" in result.errors[0]
+    assert not out.exists()

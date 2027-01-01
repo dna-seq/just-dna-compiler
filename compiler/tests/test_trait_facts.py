@@ -436,3 +436,49 @@ def test_negative_zero_round_trips_as_zero(
     assert content_signature(back) == content_signature(spec)
     stored = pl.read_parquet(tmp_path / "out" / Path(name).with_suffix(".parquet"))
     assert {field: str(stored[field][0]) for field in fields} == dict.fromkeys(fields, "0.0")
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_rm791_period_prevalence_needs_a_period_hint(tmp_path: Path, strict: bool) -> None:
+    spec = _spec(tmp_path / "spec")
+    period = dict(_RATE, kind="period_prevalence")
+    missing = [period, dict(period, sex="female", population="")]
+    controls = [_RATE, dict(period, population="England")]
+    _write(spec / _C, missing + controls)
+    checked = validate_spec(spec, strict=strict)
+    out = tmp_path / "out"
+    compiled = compile_module(spec, out, strict=strict)
+    assert checked.valid and compiled.success, compiled.errors
+    back = reverse_module(out, tmp_path / "back")
+    again = compile_module(back, tmp_path / "again", strict=strict)
+    assert again.success and again.manifest.artifact.digest == compiled.manifest.artifact.digest
+    phrase = f"{len(missing)} period_prevalence row(s) have no population. Name the period in population."
+    for result in (checked, compiled, compiled.manifest.compilation, again.manifest.compilation):
+        assert [w for w in result.warnings if "period_prevalence" in w] == [f"{_C}: {phrase}"]
+        assert result.warnings_summary["period_prevalence_missing_population"] == 1
+    _write(spec / _C, controls)
+    assert "period_prevalence_missing_population" not in validate_spec(spec, strict=strict).warnings_summary
+
+
+def test_rm794_interval_advice_belongs_to_the_repeated_age(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec")
+    age = dict(
+        _RATE,
+        kind="age_at_first_record",
+        statistic="median",
+        value="61",
+        unit="years",
+        value_low="53",
+        value_high="71",
+        interval="middle_half",
+    )
+    other = dict(
+        age, category=age["category"].upper(), interval="confidence_95", value_low="60", value_high="62"
+    )
+    _write(spec / _C, [age, _RATE, other, dict(_RATE, unit="percent", value="12.72")])
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert result.errors_summary == {"duplicate_row_key": 2}
+        interval, unit = result.errors
+        assert "Choose one interval" in interval and "Unit does not split" not in interval
+        assert age["interval"] in interval and other["interval"] in interval
+        assert "Unit does not split a group" in unit and "Choose one interval" not in unit

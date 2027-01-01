@@ -896,6 +896,14 @@ def _reach_logo_unreadable(tmp: Path) -> set[str]:
     return _codes(ancillary_errors(tmp, warnings_out=[]))
 
 
+def _reach_readme_unreadable(tmp: Path) -> set[str]:
+    if os.geteuid() == 0:
+        pytest.skip("root reads a file whatever its mode")
+    tmp.mkdir()
+    (tmp / "README.md").touch(mode=0)
+    return _codes(ancillary_errors(tmp))
+
+
 def _reach_extension(tmp: Path) -> set[str]:
     tmp.mkdir()
     (tmp / "logo.bmp").write_bytes(b"BM")
@@ -1125,6 +1133,7 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
     "provenance_invalid": _reach_provenance_invalid,
     "provenance_unreadable": _reach_provenance_unreadable,
     "logo_unreadable": _reach_logo_unreadable,
+    "readme_unreadable": _reach_readme_unreadable,
     "ancillary_extension_unsupported": _reach_extension,
     "overlay_operations_mixed": lambda tmp: _codes(
         overlay_coherence_errors(

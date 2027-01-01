@@ -132,6 +132,15 @@ Feature: The spec directory and the cells inside it
     And the compiler leaves the output directory absent
 
   # source: compiler/src/just_dna_compiler/compiler/manifest.py
+  # anchor: ancillary_errors
+  @refusal @both_modes @parity
+  Scenario: the selected readme cannot be opened
+    Given a spec directory with an unreadable README.md
+    When the module is validated and compiled
+    Then both refuse with readme_unreadable saying the readme "could not be read"
+    And the compiler leaves the output directory absent
+
+  # source: compiler/src/just_dna_compiler/compiler/manifest.py
   # anchor: discover_logs
   @code:log_file_not_shipped @actionable @both_modes
   Scenario: a file under logs/ that discovery leaves behind
@@ -384,6 +393,15 @@ Feature: The spec directory and the cells inside it
     When the author validates or compiles the module
     Then each table draws one warning saying "unused category"
     And all the rows remain in the artifact
+
+  # source: compiler/src/just_dna_compiler/compiler/trait_fact_checks.py
+  # anchor: _check_trait_facts
+  @code:period_prevalence_missing_population @actionable @both_modes @parity
+  Scenario: a period prevalence without a population
+    Given a period_prevalence row in condition_facts.csv with population empty
+    When the author validates or compiles the module
+    Then one warning counts the affected rows and says "Name the period in population."
+    And the figure remains in the artifact
 
   # source: compiler/src/just_dna_compiler/compiler/trait_fact_checks.py
   # anchor: _check_trait_facts

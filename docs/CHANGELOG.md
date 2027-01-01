@@ -41,6 +41,52 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-01 — RM816: strict coordinate refusals identify the sibling or the missing judgement (a minor, for 0.17)
+
+At a respelled coordinate, a row with no ALT can share a refusal with a row that states
+a wrong ALT. The blank row's refusal now points to that ALT. With no verdict recorded,
+the refusal suggests `enrich --rederive` if the reference can judge the spelling and tells
+the author what to correct if the disagreement persists. Neither the decision nor the
+best-effort warning changes.
+
+## 2027-01-01 — RM797: panel duplicate examples show the repeated keys (a minor, for 0.17)
+
+For a panel companion such as `ancestry_people.csv`, the refusal now names the file once
+and gives up to three keys in authored order. It still counts all repeats and reports one
+`duplicate_row_key` finding.
+
+## 2027-01-01 — RM796: a missing statistic stops manifest assembly (a minor, for 0.17)
+
+The compiler now reads every statistic it takes from validation by key. If a computation
+is skipped, a missing key stops the build instead of putting a zero or an empty collection
+in the manifest. A panel without variants still carries every ClinVar tier at zero.
+
+## 2027-01-01 — RM795: scaffold offers an annotation table for section facts and structural extents (a minor, for 0.17)
+
+Asked for `heritability.csv`, `condition_facts.csv` or `sv_extents.csv` alone, `scaffold` now
+explains why the table needs company and offers `variants.csv` with its `studies.csv`.
+When the plan already has an annotation table these companions add nothing.
+
+## 2027-01-01 — RM794: the duplicate figure refusal names the competing intervals (a minor, for 0.17)
+
+One median age can be reported with its middle half or its 95% confidence interval.
+When two rows for that age give different intervals, `duplicate_row_key` now names both
+and asks the author to choose one. The grouping rule is unchanged.
+
+## 2027-01-01 — RM793: an unreadable readme stops the compile before the first write (a minor, for 0.17)
+
+A selected `README.md` with no read permission used to pass validation and leave a partial
+artifact when copying failed. The shared ancillary check now reports `readme_unreadable`
+through both commands before the compiler creates the output directory. The same check
+covers an explicit readme path. Logo and provenance failures keep their own codes.
+
+## 2027-01-01 — RM791: a missing period draws a warning (a minor, for 0.17)
+
+For a `period_prevalence` figure in `condition_facts.csv`, name the period in `population`.
+Both modes of validation and compilation now count rows with that cell empty in one
+`period_prevalence_missing_population` warning. A filled cell is free text, so the compiler
+cannot check what period it describes.
+
 ## 2027-01-01 — RM811: validate and compile warn about opposite signs on one row (a minor, for 0.17)
 
 A row could say `risk` in `state` and `protective` in `direction` without a warning. Both commands now

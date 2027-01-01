@@ -57,6 +57,21 @@ def _check_trait_facts(
                     )
                 )
 
+    missing_period = sum(
+        1
+        for rows in facts.values()
+        for row in rows
+        if isinstance(row, ConditionFactRow) and row.kind == "period_prevalence" and not row.population
+    )
+    if missing_period:
+        warnings.append(
+            CodedWarning(
+                "period_prevalence_missing_population",
+                f"condition_facts.csv: {missing_period} period_prevalence row(s) have no population. "
+                "Name the period in population.",
+            )
+        )
+
     if SOURCES_CSV not in unreadable:
         # Only annotation terms govern sale of authored content. A declaration about a
         # different use of this same source cannot cover the figure.

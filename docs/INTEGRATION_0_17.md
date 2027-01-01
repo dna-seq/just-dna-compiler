@@ -22,17 +22,38 @@ The table is checked against the closed vocabularies of 0.16.0 (the `v0.16.0` ta
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM811) | `state_direction_disagree` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM811) | `clin_sig_opposite_sign` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM791) | `period_prevalence_missing_population` |
 
-A reader on 0.16 that validates a manifest or a verification document carrying either code in a warnings summary rejects it.
+A reader on 0.16 that validates a manifest or a verification document carrying any of these codes in a warnings summary rejects it.
 
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
+
+For consumers of compiler results, the additional closed member is listed separately.
+
+| New result code | Vocabulary | Where it appears |
+| --- | --- | --- |
+| `readme_unreadable` | `VALID_ERROR_CODES` | `errors_summary` on validation or compilation failure (RM793) |
 
 ### New public names and fields
 
 None yet.
 
 ### Behaviour changes
+
+- **Section facts (RM791, RM794).** Both modes warn once for `period_prevalence` rows with empty
+  `population`. Name the period there. A duplicate figure with two different intervals still fails
+  with `duplicate_row_key`, now naming the intervals to choose between.
+- **Unreadable readme (RM793).** Validation and compilation return `readme_unreadable` before
+  the compiler creates the output directory. Callers can use the same result channel as for an unreadable logo.
+- **Scaffolding (RM795).** With no annotation table planned, requesting `heritability.csv`,
+  `condition_facts.csv` or `sv_extents.csv` also plans the missing files of the variants and studies pair.
+- **Manifest statistics (RM796).** A missing preflight statistic stops manifest creation. Computed zeros
+  and empty lists still publish as before.
+- **Panel companions (RM797).** The `duplicate_row_key` summary shows repeated keys alone in its examples.
+- **Strict coordinate refusals (RM816).** A blank ALT can point to the sibling whose ALT was judged a
+  different event. With no verdict, the refusal suggests `enrich --rederive` if the reference can judge
+  the spelling, then correcting a persistent disagreement. Verdicts and best-effort warnings are unchanged.
 
 **A row whose own cells disagree about the sign is warned about (RM811).** `validate` and `compile` warn, in both modes and
 never as an error, when one row states opposite signs: `state` against `direction` (`state_direction_disagree`), or `clin_sig`

@@ -573,6 +573,9 @@ def test_the_companion_mapping_states_both_pairs() -> None:
     assert COMPANION_KINDS == {
         "variants.csv": ("studies.csv",),
         "studies.csv": ("variants.csv",),
+        "heritability.csv": ("variants.csv", "studies.csv"),
+        "condition_facts.csv": ("variants.csv", "studies.csv"),
+        "sv_extents.csv": ("variants.csv", "studies.csv"),
         "model_terms.csv": ("meta.csv",),
         "score_references.csv": ("model_terms.csv", "meta.csv"),
         "ancestry_markers.csv": ("ancestry_groups.csv",),
@@ -673,3 +676,16 @@ def test_loadings_offer_either_partner_and_only_require_a_scale_with_people(tmp_
     assert not (combined / people).exists()
     with (combined / axes).open() as stream:
         assert {row["singular_value"] for row in csv.DictReader(stream)} == {""}
+
+
+@pytest.mark.parametrize("kind", ["heritability.csv", "condition_facts.csv", "sv_extents.csv"])
+def test_rm795_companions_alone_get_a_grounded_core(tmp_path: Path, kind: str) -> None:
+    spec = tmp_path / "spec"
+    plan = scaffold_module(spec, kinds=[kind], name="demo")
+    assert {p.name for p in plan.created} == {MODULE_SPEC, kind, "variants.csv", "studies.csv"}
+    assert any("no annotation table" in w and kind in w for w in plan.warnings)
+    _fill_module(spec)
+    assert validate_spec(spec).valid, validate_spec(spec).errors
+    assert companions_for([kind, "studies.csv"]) == ["variants.csv"]
+    assert companions_for([kind, "variants.csv"]) == ["studies.csv"]
+    assert all("variants.csv" not in companions_for([kind, t]) for t in _RECOGNIZED_TABLES)

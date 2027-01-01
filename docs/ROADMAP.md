@@ -2314,6 +2314,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 
 **Proposed.** A warning, not a refusal, when `kind` is `period_prevalence` and `population` is empty. `population` is free text, so a filled cell cannot prove that a period is stated, and the check says nothing about one.
 
+**Built (2027-01-01, on the `0.17` branch).** The shared preflight counts `period_prevalence` rows with an empty
+`population` in one actionable warning, `period_prevalence_missing_population`. Neither mode refuses a row or
+interprets a filled cell. The figure and the blank cell survive reverse and recompilation.
+
+**Residuals** none.
+
 ## RM792 — no test walks the authored float fields for a negative zero, and `weight` in `variants.csv` loses one on the round trip
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, traits T5's other half; placed by the pm, 2026-12-30) · **Owner** format (the authored row models) + a guard test · *related* RM779
@@ -2330,6 +2336,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 
 **Proposed.** One readable-file check for every ancillary file, run before the output directory is made, rather than one check per file as each is found. It needs a new error code; the reviewer notes that `VALID_ERROR_CODES` is bound to no published field, so that is not an old-reader break.
 
+**Built (2027-01-01, on the `0.17` branch).** One pass over the selected provenance document, logo and readme
+checks readability before output. The parser and logo check supply their own reads. A readme that cannot be
+read gives `readme_unreadable` in validation and compilation. No encoding requirement was added.
+
+**Residuals** none.
+
 ## RM794 — one age given with two intervals is refused as a duplicate, and the message speaks of units, which is not the cause
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, traits T7.2; placed by the pm, 2026-12-30: the message only) · **Owner** compiler (the duplicate-key message for `condition_facts.csv`) · *related* RM763, RM771
@@ -2337,6 +2349,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 **What happens.** A median age given once with its middle half and once with its 95 % interval makes two rows of `condition_facts.csv` with one key, because `interval` is not in the key. The second is refused, and the message talks about units, so the author looks for a fault that is not there. Reported by the reviewer.
 
 **Proposed.** The refusal stays: one age has one row. The message names the interval when two intervals are what differs, and says that one of them has to be chosen.
+
+**Built (2027-01-01, on the `0.17` branch).** For two rows with the same condition key and different stated intervals,
+the refusal names both and asks for one. A change of unit alone still gets the scale advice. Neither the
+key nor the refusal code changed.
+
+**Residuals** none.
 
 ## RM795 — `scaffold` plans a companion table alone and does not say that it cannot form a module
 
@@ -2346,6 +2364,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 
 **Proposed.** `scaffold` offers the companion for `heritability.csv`, `condition_facts.csv` and `sv_extents.csv`, as it does for `studies.csv`.
 
+**Built (2027-01-01, on the `0.17` branch).** With no lead table planned, `companions_for` offers the variants and
+studies pair for either section fact table or `sv_extents.csv`. The scaffold explains each addition. A requested
+lead or one supplied by the panel rules prevents an unnecessary pair. No composition rule changed.
+
+**Residuals** none.
+
 ## RM796 — the manifest's `Stats` reads each key with a default, so a statistic nobody computed is published as an empty or zero one
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (found by RM761's reference example, 2026-12-30; placed by the pm with the traits report, as a guard) · **Owner** compiler (`compiler.manifest`) · *related* RM761
@@ -2354,6 +2378,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 
 **Proposed.** The lookups take no default, so a key `module_stats` did not give stops the compile instead of reaching the manifest as a zero.
 
+**Built (2027-01-01, on the `0.17` branch).** Manifest assembly indexes the preflight statistics directly. A test
+compares the keys read with the fields of `Stats` apart from the materialized `weights_rows`. A skipped update
+on the ancestry panel stops publication. No calculation or field changed.
+
+**Residuals** none.
+
 ## RM797 — the duplicate-key message of an ancestry panel's companion tables quotes whole messages as its examples
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, ancestry, reported as not blocking; placed by the pm, 2026-12-30) · **Owner** compiler (`load.load_authored_table`) · *related* RM761, RM762
@@ -2361,6 +2391,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 **What happens.** When a panel's companion table repeats keys, the findings are gathered into one, and the branch passes the error strings to `_examples` where the repeated keys belong. The file's name then appears four times in one sentence. Run by the reviewer: `ancestry_people.csv: 29 repeated keys (e.g. ancestry_people.csv: duplicate row for key ('same',); ancestry_people.csv: duplicate row for key ('same',); … (+26 more))`. The message is bounded, 217 characters there, so the fault is cosmetic. It is new in 0.16 and reachable only on the new tables.
 
 **Proposed.** The examples are the repeated keys.
+
+**Built (2027-01-01, on the `0.17` branch).** The loader reads the repeated rows' canonical keys from the duplicate
+registry using the checker's indices. It shows bounded examples in input order without embedding refusal
+sentences. The total and the single `duplicate_row_key` code are unchanged.
+
+**Residuals** none.
 
 ## RM798 — `SOURCE_TAXA` has no `dbsnp`, so a human dbSNP placement on an animal module is not named
 
@@ -2671,6 +2707,13 @@ own item; a cap that real archives reach is a finding for the pm, since the cap 
 **Repair, as sized.** One sentence in each case, in the strict refusal alone: the blank row names the sibling row whose ALT was judged a different event, and a table with no verdict names `enrich --rederive`, then the condition RM808 settled (if the refusal is still there after re-deriving, correct the ALT or the coordinate). No verdict, no code and no best-effort warning changes. First establish which cases reach the second text with a reference that cannot judge at all, since re-deriving does not help there and the sentence must not promise it.
 
 **Tests.** Both cases refused with the new words before and after `--rederive`, and the reviewer's 108-case matrix keeps its outcomes.
+
+**Built (2027-01-01, on the `0.17` branch).** The strict text names the sibling's ALT only when a different-event
+verdict binds it at this coordinate. With no verdict, it gives `enrich --rederive` conditionally and the
+correction for a persistent disagreement. The recorded NUDT15 window gives a verdict where a run without
+those bases returns `undecided`. No verdict, code or best-effort warning changed.
+
+**Residuals** none.
 
 # Not format scope
 
