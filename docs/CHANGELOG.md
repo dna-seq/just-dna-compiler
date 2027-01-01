@@ -337,6 +337,13 @@ when the store cannot supply the files. Coverage distinguishes an absent article
 outage and names the versions. Empty files have their own reason. A slow PDF reader is stopped
 after 60 seconds so the pass can search the next file.
 
+## 2026-12-30 — RM809, first half: the title warning says to delete the citation's row (a patch, for the next one after 0.15.3)
+
+`just-dna-enricher literature` warns when a paper's quotes are only its title, and says to replace them. A pinned row of `literature.csv` is
+refetched only when the number of quotes changes, so the replaced quote kept the title's result: a passage found nowhere in the paper was still
+reported as found. The warning now adds the missing step, deleting that row before the next run. The defect itself is fixed in 0.17
+([RM809](ROADMAP.md#rm809--a-quote-replaced-by-another-keeps-the-old-ones-verdict-so-a-passage-that-is-not-in-the-paper-is-reported-as-found)).
+
 ## 2026-12-28 — `v0.15.3`: format, compiler, enricher 0.15.3 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.3` off `main`, merged at `4ff43042`, **published** to PyPI on 2026-12-29 from `653ed3bb` (the

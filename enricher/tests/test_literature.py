@@ -1437,6 +1437,41 @@ def test_a_title_as_quote_is_reported_whatever_the_quote_check_makes_of_it(tmp_p
     assert green.titles_as_quotes == [_REAL]
 
 
+def test_the_title_warnings_remedy_settles_the_replaced_quote(tmp_path: Path) -> None:
+    """RM809: a quote replaced at the same count keeps the pinned result, so the warning says to delete the row.
+
+    Both halves run: following the whole remedy gives the new quote its own result, and skipping the
+    deletion does not. The second half goes when a pin records which quotes it is about.
+    """
+    spec = _spec(
+        tmp_path / "s", f'rsid,pmid,provenance_quote\nrs334,{_REAL},"{_title_of(_REAL).rstrip(".")}"\n'
+    )
+
+    def pinned_found() -> str:
+        with (spec / "literature.csv").open() as handle:
+            return next(csv.DictReader(handle))["quotes_found"]
+
+    _run(spec)
+    assert pinned_found() == "1"
+    (spec / "studies.csv").write_text(
+        f"rsid,pmid,provenance_quote\nrs334,{_REAL},words nowhere in this article\n"
+    )
+    _run(spec)
+    assert pinned_found() == "1"
+    pins = spec / "literature.csv"
+    pins.write_text(pins.read_text().splitlines()[0] + "\n")
+    _run(spec)
+    assert pinned_found() == "0"
+
+
+def test_the_title_warning_names_the_whole_remedy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    result = LiteratureResult(rows=[], titles_as_quotes=[_REAL])
+    monkeypatch.setattr(pass_commands, "enrich_literature", lambda *a, **k: result)
+    run = CliRunner().invoke(app, ["literature", str(_spec(tmp_path / "s", f"rsid,pmid\nrs334,{_REAL}\n"))])
+    assert "Replace it with the passage" in run.output
+    assert "delete the article's row from literature.csv" in run.output
+
+
 def test_a_located_passage_is_not_reported_as_a_title(tmp_path: Path) -> None:
     """The negative half, on the same article, with a phrase taken from its real fulltext."""
     text = extract_text(_FULLTEXT_XML)

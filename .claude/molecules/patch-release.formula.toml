@@ -103,8 +103,8 @@ title = "08 Acceptance on the cut branch: the full suite, lint, key types, stric
 description = """
 Run, detached: sh .claude/codex-build.sh accept .worktrees/cut-{{version}}   (0.13.1: about 48 minutes)
 Two tests read the gates line, which step 09 fills, so they are red on this run by construction: a report naming only them is a pass.
-Acceptance stops at its first red: after a red suite, run the rest by hand, ruff check, ruff format --check, mypy,
-python3 .github/scripts/key_type_gate.py, and uv run --group docs properdocs build --strict -f mkdocs.yml.
+Acceptance runs every step whatever the one before said (lint, format, the key type gate and mypy first, then the
+suite, then the strict docs build), so a red run already names every red step: nothing is run by hand after it.
 A real red: fix, commit, rerun the tests that read the changed files.
 Done when: every red is the gates line's or fixed, each fix's tests rerun green, and the hand-run checks exit 0; the close reason
 names each. (as run on 0.13.1: 12900 passed, 3 failed, 2 of them the gates line)

@@ -594,3 +594,15 @@ lose that.
 **Rejected:** the variant tables alone (the question's default), which leaves just-vcf shipping the people's half itself, so
 the two halves can drift apart. **Cost, accepted:** the format carries per-person rows for the first time, about people
 recruited by research projects, so each panel's terms are read for that use before it is published.
+
+## D44 — AlphaMissense stays out of 0.16; asked again at 0.18's scoping (2026-12-31)
+
+**Decided by default:** [desk #1455](https://github.com/fogbank-isles/desk/issues/1455) asked whether a module may carry AlphaMissense's predictions from 0.16. Nobody answered by
+its deadline, so its stated default holds: no. These are the question's words, not the maintainer's.
+
+**Why it was the default:** nobody is waiting for the table, and 0.16's 30 items were built and in review. It says nothing against
+the source: its predictions are CC BY 4.0 (RM23).
+
+**Rejected:** a table in 0.16, which would have put a computer's prediction beside findings from published studies, a line no module
+crosses today, and would have to stay in every release until 1.0. **Cost, accepted:** apps that want such predictions keep adding them
+on their own. **What stays open** is that line itself, for 0.18, the next feature minor.

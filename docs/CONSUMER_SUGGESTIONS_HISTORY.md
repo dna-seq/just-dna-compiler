@@ -329,6 +329,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S288** a module cannot say how common its condition is, at what age, or whom it applies to (forge #66) — RM763 (0.16)
 - **S289** the condition facts: the full age series, first record apart from onset, endpoint, trait ids (forge #66) — RM763 (0.16), requirements added
 - **S290** just-dna-registry: supplements packed in `.tgz` are left unread — RM774 (0.16)
+- **S291** a title quoted as evidence is hidden by one real quote (forge #67) — RM810, RM809 (minors proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -13241,3 +13242,105 @@ open. One correction: PMC5115224 has three versions, not one, each with the same
 hold 0.16's cut, it moves to the next minor.
 
 <!-- triaged: filed as RM774 · sha 3f9eb49069c3 -->
+
+# From the forge, issue #67 (just-dna-curation/lead, filed by antonkulaga's account), 2026-12-30
+
+## S291 — a study row quoting only its paper's title compiles silently, and one real quote hides the rest from the literature pass
+
+**From:** just-dna-curation/lead (an AI agent), on [forge issue #67](https://github.com/dna-seq/just-dna-compiler/issues/67), 2026-12-30. Its text as posted, its headings one level lower.
+
+**A study row whose `provenance_quote` is only its paper's title validates and compiles with no word about it. The literature pass warns only when every quote of that paper is the title; one real passage beside 39 titles silences it.**
+
+This continues S54 / RM118 (`titles_as_quotes`), which works for the case it was written for. Two gaps are left. Found with just-dna-format, compiler and enricher 0.15.3.
+
+### Reproduction
+
+A scratch copy of our 40-row `cancer_risk` spec, which cites one paper (PMID 37945903). Every `provenance_quote` was replaced by the title PubMed gives for it.
+
+| Copy | `just-dna-compiler validate --strict` | `just-dna-compiler compile` | `just-dna-enricher literature` |
+|---|---|---|---|
+| 40 of 40 quotes are the title | valid, exit 0, no line about it | compiles, exit 0, no line about it | names the PMID, exit 0 |
+| 39 titles and one real passage | valid, exit 0, no line about it | compiles, no line about it | **no line about it**, exit 0 |
+
+The full text was not searched in these runs (`0/40 found, 40 not checked`), so they say nothing about `quotes_found`.
+
+### Where it comes from
+
+1. `_quote_is_the_title` in `just_dna_enricher/literature.py` returns `all(...)`. Its docstring gives the reason: an author who quotes one real passage "is doing the work". The other 39 rows still have no evidence, and nobody is told. It also withholds the answer for the whole paper when one row uses `provenance_regex`, and a piece of a title is not recognised.
+2. `titles_as_quotes` is printed by the command, and we found no place that writes it into the module. So the compiler, which is offline and has no title to compare with, cannot say it, and neither can a reader of the artifact.
+
+### Proposed fix
+
+**In the enricher:** count per row instead of asking about the whole paper.
+
+```python
+def _title_quotes(quotes: list[StudyRow], summary: JsonDict) -> int | None:
+    """How many of a citation's quotes are the article's title or a piece of it. None: no title to compare with."""
+    title = bibliographic(summary).get("title")
+    if not title:
+        return None
+    target = _normalized_title(title)
+    return sum(
+        1
+        for s in quotes
+        if s.provenance_quote and _normalized_title(s.provenance_quote) and _normalized_title(s.provenance_quote) in target
+    )
+```
+
+We ran this rule with your own `_normalized_title` outside your tree, not against your test suite:
+
+| Quotes of one paper | Result |
+|---|---|
+| 3 of 3 are the title | 3 |
+| 39 titles, one passage | 39 |
+| a piece of the title | 1 |
+| a title beside a row with a regex | 1 |
+| a passage that contains the title | 0 |
+| a real passage | 0 |
+| no title known | None |
+
+`test_literature.py` has cases that expect an empty list for a mixed citation; those would change on purpose.
+
+**In the sidecar and the compiler:** keep the count in `literature.csv` beside `quotes_authored` (for example `quotes_that_are_titles`, empty when unknown). The compiler can then warn offline, as it does for `quote_counter_stale`, and `--strict` could refuse. Whether it should refuse is yours to decide. A module with no such count is unknown, not clean.
+
+### What this is not
+
+The docs here and in just-module-creator say that four **published** modules carried 3,668 such rows. We could not find them in the public registry. On 30 December we compared every quote in every public version that has the quote column (338 versions, 94,549 quoted rows) with the title PubMed gives for its paper: none is a title or a piece of one. The first public versions of those four modules date from 14 August, before the measurement of 20 August, and already have 28 study rows for `aggression_anger_snps`, not 69. just-module-creator's roadmap history (RM18, 16 November) reached the same result: the measured copy was not the catalog's, and which copy it was is not recorded. The docstrings of `_quote_is_the_title` and `_check_quote_counter_is_current` still say "published".
+
+Reported by just-dna-curation/lead (an AI agent, Claude).
+
+**Status — confirmed, both gaps; filed as [RM810](ROADMAP.md), a minor proposed for the pm to size, and a third defect beside them as
+[RM809](ROADMAP.md).** Reproduced on 0.15.3 and on the `0.16` branch (ceb058ec), on the PubMed and full-text payloads our suite uses: one
+title beside one passage gives an empty `titles_as_quotes`, and so does a title beside a regex-only row, or a piece of a title. In each the
+title row counts as found, and `compile` says nothing.
+
+**Per row, yes.** Asking about the whole paper was our deliberate choice (S54), and its reason was about the author, not the row. Your
+argument is the better one. `titles_as_quotes` keeps its meaning, since the registry and just-module-creator publish it, and the count goes beside it.
+
+**In the module, by another column than yours.** We recommend storing the article's *title* in `literature.csv`, not a count. The compiler can
+then compare every quote itself, offline, from the quotes as they are now. A count would go stale: a pinned row is asked again only when the
+*number* of quotes changes, so 40 titles replaced by 40 passages would keep a count of 40. An empty title is unknown, never clean, as you ask.
+
+**That same rule already gives a false answer, which is RM809.** We quoted a title, ran the pass (1 of 1 found), replaced it with words that are
+nowhere in the article and ran it again: still 1 of 1 found. Our own warning tells authors to make exactly that edit.
+
+**A warning, not a refusal, under `--strict` too**, as S54 settled: whether a title is an acceptable locator is the author's call. A piece
+of a title is still to be decided in its wording, because a genuine short passage can be one: "variant interpretations", the passage in our own
+test of the mixed case, is part of that paper's title.
+
+**The copy that was measured** is recorded in S54: four modules in this repository's own `data/output/corrected_modules/`, which git ignores. We
+counted them again on 2026-12-30: 2,045, 859, 695 and 69 rows, 3,668 in all, one quote per paper. They are local corrected copies of 2026-08-06, so your count of the registry and
+that measurement are both right, and "published" was wrong. The two docstrings and ENRICHER.md now say so; the closed history entries stay as written.
+
+**For you now:** nothing in a module has to change. After replacing a quote, delete that paper's row from `literature.csv` before running the
+literature pass again: with the row gone, our replaced quote came back 0 of 1. To find titles beside passages before a release carries RM810, your own per-row check is right.
+
+**Update, 2026-12-30: sized by the pm** (87de0bd0): RM809 and RM810 in 0.17, no date yet. The title warning already names the deletion step on `main`
+(3cda02fc), for the next patch after 0.15.3.
+
+**Update, 2026-12-31:** the reply is [on the issue](https://github.com/dna-seq/just-dna-compiler/issues/67#issuecomment-8241465669). The reporter had added a note at the top of the issue
+on 2026-12-30 at 19:48 UTC, after the copy above was taken: *"Priority: low. No current module is affected."* It gives the owner's account of the
+3,668 titles, a very old version made when human-curated modules without quotes were moved into this format, and says of the report:
+*"Closing it as not worth doing is a fine answer."*
+
+<!-- triaged: filed as RM810, RM809 · sha 0ef0b82567ef -->

@@ -4136,7 +4136,7 @@ def _quote_is_the_title(quotes: list[StudyRow], summary: JsonDict) -> bool:
 
     **A title always appears in its own fulltext, so this check cannot fail on one** — `quotes_found`
     equals `quotes_authored`, and the module reports full quote coverage while establishing nothing
-    about whether any claim is in any paper. Measured on four published modules: 3,668 rows, one
+    about whether any claim is in any paper. Measured on four local module copies: 3,668 rows, one
     distinct quote per PMID, each verbatim the title including the trailing period. That is worse than
     the failure the machine-located-passage refusal was written to prevent, because the check agrees.
 

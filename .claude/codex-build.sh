@@ -28,12 +28,12 @@
 #                                           below 400: one failed probe is not an outage (desk #831)
 #   codex-build.sh accept-run WT ...        what `accept` runs, in the foreground:
 #                                           the one acceptance every build gets (desk #705, default applied
-#                                           2026-12-14), outside the sandbox, in order, stopping at the first red
-#                                           with its output whole: the full suite at nice 18 (`-n 4`; the schema
-#                                           tests are its first testpath, so they are not run twice), `ruff check` and `ruff format
+#                                           2026-12-14), outside the sandbox, every step run whatever the one before
+#                                           said, each red with its output whole, the cheap ones first: `ruff check` and `ruff format
 #                                           --check`, CI's key type gate where the worktree carries it
 #                                           (.github/scripts/key_type_gate.py, RM543), `uv run mypy` where the worktree's pyproject carries
-#                                           `[tool.mypy]` (RM544), the strict docs build. Then, red or green, the files the build
+#                                           `[tool.mypy]` (RM544), the full suite at nice 18 (`-n 4`; the schema
+#                                           tests are its first testpath, so they are not run twice), the strict docs build. Then, red or green, the files the build
 #                                           touched whose path its brief (WT/data/interim/brief.md) never names, by
 #                                           path, basename, a partial path with a folder in it, or a named
 #                                           directory. Each step has a time limit (ACCEPT_SUITE_SECS, default
@@ -304,18 +304,22 @@ accept-run)
     # want of the `supplements` extra CI installs; `uv run` syncs inexactly, so the extra stays for every step).
     (cd "$wt" && nice -n 18 uv sync -q --all-packages $(ci_extras "$wt") --group dev --group docs) || die "uv sync with the CI extras failed in $wt"
     mkdir -p "$(dirname "$basetemp")"
+    # The cheap steps first, and every step runs whatever the one before it said (the retro of 2026-12-30: on five
+    # days of one week a suite of 45 to 110 minutes ended, and only then did lint, a format or a type error show;
+    # each time the lead ran the remaining steps by hand). The last line still says red when any step was.
+    step lint "$step_secs" nice -n 18 uv run ruff check . || red=1
+    step format "$step_secs" nice -n 18 uv run ruff format --check . || red=1
+    if [ -f "$wt/.github/scripts/key_type_gate.py" ]; then
+        step keytypes "$step_secs" nice -n 18 uv run python .github/scripts/key_type_gate.py || red=1
+    fi
+    if grep -q '^\[tool\.mypy\]' "$wt/pyproject.toml"; then
+        step mypy "$step_secs" nice -n 18 uv run mypy || red=1
+    fi
     # shellcheck disable=SC2086
     step suite "$suite_secs" nice -n 18 uv run pytest -n 4 -q $deselect -p no:cacheprovider -o addopts=--import-mode=importlib \
-        --basetemp "$basetemp" \
-        && step lint "$step_secs" nice -n 18 uv run ruff check . \
-        && step format "$step_secs" nice -n 18 uv run ruff format --check . \
-        && { [ ! -f "$wt/.github/scripts/key_type_gate.py" ] \
-            || step keytypes "$step_secs" nice -n 18 uv run python .github/scripts/key_type_gate.py; } \
-        && { ! grep -q '^\[tool\.mypy\]' "$wt/pyproject.toml" \
-            || step mypy "$step_secs" nice -n 18 uv run mypy; } \
-        && step docs "$step_secs" nice -n 18 uv run --group docs properdocs build --strict -f mkdocs.yml \
-            -d "$logs/accept-site" \
-        || red=1
+        --basetemp "$basetemp" || red=1
+    step docs "$step_secs" nice -n 18 uv run --group docs properdocs build --strict -f mkdocs.yml \
+        -d "$logs/accept-site" || red=1
     brief="$logs/brief.md"
     if [ -f "$brief" ]; then
         unnamed=$(git -C "$wt" status --porcelain --untracked-files=all -- . ':!data' | cut -c4- \

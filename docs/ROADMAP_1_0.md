@@ -105,7 +105,7 @@ RM15 if that lands first.
 
 ## RM227 — `derive_variant_key`'s coordinate fallback does not fold allele case
 
-**Severity** medium · **Status** open — needs a decision on which release, not on whether · **Owner**
+**Severity** medium · **Status** open — 1.0 (the pm, 2026-12-30: folding rewrites `variant_key`, a stored and published cell) · **Owner**
 format · **Motivating case** surfaced by RM215 rather than fixed by it (`@fix-vs-surface`)
 
 RM215 made `content_signature` fold the case of an allele cell whose grammar is case-insensitive, so

@@ -484,7 +484,7 @@ level. The maintainer kept them in.
 **Severity** — (unsized, deliberately) · **Status** open — **a minor, parked** — a
 research item, asked by the maintainer 2026-09-20. Nothing here is a proposal yet; the exit is a
 measurement and a charter ruling, not a draft schema. The class is the most additive outcome this
-could have, which is a new optional table or spec block; two of its three exits ship nothing at all · **Owner** unassigned — the placement question is half the research · **Pairs with**
+could have, which is a new optional table or spec block; two of its three exits ship nothing at all · **Owner** the pm (assigned 2026-12-30: it is research until its placement is ruled on), then the tier that ruling names · **Pairs with**
 [RM28](ROADMAP_HISTORY.md#rm28--meta-conclusions-the-predicate-half),
 [RM188](#rm188--the-competitor-survey--run-calwbios-and-genomis-pipelines-read-their-reports-and-re-fold-the-logic-into-module-mechanics),
 and RM7 below (which is **not** the same item — see *What this is not*)
@@ -996,7 +996,7 @@ Their questions are the signature — file it back in the active roadmap when th
 
 ## RM23 — Computational predictor scores as a table
 
-**Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the 2026-11-03 sweep that moved everything outside 0.8's scope to 0.9. **Unparks when** its own gate below is met: the acquisition measurement and the per-transcript decision, when a scope the maintainer highlights touches it, or when the roadmap is empty.
+**Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the 2026-11-03 sweep that moved everything outside 0.8's scope to 0.9. **Unparks when** its own gate below is met: the acquisition measurement and the per-transcript decision, when a scope the maintainer highlights touches it, or when the roadmap is empty. **2026-12-31: AlphaMissense is not in 0.16, by default** ([D44](DECISIONS.md)); it is asked again at 0.18's scoping.
 
 **Severity** medium · **Status** open — **a minor, parked** · *before parking:* deferred — **considered for 0.6 on 2026-08-13 and held**, on the two
 blockers unchanged · **Owner** format (schema + compiler) + enricher · **Motivating case** pathogenicity
@@ -2176,7 +2176,7 @@ including an `M/L` row on `A>L`.
 
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
-**Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in 0.16, only by wrapping sources others publish (D38)** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
+**Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in a later even minor, read again at 0.18's scoping, only by wrapping sources others publish (D38); it left 0.16 on 2026-12-30 by its stated default** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
 
 **What happens on 0.14 as built.** RM667's `pass_species` refuses the human-only sources (dbSNP, ClinVar, gnomAD, the
 GWAS Catalog, PharmGKB and the rest) for a module stating another species, and only the literature pass runs. That is
@@ -2273,8 +2273,8 @@ both CLI commands print the link and stop saying "resolution unchanged" when it 
 `EnsemblSpeciesRetired`) and joins the rosters. No new `source` member: it is the same service as the
 human live link, and the row's `genome_build` names the species.
 
-**Residuals** RM683 (its own parts, no new id). These are RM683's own, with no new id. (1) **0.16, after a probe of their files and
-terms**: OMIA, EVA's files, MGI and Animal QTLdb. (2) The compiler's table fill is GRCh38-bound
+**Residuals** RM683 (its own parts, no new id). These are RM683's own, with no new id. (1) **A later even minor, after a probe of their files and
+terms, EVA asked only for an rsID Ensembl does not list**: OMIA, EVA's files, MGI and Animal QTLdb. (2) The compiler's table fill is GRCh38-bound
 (`resolution_skipped_cross_build`), so a compile of an enriched animal module warns and leaves the
 placed rsIDs unfilled. The rows are recorded for when the fill reads another build. (3) Pairs (an
 authored rsID and coordinate) are not compared with Ensembl's placement, and a coordinate-only row gets
@@ -3756,6 +3756,130 @@ for three wrong ALTs, and following the advice compiles.
 limit set by an earlier snapshot build. Fix the RM789 index link to the rendered
 worksheet heading. Point the archived RM84 suggestion at its entry in ROADMAP_0_16.
 Point the archived RM16 suggestion at its entry in ROADMAP.
+
+## RM809 — a quote replaced by another keeps the old one's verdict, so a passage that is not in the paper is reported as found
+
+**Severity** medium · **Status** open — **a minor, decided: 0.17, candidate 1, with RM810; one sentence of the warning in the next patch** (found answering S291, 2026-12-30; sized by the pm the same day) · **Owner** enricher (`literature`, `_tally_quotes`) + format (`LiteratureRow`) · *related* RM277, RM119, `@sidecar-authoritative`, `@quote-attestation`
+
+**What happens.** The literature pass refetches a pinned citation only when the number of its quotes changed (RM277). Reproduced on `main` (0.15.3)
+and on `0.16` (ceb058ec), online, on the suite's recorded payloads: one row quotes the title and is found, 1 of 1. The quote is replaced by *"words
+that are nowhere in this article"* and the pass is run again. `literature.csv` still says 1 of 1 in the full text, and the run reports "checked 1 of 1".
+
+**Who meets it.** Whoever follows our own advice: the title warning ends "Replace it with the passage the claim rests on", which changes the
+quote and keeps the count. The warning goes away and the unread passage inherits the title's hit.
+
+**Why the known limit is not enough.** `_tally_quotes` says an edited quote at the same count inherits the old verdict, and that the attestation's
+binding catches it, since it perishes when `studies.csv` changes. It does perish, and the re-run then writes a new one over the new bytes with the
+old verdict in it.
+
+**Candidates.**
+
+1. **(recommended) Record which quotes the verdict is about:** an optional digest column in `literature.csv` over the citation's sorted, distinct locators, each
+   labelled quote or regex. A row whose digest differs from `studies.csv` is refetched as a changed count is today, and offline its verdicts go to
+   *unexamined*. A row without a digest is one written before the column: asked once online, then pinned. The compiler can say
+   the same offline, as `quote_counter_stale` does for a count.
+2. **Refetch every quoted citation on each online run.** No column, but it gives up the pin and costs a full-text request per citation per run.
+3. **Say it in the docs only.** The false "found" stays.
+
+**Until then:** delete the citation's row from `literature.csv` after editing a quote, and run the pass again.
+
+**Sized by the pm, 2026-12-30: 0.17, candidate 1, built in one round with RM810.** It corrects a check that ships, so it belongs in the
+fix minor; it needs a column, so it is no patch; and 0.16 is past its review.
+
+- **The column follows `doi_checked`**, which already records which DOI a stored verdict is about, for this same reason. It is provenance of the
+  verdict, so it stays outside `literature_signature`.
+- **What is digested** is each locator normalised as the search normalises it, so a respaced quote asks nothing again. The set is distinct and sorted, so
+  row order asks nothing again either.
+- **A row without a digest** is asked once online. RM810's title is filled in that same visit, never in a second one.
+- **Offline, or when the article cannot be reached,** the old verdict is *unexamined*, never found and never missing.
+- **Acceptance:** the reproduction above ends at 0 of 1; a quote changed at the same count is refetched; two rows swapped are not; a second run over a filled
+  table asks nothing.
+
+**The patch half, in the next patch after 0.15.3:** the title warning tells the author to replace the quote, and that edit is what sets this off. It gains one
+sentence: delete the article's row from `literature.csv` before the next run. The sentence goes when the digest ships.
+**Built on `main` 2026-12-30, uncut**, with a test that runs the remedy with and without the deletion.
+
+## RM810 — a title quoted as evidence is reported only when every quote of the paper is one, and nothing in the module records it
+
+**Severity** low · **Status** open — **a minor, decided: 0.17, candidate 1, with RM809** (S291, just-dna-curation's lead, forge #67, 2026-12-30; sized by the pm the same day) · **Owner** enricher (`literature`) + format (`LiteratureRow`) + compiler (`_cross_check_literature`) · *related* RM118, RM119, RM358, RM809, `@quote-attestation`
+
+**What happens.** `_quote_is_the_title` answers for a citation, not a row, and answers only when every quote is the whole title. Reproduced on
+`main` (0.15.3) and on `0.16` (ceb058ec), on the recorded PubMed and full-text payloads the suite uses:
+
+| Quotes of one paper | `titles_as_quotes` | title rows, counted per row | `quotes_found` |
+|---|---|---|---|
+| two titles | the PMID | 2 | 2 of 2 |
+| a title and a passage | empty | 1 | 2 of 2 |
+| a title, and a row with a regex only | empty | 1 | 2 of 2 |
+| the first 30 characters of the title | empty | 1 | 1 of 1 |
+
+So the title row counts as a located quote and nobody is told. `compile` says nothing in any of the four: the title is not in the module,
+so no offline tool can compare.
+
+**What this reopens.** RM118 chose *every, not any* on purpose: a mixed citation "has an author doing the work", and a test pins it. The
+argument is about the author. The finding is about a row, and that row's `quotes_found` proves nothing whoever wrote the row beside it.
+
+**Candidates.**
+
+1. **(recommended) Store the article's title in `literature.csv`, and compare per row in both tiers.** One optional column, `title`, filled from the
+   summary the pass already fetches. The compiler then compares each quote with it offline, from the quotes as they are now, so an edit clears the
+   warning at the next compile. One warning per module, a new code, naming how many rows of how many and the PMIDs. An empty `title` means
+   unknown and is said as such, never read as clean. The comparison moves to a function both tiers call.
+2. **The reporter's: store a count, `quotes_that_are_titles`.** Cheaper to read, but it goes stale unseen. A pinned row is refetched only when the
+   *number* of quotes changes, so an author who replaces 40 titles by 40 passages keeps a count of 40. RM809 is that defect in `quotes_found`.
+3. **The enricher's half alone:** count per row and print it. No offline reader learns of it.
+
+**Settled by earlier decisions, unless the pm reopens them.**
+
+- A warning, never a refusal, `--strict` included: whether a title is an acceptable locator is the author's call (RM118).
+- `titles_as_quotes` keeps its meaning. The registry publishes it on `/check` and just-module-creator on its report, both as "the quote is the
+  title". The per-row count is a new field beside it.
+
+**To decide while building.**
+
+- **A piece of the title.** The reporter counts a quote contained in the title. The logic holds, since such words are found wherever the title is. But the
+  message must then say "the title or words from it": "variant interpretations", the genuine passage in our own test of the mixed case,
+  is itself a piece of that paper's title. The match should be on whole words; the proposed one also takes a fragment of a word.
+- **A regex-only row** is unjudged and is left out of the count, without silencing the rows beside it.
+- **A citation by DOI alone** is never compared, although `DoiCitation.title` is in hand. The enricher's half can cover it here; the
+  stored half waits for RM358.
+
+**Low since 2026-12-31**, by the reporter's own later note on forge #67: no current module is affected. It keeps its place in 0.17 because RM809 opens the same
+table and the same pass; alone it would not be worth a round, and it is the first to leave if that round grows.
+
+**Sized by the pm, 2026-12-30: 0.17, candidate 1, built in one round with RM809.** Per row is right: RM118's *every* judged the author, and the
+count is read as evidence for each row. The pinning test changes on purpose.
+
+- **A piece of the title is counted apart from the whole title,** on whole words only. The warning gives both numbers: how many quotes are the title, and how
+  many are words from it. For the second it says only that a match proves nothing, because a genuine short passage can be one.
+- **One warning a module, one code,** since the remedy is the same: quote the passage the claim rests on. Never a refusal, `--strict` included.
+- **A regex-only row** is left out of the count and said to be unjudged. **An empty `title`** is unknown, and is said as such.
+- **`title` stays outside `literature_signature`:** PubMed corrects titles, and a corrected title is no change to the module.
+- **A DOI-only citation** gets the enricher's half here; the stored half waits for RM358.
+
+## RM811 — a row that says "protective" and "pathogenic" at once compiles with no word about it
+
+**Severity** medium · **Status** open — **a minor, decided: 0.17** (found by the pm, 2026-12-31, planting errors for a grant proposal; sized the same day) · **Owner** compiler (a check in `table_checks`), format (one or two warning codes) · *related* `@clinsig-never-escalates`, `@absent-is-not-different`, `@warning-code-names-the-finding`
+
+**What happens.** One cell was reversed at a time in copies of 27 reference examples: `state` or `direction` between risk and protective, `clin_sig` between
+pathogenic and benign. Of 146 such edits, `validate --strict` reported none. With `enrich` online, ClinVar's cross-check caught 32, all in `clin_sig`.
+
+**The check.** A row whose own cells disagree about the sign: `state` against `direction`, `clin_sig` against either, `clin_sig` against the `pathogenic` and
+`benign` booleans. It would report 105 of the 146.
+
+**What it costs in false findings, measured.** No finding on the 473 rows of the unchanged examples that carry one of the three columns. In 252 distinct
+tables on this machine (this repository's `data/`, just-module-creator, just-dna-lite, longevity-loci), 12 of 1,044,411 rows: 7 with `state` against
+`direction`, 5 with a risk sign beside `benign`. Whether those 12 are mistakes was not checked.
+
+**Decided.**
+
+- **A warning in both modes, never an error.** The `clin_sig` half can be true: a variant pathogenic for one trait may protect against another, as sickle-cell
+  carriers against malaria. The message says so.
+- **Two findings, two codes:** `state` against `direction` is one author giving two answers to one question; `clin_sig` against the sign may be two traits.
+- **Only cells that are stated on both sides are compared.** `neutral`, `unknown`, `contested` and an empty cell take no part, and nothing is filled.
+- **It runs on every table that carries two of the columns**, by a walk over the models, never a list.
+
+**Residual:** the 41 reversals it cannot see are rows with one such column only. No offline check can judge those.
 
 # Not format scope
 

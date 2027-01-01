@@ -29,3 +29,7 @@
 - 2026-12-26: 0.14.3 published (D3); round 1 placed by the pm; seven Codex builds paused for the person's film, then landed (GWAS A, B1-a on 0.15; RM729, RM730, RM732 part 1 on main); RM733–RM747 filed.
 - 2026-12-27: round 1's last three fixes landed on 0.15 (one pushed red, fixed forward); RM748–RM750 filed; 0.14.4 cut (measured zero) into acceptance; round 2 reviewed, placed, three builds started.
 - 2026-12-27 (later): 0.15 acceptance green; RM723 landed; the 0.15.0 cut prepared (versions, upgrade note complete, 0.14 note archived), its sweep and docs pass running.
+- 2026-12-29: 0.15.3 published; 0.16 opened and built in a night, 28 then 30 of its 30 items landed (RM653 part 3 and RM774 last); the seat was stopped by the bio safeguard at every fresh start on Opus 5.6, moved to 5.5.
+- 2026-12-30: 5.5 flagged too, the fallback ruled out by the person, the seat on Fable 5.2; RM761's ancestry reference example built, and its first whole-suite run found a compiler stats defect and a fixture gap, both fixed; 0.16 pushed at 89b727aa and its upgrade note handed to correspondence for the preview; the kit pin at v0.8.32.
+- 2026-12-28: 0.15.0 to 0.15.2 out; the 0.15.3 patch built from eleven items (RM733 to RM740, RM749, RM765) and cut with a measured-zero record; RM648 and RM763 designed; RM764, RM766, RM767 filed.
+- 2026-12-30 (later): review round 2 of 0.16 found three classes; the pm took RM674 and RM785 out and two builds ran; the weekly retro read six days (desk #1552); the person stopped the seat without words, desk #1560.

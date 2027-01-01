@@ -58,6 +58,7 @@ reply but no marker yet is briefly exempt in full; the triage ledger calls that 
 `unmarked-reply` and it is meant to be transient.
 """
 
+import os
 import re
 from pathlib import Path
 
@@ -88,11 +89,15 @@ def _files() -> list[Path]:
     # Test the path *relative to the repository root*, never the absolute one: this checkout lives
     # under `/data/`, so filtering on absolute parts skipped every file in the tree and the guard
     # passed by scanning nothing.
-    return sorted(
-        path
-        for path in _ROOT.rglob("*.md")
-        if not any(part.startswith(".") or part in _SKIP_DIRS for part in path.relative_to(_ROOT).parts)
-    )
+    # Prune as we walk rather than filtering `rglob`'s output: a dotted directory is skipped either
+    # way, but `rglob` first descends into it, and `.worktrees/` holds a full checkout with a `.venv`
+    # per build branch. The walk took 130 s here against 0.2 s pruned, and the cost is invisible on
+    # CI, which has no worktrees — so it is the developer's run that pays, every time.
+    out: list[Path] = []
+    for parent, dirs, names in os.walk(_ROOT):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in _SKIP_DIRS]
+        out.extend(Path(parent) / name for name in names if name.endswith(".md"))
+    return sorted(out)
 
 
 def _without_fences(text: str) -> str:
@@ -151,6 +156,7 @@ def test_a_consumers_quoted_prose_is_exempt_and_our_reply_is_not() -> None:
 
     dead_in_prose: list[str] = []
     live_in_reply = 0
+    anchors: dict[Path, set[str]] = {}
     for path in paths:
         body = _without_fences(path.read_text())
         exempt = _verbatim_lines(body)
@@ -163,7 +169,9 @@ def test_a_consumers_quoted_prose_is_exempt_and_our_reply_is_not() -> None:
             if not fragment or not resolved.exists() or resolved.suffix != ".md":
                 continue
             line = body.count("\n", 0, match.start()) + 1
-            resolves = fragment in _anchors(resolved.read_text())
+            if resolved not in anchors:
+                anchors[resolved] = _anchors(resolved.read_text())
+            resolves = fragment in anchors[resolved]
             if line in exempt and not resolves:
                 dead_in_prose.append(f"{path.name}: {target}")
             if line not in exempt and resolves:
