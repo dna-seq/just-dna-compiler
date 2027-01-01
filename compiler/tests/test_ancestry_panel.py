@@ -521,3 +521,15 @@ def test_draft_pca(tmp_path: Path) -> None:
         assert append_rows(tmp_path, name, [row]).already_present
     assert "0.28|-0.6" in (tmp_path / _PEOPLE).read_text()
     assert "-0.6|0.8" in (tmp_path / _LOADINGS).read_text()
+
+
+def test_rm797_repeated_people_show_only_the_keys(tmp_path: Path) -> None:
+    spec = _both(tmp_path)
+    header, *people = _PCA[_PEOPLE].splitlines()
+    repeats = people * 3
+    (spec / _PEOPLE).write_text("\n".join([header, *people, *repeats]) + "\n")
+    keys = [str((line.split(",")[0].strip().lower(),)) for line in repeats]
+    expected = f"{_PEOPLE}: {len(keys)} repeated keys (e.g. {'; '.join(keys[:3])} (+{len(keys) - 3} more))."
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert result.errors_summary["duplicate_row_key"] == 1
+        assert expected in result.errors

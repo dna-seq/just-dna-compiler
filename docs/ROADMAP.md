@@ -2040,6 +2040,35 @@ starting with `A/L` that 0.15.3 accepts.
 of its own ALTs. In either order, `A/L` and `M/L` produced four weights rows instead of two,
 including an `M/L` row on `A>L`.
 
+
+**A fifth pass, built and not merged (the lead, 2027-01-01).** PROPOSAL_0_17's rule was built on `build/017-mirror`
+(`c09c8bb1`, marked not for merge): one direction-selection function asked by both tiers, and the matrix rewritten to
+§ 6 item 1's assertions (235 input sets, green; 8 of 9 red on the unchanged source). An adversarial review then broke
+it four ways, three of them regressions against 0.15.3: (1) a row stating the rsID and its own coordinate loses its
+claim, so modules that compiled are refused, and for `rs,13,P,M,A,A/M` beside `rs,,,,,L/L` keeping the claim is not
+enough, since the module then holds two REFs at one site, which the proposal does not decide; (2) a row with a start
+and no `ref` is filled on a locus without its allele, no finding, because the excluded direction leaves one candidate
+and the hosting test is skipped; (3) excluding a direction switches off the witness inside the chosen one, so extra
+rows are filled on loci lacking the allele with `strict` passing (17 of 1,500 generated tables, 9 passing strict);
+(4) the enricher still decides by the first row when a coordinate row precedes an rsID-only one (in 0.15.3 too). One
+design question beside them: a row with a `ref` and no coordinate loses its position to its sibling's vote. What
+held: no generated rsID-only table lost a pass (strict 125 to 143 of 1,500), every round trip, and `--rederive`
+equal to a fresh run. The matrix is weaker than it reads: it does not test rule 4, no longer compares findings, and
+lacks the rsID-with-coordinate, start-only and two-REFs-with-a-witness shapes. The review, its scripts and outputs:
+`data/interim/mirror-review-0.17/REPORT.md` in the lead's clone (git-ignored). **Both decisions are made (the pm,
+2027-01-01, PROPOSAL_0_17 § 7):** a row that states a `ref` keeps the event it names and stops the vote when it names the
+other one, so 0.15.3's rules decide; a row with a `start` and no `ref` votes. One sixth pass; if its review breaks it, the
+piece leaves for 0.19. It does not hold the 0.17 cut.
+
+**The sixth pass stopped at its own gate (the lead, 2027-01-01).** Built from PROPOSAL_0_17 § 7 on `build/017-mirror`
+(`4a008052`, not for merge). Every case of the fifth pass's review passes, with a seeded generated run and the
+comparison with v0.15.3 in the suite: 200 tests pass and one fails, kept in the suite as found. For `rs746071566`,
+`A/A`, with recorded loci `A>AGG` unplaced, `AG>AGG` with no verdict and `AGG>AG` `same_event`, v0.15.3 fills the
+deletion; the pass excludes the deletion and fills both insertions, and `AG>AGG` does not carry `A`. § 7's settle
+leaves both candidates eligible, so choosing one needs a rule § 7 does not state. By the pm's limit (one sixth
+pass) the piece leaves 0.17; the builder's report is `data/interim/mirror-review-0.17/SIXTH_PASS_REPORT.md` in the
+lead's clone.
+
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
 **Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in a later even minor, read again at 0.18's scoping, only by wrapping sources others publish (D38); it left 0.16 on 2026-12-30 by its stated default** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
@@ -2314,6 +2343,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 
 **Proposed.** A warning, not a refusal, when `kind` is `period_prevalence` and `population` is empty. `population` is free text, so a filled cell cannot prove that a period is stated, and the check says nothing about one.
 
+**Built (2027-01-01, on the `0.17` branch).** The shared preflight counts `period_prevalence` rows with an empty
+`population` in one actionable warning, `period_prevalence_missing_population`. Neither mode refuses a row or
+interprets a filled cell. The figure and the blank cell survive reverse and recompilation.
+
+**Residuals** none.
+
 ## RM792 — no test walks the authored float fields for a negative zero, and `weight` in `variants.csv` loses one on the round trip
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, traits T5's other half; placed by the pm, 2026-12-30) · **Owner** format (the authored row models) + a guard test · *related* RM779
@@ -2330,6 +2365,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 
 **Proposed.** One readable-file check for every ancillary file, run before the output directory is made, rather than one check per file as each is found. It needs a new error code; the reviewer notes that `VALID_ERROR_CODES` is bound to no published field, so that is not an old-reader break.
 
+**Built (2027-01-01, on the `0.17` branch).** One pass over the selected provenance document, logo and readme
+checks readability before output. The parser and logo check supply their own reads. A readme that cannot be
+read gives `readme_unreadable` in validation and compilation. No encoding requirement was added.
+
+**Residuals** none.
+
 ## RM794 — one age given with two intervals is refused as a duplicate, and the message speaks of units, which is not the cause
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, traits T7.2; placed by the pm, 2026-12-30: the message only) · **Owner** compiler (the duplicate-key message for `condition_facts.csv`) · *related* RM763, RM771
@@ -2337,6 +2378,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 **What happens.** A median age given once with its middle half and once with its 95 % interval makes two rows of `condition_facts.csv` with one key, because `interval` is not in the key. The second is refused, and the message talks about units, so the author looks for a fault that is not there. Reported by the reviewer.
 
 **Proposed.** The refusal stays: one age has one row. The message names the interval when two intervals are what differs, and says that one of them has to be chosen.
+
+**Built (2027-01-01, on the `0.17` branch).** For two rows with the same condition key and different stated intervals,
+the refusal names both and asks for one. A change of unit alone still gets the scale advice. Neither the
+key nor the refusal code changed.
+
+**Residuals** none.
 
 ## RM795 — `scaffold` plans a companion table alone and does not say that it cannot form a module
 
@@ -2346,6 +2393,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 
 **Proposed.** `scaffold` offers the companion for `heritability.csv`, `condition_facts.csv` and `sv_extents.csv`, as it does for `studies.csv`.
 
+**Built (2027-01-01, on the `0.17` branch).** With no lead table planned, `companions_for` offers the variants and
+studies pair for either section fact table or `sv_extents.csv`. The scaffold explains each addition. A requested
+lead or one supplied by the panel rules prevents an unnecessary pair. No composition rule changed.
+
+**Residuals** none.
+
 ## RM796 — the manifest's `Stats` reads each key with a default, so a statistic nobody computed is published as an empty or zero one
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (found by RM761's reference example, 2026-12-30; placed by the pm with the traits report, as a guard) · **Owner** compiler (`compiler.manifest`) · *related* RM761
@@ -2354,6 +2407,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 
 **Proposed.** The lookups take no default, so a key `module_stats` did not give stops the compile instead of reaching the manifest as a zero.
 
+**Built (2027-01-01, on the `0.17` branch).** Manifest assembly indexes the preflight statistics directly. A test
+compares the keys read with the fields of `Stats` apart from the materialized `weights_rows`. A skipped update
+on the ancestry panel stops publication. No calculation or field changed.
+
+**Residuals** none.
+
 ## RM797 — the duplicate-key message of an ancestry panel's companion tables quotes whole messages as its examples
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, ancestry, reported as not blocking; placed by the pm, 2026-12-30) · **Owner** compiler (`load.load_authored_table`) · *related* RM761, RM762
@@ -2361,6 +2420,12 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 **What happens.** When a panel's companion table repeats keys, the findings are gathered into one, and the branch passes the error strings to `_examples` where the repeated keys belong. The file's name then appears four times in one sentence. Run by the reviewer: `ancestry_people.csv: 29 repeated keys (e.g. ancestry_people.csv: duplicate row for key ('same',); ancestry_people.csv: duplicate row for key ('same',); … (+26 more))`. The message is bounded, 217 characters there, so the fault is cosmetic. It is new in 0.16 and reachable only on the new tables.
 
 **Proposed.** The examples are the repeated keys.
+
+**Built (2027-01-01, on the `0.17` branch).** The loader reads the repeated rows' canonical keys from the duplicate
+registry using the checker's indices. It shows bounded examples in input order without embedding refusal
+sentences. The total and the single `duplicate_row_key` code are unchanged.
+
+**Residuals** none.
 
 ## RM798 — `SOURCE_TAXA` has no `dbsnp`, so a human dbSNP placement on an animal module is not named
 
@@ -2689,6 +2754,37 @@ own item; a cap that real archives reach is a finding for the pm, since the cap 
 **Repair, as sized.** One sentence in each case, in the strict refusal alone: the blank row names the sibling row whose ALT was judged a different event, and a table with no verdict names `enrich --rederive`, then the condition RM808 settled (if the refusal is still there after re-deriving, correct the ALT or the coordinate). No verdict, no code and no best-effort warning changes. First establish which cases reach the second text with a reference that cannot judge at all, since re-deriving does not help there and the sentence must not promise it.
 
 **Tests.** Both cases refused with the new words before and after `--rederive`, and the reviewer's 108-case matrix keeps its outcomes.
+
+**Built (2027-01-01, on the `0.17` branch).** The strict text names the sibling's ALT only when a different-event
+verdict binds it at this coordinate. With no verdict, it gives `enrich --rederive` conditionally and the
+correction for a persistent disagreement. The recorded NUDT15 window gives a verdict where a run without
+those bases returns `undecided`. No verdict, code or best-effort warning changed.
+
+**Residuals** none.
+
+## RM817 — a quote digest is over the distinct locators, so a change in how often one repeats, or in which quote and regex share a row, keeps the old verdict
+
+**Severity** low · **Status** open — **a minor, release undecided** (a residual of RM809's build, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature`) + format (`quote_digest`) · *related* RM809, RM277
+
+**What happens.** RM809's digest in `literature.csv` is over a citation's sorted, distinct locators, as decided, so that row order and a repeated row ask nothing again. Two edits therefore leave both the count and the digest unchanged and keep the stored verdict: a repeated locator redistributed (one quote on two rows becoming two other rows' repeat, the total the same), and a quote and a regex that shared one study row now sitting on two rows, or the reverse. Neither changes which passages were searched for, which is why RM809 left them; the second changes which row a hit settles.
+
+**Proposed.** Measure first whether either occurs in the curated modules. If so, digest the multiset, or the row pairing, and say what that costs in refetches.
+
+## RM818 — the manifest's quote coverage counts a stale pin's stored counters as current
+
+**Severity** low · **Status** open — **a minor, release undecided** (a residual of RM809's build, the lead, 2027-01-01; to be sized by the pm) · **Owner** compiler (the manifest's quote coverage) · *related* RM809, RM119
+
+**What happens.** When a row of `literature.csv` carries a digest that no longer matches the quotes in `studies.csv`, or none, the compiler warns (`quote_counter_stale`) and says to treat its verdicts as unexamined. The manifest's quote coverage is still computed from the stored `quotes_found`, so a reader of the manifest alone sees the old coverage.
+
+**Proposed.** The coverage a manifest publishes leaves out a citation whose digest is stale or missing, and says how many were left out. It changes a published number for modules whose sidecar predates 0.17, so it needs its line in the upgrade note and a derivation record.
+
+## RM819 — a title found for a DOI-only citation is compared online and stored nowhere, so the compiler cannot compare it
+
+**Severity** low · **Status** open — **a minor, release undecided** (a residual of RM810's build, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature`) + format (`LiteratureRow`) · *related* RM810, RM358
+
+**What happens.** RM810 stores an article's title in `literature.csv`, whose rows are keyed by PMID. A citation with a DOI and no PMID has no row there, so its title is compared with its quotes during the online pass and is gone afterwards: the compiler's `quote_is_title` check cannot see it.
+
+**Proposed.** When RM358 gives DOI-only citations a stored row, carry the title on it and let the compiler's comparison read it.
 
 # Not format scope
 

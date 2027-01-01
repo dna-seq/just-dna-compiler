@@ -37,9 +37,11 @@ from just_dna_compiler.compiler.tables import (
     _PEOPLE_CSV,
     META_CSV,
     SCORE_REFERENCES_CSV,
+    SV_EXTENTS_CSV,
     _missing_partners,
     _partner_message,
 )
+from just_dna_compiler.compiler.trait_fact_checks import _TRAIT_TABLES
 from just_dna_compiler.draft import field_category, model_for, stub_template
 
 logger = logging.getLogger(__name__)
@@ -56,6 +58,10 @@ def _panel_additions(present: set[str]) -> tuple[str, ...]:
         return ()
     _, options = missing[0]
     return min(((name, *_panel_additions(present | {name})) for name in options), key=len)
+
+
+# Each needs a lead table. Offer a grounded SNP core only if no lead is already planned.
+_CORE_COMPANIONS = frozenset({SV_EXTENTS_CSV, *(table.csv for table in _TRAIT_TABLES)})
 
 
 #: Table kinds that drag another kind in with them, so a scaffold is never invalid for a reason
@@ -86,6 +92,7 @@ def _panel_additions(present: set[str]) -> tuple[str, ...]:
 COMPANION_KINDS: dict[str, tuple[str, ...]] = {
     "variants.csv": ("studies.csv",),
     "studies.csv": ("variants.csv",),
+    **dict.fromkeys(sorted(_CORE_COMPANIONS), ("variants.csv", "studies.csv")),
     "model_terms.csv": (META_CSV,),
     SCORE_REFERENCES_CSV: ("model_terms.csv", META_CSV),
     **{name: _panel_additions({name}) for name in _PANEL_FILES},
@@ -117,6 +124,9 @@ def companions_for(kinds: Sequence[str]) -> list[str]:
     the "alone" its own justification always named: beside a binning table the studies row grounds the
     bins through `pmid` and the module needs no variant at all.
 
+    Section facts and structural extents alone need an annotation table too. Offer the
+    same SNP core, including the studies its variants require (RM795).
+
     `model_terms.csv` and `score_references.csv` pull a local model's companions **unless `pgs.csv` is
     requested** beside them, the author's signal that the model is bound (S231).
     """
@@ -128,10 +138,10 @@ def companions_for(kinds: Sequence[str]) -> list[str]:
     for kind in requested:
         if kind in _PANEL_FILES:
             continue
+        if grounded_by_another_table and (kind == "studies.csv" or kind in _CORE_COMPANIONS):
+            continue
         for companion in COMPANION_KINDS.get(kind, ()):
             if companion in requested or companion in companions:
-                continue
-            if kind == "studies.csv" and grounded_by_another_table:
                 continue
             if kind in _MODEL_KINDS and bound:
                 continue
@@ -247,11 +257,20 @@ def scaffold_module(
     # Explain each addition from the tables which prompted it. Later additions may
     # also depend on it, but citing them here can make the explanation circular.
     present = set(requested)
+    trigger = next((kind for kind in requested if kind in _CORE_COMPANIONS), None)
     for companion in companions:
         if companion in _PANEL_FILES:
             users, options = _missing_partners(present)[0]
             present.add(companion)
             plan.warnings.append(f"{companion} added. {_partner_message(users, options)}")
+            continue
+        if companion == "variants.csv" and trigger is not None:
+            plan.warnings.append(
+                f"variants.csv added: {trigger} is a companion and the request has no annotation table."
+            )
+            continue
+        if companion == "studies.csv" and trigger is not None:
+            plan.warnings.append("studies.csv added: variants.csv requires grounding evidence.")
             continue
         plan.warnings.append(
             f"{companion} added: a module carrying {', '.join(k for k in requested if companion in COMPANION_KINDS.get(k, ()))}"

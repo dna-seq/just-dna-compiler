@@ -1137,3 +1137,53 @@ def test_two_agreeing_insertions_bind_in_sorted_order(
     (row,) = _resolution(spec)
     assert row["judged_coordinate"] == authored_coordinate_key(*OLD[:3], alts=f"{short},{long}")
     _strict_round_trip(spec, tmp_path)
+
+
+@pytest.mark.parametrize("rederive", [False, True])
+def test_rm816_blank_alt_names_the_sibling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rederive: bool
+) -> None:
+    spec = _claim_spec(tmp_path, "var_after", "blank", "old_wrongalt")
+    _enrich(spec, tmp_path / "initial", monkeypatch, offline=True)
+    if rederive:
+        _enrich(spec, tmp_path / "refresh", monkeypatch, offline=True, rederive=True)
+    (row,) = _resolution(spec)
+    assert row["authored_event"] == "different_event"
+    wrong = row["judged_coordinate"].split(":", 3)[3]
+    result = compile_module(spec, tmp_path / "strict", strict=True)
+    assert not result.success
+    assert any(f"ALT {wrong} was judged at this coordinate" in e for e in result.errors), result.errors
+    assert any(f"The stated ALT {wrong} was judged a different event" in e for e in result.errors)
+    best = compile_module(spec, tmp_path / "best")
+    assert best.success and not any("sibling row" in w for w in best.warnings)
+
+
+@pytest.mark.parametrize("recorded", [False, True])
+def test_rm816_no_verdict_before_refresh(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: bool
+) -> None:
+    spec = _claim_spec(tmp_path, "var_after", "blank", "old_wrongalt")
+    _enrich(spec, tmp_path / "initial", monkeypatch, offline=True, recorded=recorded)
+    (row,) = _resolution(spec)
+    row.update(authored_event="", judged_coordinate="")
+    with (spec / "resolution.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    old = compile_module(spec, tmp_path / "old", strict=True)
+    assert not old.success and "rsid_coordinate_disagrees" in old.errors_summary
+    _enrich(spec, tmp_path / "refresh", monkeypatch, offline=True, recorded=recorded, rederive=True)
+    again = compile_module(spec, tmp_path / "again", strict=True)
+    assert not again.success, again.errors
+    (refreshed,) = _resolution(spec)
+    assert refreshed["authored_event"] == ("different_event" if recorded else "undecided")
+    expected = "was judged at this coordinate" if recorded else "re-derive online"
+    assert any(expected in e for e in again.errors)
+    assert all("With no verdict recorded" not in e for e in again.errors)
+    assert any(
+        "enrich --rederive" in e
+        and "if the reference can judge" in e
+        and "still here after re-deriving" in e
+        and "correct the ALT or the coordinate" in e
+        for e in old.errors
+    ), old.errors

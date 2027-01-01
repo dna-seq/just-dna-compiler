@@ -144,6 +144,10 @@ contract is `variant_count`/`unique_rsids`/`gene_count`/`genes`/`categories`/`st
 `errors_summary` counts `errors` by code on all three result types, `ClosureResult` included (RM378,
 [Error codes](#error-codes-014-rm378)).
 
+When building `manifest.stats`, the compiler requires each statistic it reads from validation
+(RM796). A missing key raises `KeyError` before the manifest is written. A panel with no variants
+still reports every ClinVar tier with a zero count. Only `weights_rows` comes from the output table.
+
 ## What the compiler can and cannot validate
 
 The compiler sits to the enricher roughly as an assembler-plus-linker sits to a source tree: it
@@ -967,7 +971,9 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
    is written** (refuse a non-reproducible partial artifact).
 8. **Load, overlay and check the derived-fact sidecars, and judge the ancillary files**
    (`ancillary_errors`: `provenance.json` parses, a logo's or readme's extension is one the manifest
-   carries, and the selected logo is readable) — still before `output_dir.mkdir()`.
+   carries, and the selected logo and readme are readable) — still before `output_dir.mkdir()`.
+   Both commands report “README.md could not be read” for an unreadable `README.md`
+   (`readme_unreadable`, RM793). An explicit readme path replaces the discovered one for this check too.
    Every `CompilationResult(success=False, …)` in
    `compile_module` sits above that call, held by an AST walk (`test_check_paths.py`, RM367): a refusal
    after the first write leaves a half-written artifact, and seven did until 0.8.
@@ -2086,6 +2092,12 @@ The preflight checks categories against surviving annotation rows whose models d
 `category`. Without such a table it withholds `trait_category_unused`. A table with that column
 but no section names still allows the check. Case and spacing differences compare equal.
 A repeated condition key is a duplicate even across units. Keep the figure in one source unit.
+When two rows for the same figure give different intervals, the refusal names both and says
+“Choose one interval” (RM794). For example, report the median with either its middle half or its
+95% confidence interval. The key and the refusal code stay the same.
+
+For `period_prevalence`, put the observation period in `population`. An empty cell draws a warning
+in both modes (RM791). The compiler cannot tell whether a filled free-text cell names a period.
 A source name joins to the annotation
 layer of `licensing.csv` (also read as `sources.csv`), including under `derived/`. This is the
 layer the licence gate checks for authored content. State each release on the figure when
@@ -2149,6 +2161,10 @@ Groups need markers or people. Parameters need markers or loadings. The pre-flig
 unsatisfied requirement once, naming the alternatives. `companions_for` fills the fewest missing
 files for the requested combination. For loadings alone it chooses axes, people and groups.
 Request markers alongside loadings to scaffold the panel without people.
+
+A panel companion with repeated keys gets one `duplicate_row_key` refusal (RM797).
+It counts repeated rows and shows up to three canonical keys in row order, followed by
+the number omitted. The filename appears once.
 
 The two PCA vectors are lists of Float64 in parquet. The centring mean, scale, singular value and
 correction are Float64, and the axis index is Int64. Reverse restores pipe-separated lists.
@@ -2684,6 +2700,8 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 
 - **section facts** (0.16) — `trait_category_unused` identifies an `unused category` once per affected table.
   `condition_source_terms_unknown` says `commercial terms are unknown` once for the affected sources.
+  `period_prevalence_missing_population` (0.17, RM791) counts affected rows once per table
+  and says “Name the period in population.” The figure is kept, including under `strict`.
   Both commands report these in either mode and keep the rows.
 - **structural-variant extents** (0.15) — `sv_extent_describes_nothing`: `describe nothing the module matches`,
   in both modes
@@ -3099,6 +3117,13 @@ judged a different event, so the refusal adds “If this refusal is still here a
 re-deriving, the ALT was not judged the table's event: correct the ALT or the
 coordinate.” The best-effort warning is unchanged.
 
+Two further strict messages cover a blank ALT and a missing verdict (RM816). When the verdict
+binds a different event to an ALT at the blank row's coordinate, “ALT … was judged at this coordinate as a different event”
+names the allele to inspect, and says to re-derive if no row states it any more (the verdict outlives a deleted row). A verdict on the coordinate alone cannot identify that sibling.
+With neither verdict nor judged coordinate, run `just-dna-enricher enrich --rederive` if the
+reference can judge the spelling. If the disagreement persists, correct the ALT or the coordinate.
+Without the needed bases a new judgement can still be `undecided`.
+
 **`rsid_coordinate_disagrees` on a pseudoautosomal twin** (RM492, S171). When the authored coordinate is on Y, is
 the `par_partner` of a locus the table holds, and carries the same `ref`, the disagreement is one place spelled on
 two contigs rather than a merge or another build. The pinned phrase `(reference disagreement` is followed by ` — Y:{y}
@@ -3418,7 +3443,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `table_header_missing` | a CSV with no header row | Add the header row to the CSV. | `load.py:load_csv_rows` |
 | `row_extra_cells` | a row with more values than the header has columns | Realign the row named: it has more cells than the header has columns. | `load.py:load_csv_rows` |
 | `row_rejected` | a row the row model refused, whatever the column (a contig no build names included) | Correct the cell the message names (`line N [column]`) on that row. | `load.py:load_csv_rows` |
-| `duplicate_row_key` | two rows under one key | Keep one of the rows sharing the key, or make them differ in a key column. | `table_checks.py:_validate_table_kind`, `table_checks.py:_open_rows_naming_one_place`, `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`), `sv_extent_checks.py:check_sv_extents` (an extent named by rsID and one by position describing one variant row's allele, 0.15, RM688) |
+| `duplicate_row_key` | two rows under one key | Keep one of the rows sharing the key, or make them differ in a key column. Choose one interval for a condition figure. | `load.py:load_authored_table` (condition intervals and panel companion keys), `table_checks.py:_validate_table_kind`, `table_checks.py:_open_rows_naming_one_place`, `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`), `sv_extent_checks.py:check_sv_extents` (an extent named by rsID and one by position describing one variant row's allele, 0.15, RM688) |
 | `bin_sentinel_repeated` | more than one `unresolved` sentinel in one bin group | Keep one `unresolved` sentinel row per bin group. | `table_checks.py:_validate_table_kind` |
 | `bins_overlap` | two bins select a phenotype for one measurement | Adjust `measure_min`/`measure_max` so no two bins of the group select one measurement. | `binning.py:validate_bins`, `table_checks.py:_validate_table_kind` (`<table>: …`) |
 | `bin_tiling_conflict` | one bin group declares two tilings | State one `measure_tiling` for the group, or leave it empty on the rows that do not state it. | `binning.py:validate_bins`, `table_checks.py:_validate_table_kind` (`<table>: …`) |
@@ -3449,7 +3474,6 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `ancestry_half_known_count` | only one member of a count pair is known | Supply both or leave both empty. | `ancestry_panel.py:AncestryMarkerRow._shape` |
 | `ancestry_count_above_number` | alternate copies exceed called alleles | Correct the count or the number called. | `ancestry_panel.py:AncestryMarkerRow._shape` |
 | `ancestry_number_above_people` | calls exceed twice the group size | Check the group size and list order. | `ancestry_checks.py:_check_ancestry_panel` |
-
 | `sv_extent_start_outside_range` | an `sv_extents.csv` row matched by rsID (it does not state both `chrom` and `start`) whose `start_min`–`start_max` holds no start its `variants.csv` or `haplotypes.csv` row has (from `resolution.csv` when the variant row is rsID-only). A row stating its own `start` outside its range is the row model's refusal, `row_rejected` (0.15, RM688) | Correct `start_min`/`start_max` so the range holds the variant row's start, or the extent row's `rsid`. | `sv_extent_checks.py:check_sv_extents` |
 | `sv_extent_start_contradicts_variant` | an `sv_extents.csv` row matched by rsID that states `start` without `chrom`, and that `start` is no start its `variants.csv` or `haplotypes.csv` row has (from `resolution.csv` when the variant row is rsID-only). A lone `start` places nothing, so the row is still matched by rsID, but the cell contradicts the variant. A `start` that agrees stays valid; with no described start nothing is held (0.15, RM688) | Correct `start` to the variant row's start, or leave it empty: the rsID already names the variant. | `sv_extent_checks.py:check_sv_extents` |
 | `sv_extent_chrom_contradicts_variant` | an `sv_extents.csv` row matched by rsID that states `chrom` without `start`, and that `chrom` is no chromosome its `variants.csv` or `haplotypes.csv` row sits on (from `resolution.csv` when the variant row is rsID-only), compared folded (`chr2` is `2`). A lone `chrom` places nothing, so the row is still matched by rsID, but the cell contradicts the variant. Any locus of an rsID resolved to several agrees; with no described chromosome nothing is held (0.15, RM688) | Correct `chrom` to the variant row's chromosome, or leave it empty: the rsID already names the variant. | `sv_extent_checks.py:check_sv_extents` |
@@ -3464,6 +3488,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `provenance_invalid` | provenance.json does not validate | Make `provenance.json` a valid provenance document. | `manifest.py:ancillary_errors` |
 | `provenance_unreadable` | provenance.json could not be read | Make `provenance.json` readable (permissions, encoding, the path given). | `manifest.py:ancillary_errors` |
 | `logo_unreadable` | the selected logo could not be read | Check the file permissions or replace the logo. | `manifest.py:ancillary_errors` |
+| `readme_unreadable` | the selected readme could not be read | Check the file permissions or replace the readme. | `manifest.py:ancillary_errors` |
 | `ancillary_extension_unsupported` | a logo or readme whose extension the manifest cannot carry | Rename the logo or readme to an extension the manifest carries. | `manifest.py:_extension_error` |
 | `overlay_operations_mixed` | one key group carrying more than one operation | Give each overlay key group one operation. | `overrides.py:overlay_coherence_errors`, `overrides.py:_spelling_errors` |
 | `overlay_field_stated_twice` | one cell stated twice under two spellings of a key | State each overlay cell once, under one spelling of the key. | `overrides.py:_spelling_errors` |
@@ -3498,6 +3523,11 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `closure_spec_invalid` | `close` refused: the spec does not validate | Fix the errors listed after it, then run `close` again. | `pipeline.py:close_module` |
 
 ## CLI, and what it maps onto
+
+For `scaffold`, a request for `heritability.csv`, `condition_facts.csv` or `sv_extents.csv` with
+no annotation table adds `variants.csv` and its grounding `studies.csv` if missing (RM795).
+`companions_for` checks the whole plan, including panel additions. With a lead table such as
+`haplotypes.csv` already planned, these companions add neither file.
 
 `just-dna-compiler` (Typer) is a thin shell over the Python API. Exit 0/1, CI/registry-gateable.
 `validate`, `compile` and `close` print `error codes: <code>=<count>, …` after their error lines (RM378).

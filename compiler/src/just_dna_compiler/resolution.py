@@ -2013,6 +2013,25 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                         "`enrich --rederive` cannot clear this disagreement. "
                         "Please correct the ALT or the coordinate."
                     )
+            elif not v.alts and "different_event" in verdicts:
+                # A coordinate-only verdict names no sibling. Only quote an ALT bound here.
+                for lo in loci:
+                    if not lo.judged_coordinate or "different_event" not in recorded_verdicts(
+                        v.chrom, v.start, v.ref, [lo]
+                    ):
+                        continue
+                    parts = lo.judged_coordinate.split(":", 3)
+                    if len(parts) == 4 and parts[3]:
+                        refusal += (
+                            f" ALT {parts[3]} was judged at this coordinate as a different event from the table's: "
+                            "correct the row stating it, or re-derive if no row states it any more."
+                        )
+                        break
+            elif not twin and not any(lo.judged_coordinate for lo in loci):
+                refusal += (
+                    " With no verdict recorded, run `just-dna-enricher enrich --rederive` if the reference can judge "
+                    "this spelling, then correct the ALT or the coordinate if this refusal is still here after re-deriving."
+                )
         ladders.append(LadderFinding(CodedWarning("rsid_coordinate_disagrees", message), refusal=refusal))
 
 

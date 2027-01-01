@@ -11,11 +11,14 @@ expected gene sets are computed from the CSVs at run time, never transcribed, so
 leave a test agreeing with a stale number.
 """
 
+import ast
 import csv
+import inspect
 import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from just_dna_compiler.compiler import (
     _GENE_BEARING_TABLE_KINDS,
     TABLE_KINDS,
@@ -23,7 +26,8 @@ from just_dna_compiler.compiler import (
     module_stats,
     variant_stats,
 )
-from just_dna_format.manifest import read_manifest
+from just_dna_compiler.compiler.manifest import _build_manifest
+from just_dna_format.manifest import Stats, read_manifest
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
 
@@ -246,3 +250,28 @@ def test_dropped_rows_is_additive_and_moves_neither_identity(tmp_path: Path) -> 
 
     # Optional with a default, so every manifest written before this field still validates.
     assert Compilation().dropped_rows == {}
+
+
+def test_rm796_every_preflight_stat_is_required() -> None:
+    """Only weights_rows comes from the materialized parquet instead of validation.stats."""
+    tree = ast.parse(inspect.getsource(_build_manifest))
+    (stats,) = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func) == "Stats"]
+    required = {
+        kw.arg
+        for kw in stats.keywords
+        if isinstance(kw.value, ast.Subscript)
+        and ast.unparse(kw.value.value) == "vstats"
+        and isinstance(kw.value.slice, ast.Constant)
+        and kw.value.slice.value == kw.arg
+    }
+    assert required == Stats.model_fields.keys() - {"weights_rows"}
+
+
+def test_rm796_skipped_panel_stats_cannot_publish_empty_maps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Reproduce the skipped preflight update on the first example with neither variants nor genes.
+    monkeypatch.setattr("just_dna_compiler.compiler.validate.module_stats", lambda *args: {})
+    with pytest.raises(KeyError, match="variant_count"):
+        compile_module(_EXAMPLES / "gnomad_ancestry_panel", tmp_path / "out")
+    assert not (tmp_path / "out" / "manifest.json").exists()

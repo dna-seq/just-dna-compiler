@@ -451,33 +451,45 @@ def ancillary_errors(
     the same discovery the collectors use and the compile's own wording.
 
     Only the shared pre-flight collects warnings. The compile inherits them and repeats just the
-    refusal checks before writing, so it never reads the logo header a second time for this check.
+    refusal checks before writing, so it probes readability again without repeating the logo format check.
     """
     errors: list[str] = []
-    provenance = _provenance_source(spec_dir, provenance_file)
-    if provenance is not None:
+    for kind, src, allowed in (
+        ("provenance", _provenance_source(spec_dir, provenance_file), None),
+        ("logo", _logo_source(spec_dir, logo_file), LOGO_EXTENSIONS),
+        ("readme", _readme_source(spec_dir, readme_file), README_EXTENSIONS),
+    ):
+        if src is None:
+            continue
+        if allowed is not None:
+            error = _extension_error(kind, src, allowed)
+            if error is not None:
+                errors.append(error)
+                continue
+        # The parser and the logo check already read their inputs. For a file we only
+        # copy, probe the bytes without imposing an encoding or rejecting an empty file.
         try:
-            ProvenanceDoc.model_validate_json(provenance.read_bytes())
+            if kind == "provenance":
+                ProvenanceDoc.model_validate_json(src.read_bytes())
+            elif kind == "logo" and warnings_out is not None:
+                _check_logo_magic(src, warnings_out=warnings_out)
+            else:
+                with src.open("rb") as handle:
+                    handle.read(1)
         except ValidationError as exc:
             errors.append(CodedError("provenance_invalid", f"{_PROVENANCE_FILE} is invalid: {exc}"))
         except OSError as exc:
-            errors.append(CodedError("provenance_unreadable", f"{_PROVENANCE_FILE} could not be read: {exc}"))
-    logo = _logo_source(spec_dir, logo_file)
-    if logo is not None:
-        error = _extension_error("logo", logo, LOGO_EXTENSIONS)
-        if error is not None:
-            errors.append(error)
-        elif warnings_out is not None:
-            try:
-                _check_logo_magic(logo, warnings_out=warnings_out)
-            except OSError as exc:
-                # An unreadable file gives no evidence about its format. Refuse here so
-                # the collector cannot discover the failure only after writing the parquets.
-                name = logo.name if logo.name.isprintable() else repr(logo.name)
+            # An unreadable file gives no evidence about its format. Refuse here so
+            # the collector cannot discover the failure only after writing the parquets.
+            name = src.name if src.name.isprintable() else repr(src.name)
+            if kind == "provenance":
+                errors.append(
+                    CodedError("provenance_unreadable", f"{_PROVENANCE_FILE} could not be read: {exc}")
+                )
+            elif kind == "logo":
                 errors.append(CodedError("logo_unreadable", f"{name} could not be read: {exc}"))
-    readme = _readme_source(spec_dir, readme_file)
-    if readme is not None:
-        errors.extend(e for e in [_extension_error("readme", readme, README_EXTENSIONS)] if e is not None)
+            else:
+                errors.append(CodedError("readme_unreadable", f"{name} could not be read: {exc}"))
     return errors
 
 
@@ -1524,17 +1536,17 @@ def _build_manifest(
         curator=config.defaults.curator,
         method=config.defaults.method,
         stats=Stats(
-            variant_count=vstats.get("variant_count", 0),
+            variant_count=vstats["variant_count"],
             weights_rows=weights_rows,
-            study_count=vstats.get("study_count", 0),
-            gene_count=vstats.get("gene_count", 0),
-            genes=vstats.get("genes", []),
-            categories=vstats.get("categories", []),
-            clinvar_count=vstats.get("clinvar_count", 0),
-            pathogenic_count=vstats.get("pathogenic_count", 0),
-            benign_count=vstats.get("benign_count", 0),
-            clin_sig_counts=vstats.get("clin_sig_counts", {}),
-            clin_sig_variant_counts=vstats.get("clin_sig_variant_counts", {}),
+            study_count=vstats["study_count"],
+            gene_count=vstats["gene_count"],
+            genes=vstats["genes"],
+            categories=vstats["categories"],
+            clinvar_count=vstats["clinvar_count"],
+            pathogenic_count=vstats["pathogenic_count"],
+            benign_count=vstats["benign_count"],
+            clin_sig_counts=vstats["clin_sig_counts"],
+            clin_sig_variant_counts=vstats["clin_sig_variant_counts"],
         ),
         compilation=Compilation(
             compile_success=True,
