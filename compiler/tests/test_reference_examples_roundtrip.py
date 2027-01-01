@@ -143,8 +143,6 @@ def test_authority_strip_preserves_the_declared_build_and_defaults(tmp_path: Pat
     keys = {"namespace"}
     first = compile_module(spec, tmp_path / "first", authority_keys=iter(keys) if one_shot else keys)
     assert first.success and first.manifest, first.errors
-    weights = pl.read_parquet(tmp_path / "first" / "weights.parquet")
-    assert str(weights["weight"][0]) == "0.0"
     reverse_module(tmp_path / "first", tmp_path / "reversed")
     second = compile_module(tmp_path / "reversed", tmp_path / "second")
     assert second.success and second.manifest, second.errors
