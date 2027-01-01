@@ -3064,7 +3064,11 @@ When `same_event` at this coordinate lists only other ALTs, “No recorded verdi
 applies to this spelling” still holds. The refusal names them in “The table records
 agreement for {ALTs} at this coordinate, but not for {ALT}” and explains that
 “a wrong ALT stays refused” after the reference is checked again. Correct the ALT
-if it does not spell the table's event. The best-effort warning is unchanged.
+if it does not spell the table's event. When the recorded verdict sits at another
+coordinate (a scoring term's), the compiler cannot tell an ALT nobody judged from one
+judged a different event, so the refusal adds “If this refusal is still here after
+re-deriving, the ALT was not judged the table's event: correct the ALT or the
+coordinate.” The best-effort warning is unchanged.
 
 **`rsid_coordinate_disagrees` on a pseudoautosomal twin** (RM492, S171). When the authored coordinate is on Y, is
 the `par_partner` of a locus the table holds, and carries the same `ref`, the disagreement is one place spelled on

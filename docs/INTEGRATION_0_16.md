@@ -242,7 +242,9 @@ For example, at rs761191455 the first row can leave the ALT blank or state `GG`
 at `13:48041104 G`. Neither covers a second row stating `GA` or `GGG`.
 Check the second row against the reference and correct its ALT or coordinate
 in `variants.csv`, then run `enrich --rederive` and recompile. Re-deriving alone
-leaves a wrong ALT refused.
+leaves a wrong ALT refused. The same refusal happens when a scoring term of the
+rsID agrees at another spelling of the coordinate: the table then records the term's
+verdict, and the refusal says that a wrong ALT is still refused after re-deriving.
 
 **`manifest.stats` tier maps (found by RM761's example).** A module with neither a variant row nor
 a gene-bearing table used to publish `clin_sig_counts` and `clin_sig_variant_counts` as `{}`, where

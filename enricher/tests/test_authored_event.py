@@ -1017,6 +1017,45 @@ def test_respelled_claim_matrix(
                 assert second.manifest.content_signature == first.manifest.content_signature
 
 
+@pytest.mark.parametrize("wrong", ["GA", "GGG", "G" + "ACGT" * 20])
+def test_wrong_alt_beside_a_term_at_another_coordinate_is_told_to_be_corrected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wrong: str
+) -> None:
+    """A blank row, a second row stating a wrong ALT, and a term agreeing at the padded spelling.
+
+    The cell holds the term's verdict, so no recorded verdict applies to the wrong row and the compiler
+    cannot tell "never judged" from "judged a different event". 0.15.3 compiled this on the first row's
+    verdict; 0.16 refuses it (RM747, RM783), and re-deriving cannot clear it, so the refusal says what
+    can (the reviewer's last pass on RM808).
+    """
+    spec = _claim_spec(tmp_path, "term", "blank", "padded")
+    with (spec / VARIANTS_CSV).open("a", newline="", encoding="utf-8") as stream:
+        csv.writer(stream).writerow((RSID, *OLD[:3], wrong, f"{OLD[2]}/{wrong}", "risk", "y", "NUDT15"))
+    monkeypatch.setattr("just_dna_enricher.enrich.orchestration.record_verification", Mock(return_value=None))
+    for rederive in (False, True):
+        root = tmp_path / ("refresh" if rederive else "initial")
+        _enrich(spec, root, monkeypatch, offline=True, rederive=rederive)
+        result = compile_module(spec, root / "strict", strict=True)
+        assert not result.success
+        assert "rsid_coordinate_disagrees" in result.errors_summary
+        assert any(
+            "No recorded verdict applies to this spelling" in str(e)
+            and "still here after re-deriving" in str(e)
+            and "correct the ALT or the coordinate" in str(e)
+            for e in result.errors
+        ), result.errors
+    # Following the advice clears it: the table's own ALT, re-derived.
+    text = (
+        (spec / VARIANTS_CSV)
+        .read_text()
+        .replace(f",{wrong},{OLD[2]}/{wrong},", f",{OLD[3]},{OLD[3]}/{OLD[3]},")
+    )
+    (spec / VARIANTS_CSV).write_text(text)
+    _enrich(spec, tmp_path / "corrected", monkeypatch, offline=True, rederive=True)
+    fixed = compile_module(spec, tmp_path / "corrected" / "strict", strict=True)
+    assert fixed.success, fixed.errors
+
+
 @pytest.mark.parametrize("variant", [True, False])
 def test_term_alts_are_judged_without_changing_the_locus(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variant: bool

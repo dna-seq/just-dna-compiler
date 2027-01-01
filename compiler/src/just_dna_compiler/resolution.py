@@ -1995,6 +1995,13 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                         f"but not for {v.alts}. Re-deriving judges this ALT against the reference again, "
                         "and a wrong ALT stays refused. Correct the ALT if it does not spell the table's event."
                     )
+                else:
+                    # The compiler cannot tell "never judged" from "judged a different event" when the
+                    # cell holds a verdict for another coordinate (a scoring term's, RM808), so say both.
+                    refusal += (
+                        " If this refusal is still here after re-deriving, the ALT was not judged the "
+                        "table's event: correct the ALT or the coordinate."
+                    )
             elif v.alts and "different_event" in verdicts:
                 # A bare legacy verdict says nothing about the ALT, even at this coordinate.
                 spelling = authored_coordinate_key(v.chrom, v.start, v.ref, alts=v.alts)
