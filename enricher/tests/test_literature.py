@@ -22,7 +22,7 @@ from typing import Any
 
 import httpx
 import pytest
-from just_dna_compiler.compiler import _literature_block, compile_module
+from just_dna_compiler.compiler import _literature_block, compile_module, reverse_module
 from just_dna_enricher.cli import app, pass_commands
 from just_dna_enricher.eutils import EutilsClient, EutilsSettings
 from just_dna_enricher.literature import (
@@ -44,6 +44,8 @@ from just_dna_enricher.literature import (
 from just_dna_enricher.net import PacingGate
 from just_dna_format import verification as verification_module
 from just_dna_format.layout import VERIFICATION_JSON
+from just_dna_format.literature import quote_digest
+from just_dna_format.spec import StudyRow
 from just_dna_format.verification import read_verification
 from typer.testing import CliRunner
 
@@ -216,6 +218,15 @@ def test_partial_summary_keeps_only_answered_or_pinned_pmids(
         expected = {row.pmid: row for row in _run(spec, check_doi=False).rows}
     (spec / "studies.csv").write_text(header + quoted + f"rs334,{_PAYWALLED},\n")
     monkeypatch.setitem(_ESUMMARY["result"][_REAL], "title", {})
+
+    if pin == "title":
+        # RM810: this summary is already pinned. Even a malformed remote copy cannot
+        # interfere with the current title or the independent lookup of a second PMID.
+        result = _run(spec, mode=mode, check_doi=False)
+        assert {r.pmid for r in result.rows} == {_REAL, _PAYWALLED}
+        assert next(r for r in result.rows if r.pmid == _REAL) == expected[_REAL]
+        assert "unanswered" not in caplog.text
+        return
 
     if mode == "strict":
         before = {p.name: p.read_bytes() for p in spec.glob("*") if p.is_file()}
@@ -1438,11 +1449,7 @@ def test_a_title_as_quote_is_reported_whatever_the_quote_check_makes_of_it(tmp_p
 
 
 def test_the_title_warnings_remedy_settles_the_replaced_quote(tmp_path: Path) -> None:
-    """RM809: a quote replaced at the same count keeps the pinned result, so the warning says to delete the row.
-
-    Both halves run: following the whole remedy gives the new quote its own result, and skipping the
-    deletion does not. The second half goes when a pin records which quotes it is about.
-    """
+    """RM809: replacing the title gives the passage its own verdict without deleting a pin."""
     spec = _spec(
         tmp_path / "s", f'rsid,pmid,provenance_quote\nrs334,{_REAL},"{_title_of(_REAL).rstrip(".")}"\n'
     )
@@ -1456,20 +1463,21 @@ def test_the_title_warnings_remedy_settles_the_replaced_quote(tmp_path: Path) ->
     (spec / "studies.csv").write_text(
         f"rsid,pmid,provenance_quote\nrs334,{_REAL},words nowhere in this article\n"
     )
-    _run(spec)
-    assert pinned_found() == "1"
-    pins = spec / "literature.csv"
-    pins.write_text(pins.read_text().splitlines()[0] + "\n")
-    _run(spec)
+    result = _run(spec)
+    assert (result.quotes_found, result.quotes_authored) == (0, 1)
     assert pinned_found() == "0"
 
 
 def test_the_title_warning_names_the_whole_remedy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    result = LiteratureResult(rows=[], titles_as_quotes=[_REAL])
+    result = _run(
+        _spec(tmp_path / "quoted", f"rsid,pmid,provenance_quote\nrs334,{_REAL},{_title_of(_REAL)}\n")
+    )
     monkeypatch.setattr(pass_commands, "enrich_literature", lambda *a, **k: result)
     run = CliRunner().invoke(app, ["literature", str(_spec(tmp_path / "s", f"rsid,pmid\nrs334,{_REAL}\n"))])
     assert "Replace it with the passage" in run.output
-    assert "delete the article's row from literature.csv" in run.output
+    assert "delete the article's row" not in run.output
+    assert "quote the article title" in run.output
+    assert "A match alone proves nothing" in run.output
 
 
 def test_a_located_passage_is_not_reported_as_a_title(tmp_path: Path) -> None:
@@ -1502,21 +1510,170 @@ def test_the_title_comparison_ignores_case_and_the_trailing_period_and_nothing_e
     assert _run(spec2).titles_as_quotes == []
 
 
-def test_a_citation_quoting_the_title_on_one_row_and_a_passage_on_another_is_not_reported(
-    tmp_path: Path,
-) -> None:
-    """`every`, not `any` — an author doing the work on some rows is not the reported case.
+def _counted_pass(spec: Path, requests: list[str]) -> LiteratureResult:
+    pubmed, epmc, crossref = _eutils(), _epmc(), _crossref()
 
-    The four measured modules carry exactly one distinct quote per PMID, repeated across every citing
-    row, which is the shape this targets. A mixed citation has a human in it.
+    def record(request: httpx.Request) -> None:
+        requests.append(request.url.path)
+
+    for client in (pubmed, epmc, crossref):
+        client._client.event_hooks["request"].append(record)
+    return enrich_literature(spec, eutils=pubmed, europepmc=epmc, crossref=crossref)
+
+
+@pytest.mark.parametrize("edit", ["unchanged", "swap", "respace", "replace", "regex", "legacy"])
+def test_quote_pin_requests(tmp_path: Path, edit: str) -> None:
+    title = _title_of(_REAL).rstrip(".")
+    header = "rsid,pmid,provenance_quote,provenance_regex\n"
+    rows = [f"rs334,{_REAL},{title},\n", f"rs1801133,{_REAL},variant interpretations,\n"]
+    spec = _spec(tmp_path, header + "".join(rows))
+    requests: list[str] = []
+    first = _counted_pass(spec, requests)
+    fresh = requests.copy()
+    assert sum(path.endswith("/fullTextXML") for path in fresh) == 1
+    assert sum(path.endswith("/esummary.fcgi") for path in fresh) == 1
+    if edit == "swap":
+        rows.reverse()
+    elif edit == "respace":
+        rows[0] = rows[0].replace(title, title.upper().replace(" ", "    "))
+    elif edit == "replace":
+        rows[0] = rows[0].replace(title, "words that are nowhere in this article")
+    elif edit == "regex":
+        rows[1] = f"rs1801133,{_REAL},,variant interpretations\n"
+    elif edit == "legacy":
+        (spec / "literature.csv").write_text(f"pmid,quotes_authored,quotes_found\n{_REAL},2,0\n")
+    (spec / "studies.csv").write_text(header + "".join(rows))
+    requests.clear()
+    again = _counted_pass(spec, requests)
+    assert requests == (fresh if edit in {"replace", "regex", "legacy"} else [])
+    assert again.rows[0].title == _title_of(_REAL)
+    assert (first.rows[0].quote_digest != again.rows[0].quote_digest) == (edit in {"replace", "regex"})
+    requests.clear()
+    assert _counted_pass(spec, requests).rows == again.rows
+    assert requests == []
+
+
+@pytest.mark.parametrize("offline", [True, False])
+def test_quote_pin_unexamined(tmp_path: Path, offline: bool) -> None:
+    header = "rsid,pmid,provenance_quote\n"
+    spec = _spec(tmp_path, header + f"rs334,{_REAL},{_title_of(_REAL).rstrip('.')}\n")
+    pin = _run(spec)
+    assert pin.quotes_found == 1
+    (spec / "studies.csv").write_text(header + f"rs334,{_REAL},words nowhere in this article\n")
+    result = enrich_literature(
+        spec,
+        offline=offline,
+        eutils=_eutils(),
+        europepmc=_epmc(None, 503),
+        bioc=_bioc(status=503),
+        crossref=_crossref(),
+    )
+    assert result.quotes_unexamined == result.quotes_unchecked == result.quotes_authored == 1
+    assert result.quotes_checked == result.quotes_found == 0
+    assert result.rows == pin.rows
+    compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert compiled.success, compiled.errors
+    assert compiled.warnings_summary["quote_counter_stale"] == 1
+    assert "quote_is_title" not in compiled.warnings_summary
+    assert any(
+        "quote_digest" in w and _REAL in w and "re-run the literature pass online" in w
+        for w in compiled.warnings
+    )
+
+
+def test_quote_pin_round_trip_and_identity(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec", f"rsid,pmid,provenance_quote\nrs334,{_REAL},variant interpretations\n")
+    derived = spec / "derived"
+    derived.mkdir()
+    path = derived / "literature.csv"
+    path.write_text(f"pmid,quotes_authored\n{_REAL},1\n")
+    (row,) = _run(spec).rows
+    assert row.title == _title_of(_REAL) and row.quote_digest.startswith("sha256:")
+    assert not (spec / "literature.csv").exists()
+    first = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert first.success, first.errors
+    reverse = reverse_module(tmp_path / "out", tmp_path / "rev")
+    with next(reverse.rglob("literature.csv")).open() as stream:
+        [restored] = csv.DictReader(stream)
+    assert (restored["quote_digest"], restored["title"]) == (row.quote_digest, row.title)
+    again = compile_module(reverse, tmp_path / "again", resolve_with_ensembl=False)
+    assert again.manifest.artifact.digest == first.manifest.artifact.digest
+    for key in ("quote_digest", "title"):
+        del restored[key]
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=restored)
+        writer.writeheader()
+        writer.writerow(restored)
+    old = compile_module(spec, tmp_path / "old", resolve_with_ensembl=False)
+    assert old.manifest.content_signature == first.manifest.content_signature
+    assert old.manifest.literature.signature == first.manifest.literature.signature
+    assert old.warnings_summary["quote_counter_stale"] == 1
+    assert any("title unknown" in w and _REAL in w for w in old.warnings)
+    assert enrich_literature(spec, offline=True).quotes_unexamined == 1
+
+
+@pytest.mark.parametrize(
+    ("other", "whole", "part", "compared", "regex"),
+    [
+        ("title", 2, 0, 2, 0),
+        ("passage", 1, 1, 2, 0),
+        ("regex", 1, 0, 1, 1),
+        ("prefix", 0, 0, 1, 0),
+        ("words", 0, 1, 1, 0),
+    ],
+)
+def test_title_rows(tmp_path: Path, other: str, whole: int, part: int, compared: int, regex: int) -> None:
+    """RM810, What this reopens.
+
+    RM118 chose *every, not any* on purpose: a mixed citation "has an author doing the work", and a test pins it. The
+    argument is about the author. The finding is about a row, and that row's `quotes_found` proves nothing whoever wrote the row beside it.
     """
-    title = _title_of(_REAL)
-    phrase = "variant interpretations"
+    title = _title_of(_REAL).rstrip(".")
+    entries = {
+        "title": [title, title],
+        "passage": [title, "variant interpretations"],
+        "regex": [title, ",variant interpretations"],
+        "prefix": [title[:30]],
+        "words": [title.rsplit(" ", 1)[0]],
+    }[other]
     spec = _spec(
         tmp_path / "s",
-        f'rsid,pmid,provenance_quote\nrs334,{_REAL},"{title}"\nrs1801133,{_REAL},{phrase}\n',
+        "rsid,pmid,provenance_quote,provenance_regex\n"
+        + "".join(
+            f"{rsid},{_REAL},{q}{'' if q.startswith(',') else ','}\n"
+            for rsid, q in zip(("rs334", "rs1801133"), entries, strict=False)
+        ),
     )
-    assert _run(spec).titles_as_quotes == []
+    result = _run(spec, mode="strict")
+    assert result.titles_as_quotes == ([_REAL] if whole else [])
+    assert result.quotes_found == result.quotes_authored == len(entries)
+    counts = result.title_comparison
+    assert (counts.whole, counts.partial, counts.compared, counts.regex_only) == (
+        whole,
+        part,
+        compared,
+        regex,
+    )
+    assert enrich_literature(spec, offline=True).title_comparison == counts
+    if regex:
+        run = CliRunner().invoke(app, ["literature", str(spec), "--offline"])
+        assert "regex-only row(s) unjudged" in run.output
+    compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert compiled.success, compiled.errors
+    assert compiled.warnings_summary.get("quote_is_title", 0) == int(bool(whole or part))
+    if whole or part:
+        [line] = [w for w in compiled.manifest.compilation.warnings if "quote the article title" in w]
+        assert _REAL in line and f"{whole} of {compared}" in line and f"{part} quote words" in line
+        assert ("regex-only" in line) == bool(regex)
+
+
+def test_title_rows_doi_only(tmp_path: Path) -> None:
+    doi = "10.1093/nar/gkx1153"
+    title = _CROSSREF[doi]["message"]["title"][0]
+    spec = _spec(tmp_path, f'rsid,pmid,doi,provenance_quote\nrs334,NONE,{doi},"{title}"\n')
+    result = _run(spec, check_fulltext=False)
+    assert result.title_comparison.whole == result.title_comparison.compared == 1
+    assert result.titles_as_quotes == [] and result.rows == []
 
 
 def test_a_paywalled_article_is_still_compared_against_its_title(tmp_path: Path) -> None:
@@ -1542,24 +1699,15 @@ def test_a_title_quote_is_reported_even_when_the_sidecar_row_is_already_pinned(
     is not in `wanted`, so the fetch loop never reaches it — the first version of this check would
     not have fired on a single one of the 3,668 quotes it was written for.
 
-    The comparison needs only the summary, so it answers here where `quotes_found` structurally
-    cannot: the row is authoritative and stays untouched, and the finding is still raised. The pin
-    counts the one quote the module carries: since RM277 a pin at another count is re-fetched, a
-    different path from the one this test is about.
+    The comparison needs only the summary. Since RM809 a row without a digest gets a
+    fresh lookup even at the same count, so establish a current pin before testing reuse.
     """
     title = _title_of(_REAL)
     spec = _spec(tmp_path / "s", f'rsid,pmid,provenance_quote\nrs334,{_REAL},"{title}"\n')
-    (spec / "literature.csv").write_text(
-        "pmid,doi,pmcid,exists,is_open_access,quotes_authored,quotes_found,source,status,fetched_at\n"
-        f"{_REAL},10.1093/nar/gkx1153,,true,,1,,pubmed,resolved,2026-08-04T21:58:24Z\n",
-        encoding="utf-8",
-    )
+    first = _run(spec)
     result = _run(spec)
-
-    # The pinned row is authoritative and untouched — that is the merge rule, not a defect.
-    assert [r.quotes_authored for r in result.rows] == [1]
-    assert [r.quotes_found for r in result.rows] == [None]
-    # And the title is still reported, which is what the correction asked for.
+    assert result.rows == first.rows
+    assert result.fulltext_checked == []
     assert result.titles_as_quotes == [_REAL]
 
 
@@ -1603,14 +1751,18 @@ def test_fulltext_miss_coverage_matches_the_manifest(tmp_path: Path, answer: str
         assert "supplementary file status is unknown" in result.coverage
 
 
+def _pin_digest(pmid: str, *quotes: str) -> str:
+    return quote_digest([StudyRow(rsid="rs334", pmid=pmid, provenance_quote=q) for q in quotes])
+
+
 def test_rerun_backfills_only_the_supplement_flag_on_a_pinned_row(tmp_path: Path) -> None:
     spec = _spec(tmp_path / "s", f"rsid,pmid,provenance_quote\nrs334,{_REAL},missing passage\n")
     (spec / "literature.csv").write_text(
-        "pmid,quotes_authored,quotes_found,quote_source,source,doi\n"
-        f"{_REAL},1,0,fulltext,manual,10.0000/hand-corrected\n"
+        "pmid,quotes_authored,quotes_found,quote_source,source,doi,quote_digest\n"
+        f"{_REAL},1,0,fulltext,manual,10.0000/hand-corrected,{_pin_digest(_REAL, 'missing passage')}\n"
     )
     search = _supplement_search("Y")
-    # A pin's title check only needs PubMed.
+    # A current pin needs no lookup until another citation opens space for a backfill.
     assert _run(spec, search=search).rows[0].supplementary_files is None
     with (spec / "studies.csv").open("a") as stream:
         stream.write(f"rs334,{_PAYWALLED},\n")
@@ -1646,8 +1798,20 @@ def test_report_groups_pinned_supplement_misses_by_reason(tmp_path: Path) -> Non
             writer.writerows(("rs334", pmid, q) for q in ("first passage", "second passage"))
     with (spec / "literature.csv").open("w", newline="") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["pmid", "supplementary_files", "quote_source", "quotes_authored", "quotes_found"])
-        writer.writerows((pmid, True, "fulltext", 2, 0 if pmid in affected else 2) for pmid in articles)
+        writer.writerow(
+            ["pmid", "supplementary_files", "quote_source", "quotes_authored", "quotes_found", "quote_digest"]
+        )
+        writer.writerows(
+            (
+                pmid,
+                True,
+                "fulltext",
+                2,
+                0 if pmid in affected else 2,
+                _pin_digest(pmid, "first passage", "second passage"),
+            )
+            for pmid in articles
+        )
     result = _run(spec)
     assert result.coverage.count("supplementary files were not searched for") == 1
     assert set(result.coverage.split("supplementary files were not searched for ")[1].split(", ")) == affected
@@ -1754,3 +1918,42 @@ def test_pass_uses_overridden_public_fulltext(tmp_path: Path) -> None:
     [row] = enrich_literature(spec, eutils=_eutils(), europepmc=client, crossref=_crossref()).rows
     assert calls == [row.pmcid]
     assert (row.quotes_found, row.supplementary_files) == (row.quotes_authored, None)
+
+
+def test_quote_pin_refresh_keeps_the_pinned_terms(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},variant interpretations\n")
+    (spec / "literature.csv").write_text(
+        f"pmid,quotes_authored,license,commercial_use\n{_REAL},1,cc by-nc,false\n"
+    )
+    result = _run(spec)
+    (row,) = result.rows
+    assert row.license == "cc by-nc" and row.commercial_use is False
+    assert result.noncommercial_quoted == [_REAL]
+    assert row.title == _title_of(_REAL) and row.quotes_found == 1
+
+
+def test_title_rows_offline_report(tmp_path: Path) -> None:
+    spec = _spec(
+        tmp_path / "spec",
+        f'rsid,pmid,provenance_quote\nrs334,"{_REAL};{_PAYWALLED}","{_title_of(_REAL)}"\n',
+    )
+    _run(spec, check_fulltext=False)
+    with (spec / "literature.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    next(row for row in rows if row["pmid"] == _PAYWALLED)["title"] = ""
+    with (spec / "literature.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=rows[0])
+        writer.writeheader()
+        writer.writerows(rows)
+    run = CliRunner().invoke(app, ["literature", str(spec), "--offline"])
+    assert run.exit_code == 0
+    assert "1 of 1 compared study rows quote the article title" in run.output
+    assert "title unknown" in run.output and _PAYWALLED in run.output
+    reference = _ASSETS.parent / "reference_examples" / "rs334_dosage"
+    (spec / "resolution.csv").write_bytes((reference / "resolution.csv").read_bytes())
+    compiled = compile_module(spec, tmp_path / "out", strict=True)
+    assert compiled.success, compiled.errors
+    assert compiled.warnings_summary["quote_is_title"] == 1
+    [line] = [w for w in compiled.warnings if "quote the article title" in w]
+    assert "1 of 1" in line and "title unknown" in line
+    assert {_REAL, _PAYWALLED} <= {token.strip(";,") for token in line.split()}

@@ -28,6 +28,7 @@ from enricher.tests.test_literature import (
     _REAL,
     _bioc,
     _eutils,
+    _pin_digest,
     _spec,
     _supplement_search,
 )
@@ -578,8 +579,8 @@ def test_a_200_error_document_does_not_settle_a_miss(tmp_path: Path) -> None:
 def test_pinned_search_retains_hits_during_body_outage(tmp_path: Path) -> None:
     spec = _study(tmp_path, "first", "second")
     (spec / "literature.csv").write_text(
-        "pmid,pmcid,is_open_access,quotes_authored,quotes_found,quote_source,supplementary_files,fulltext_status\n"
-        f"{_REAL},PMC5753237,true,2,1,fulltext,true,retrieved\n"
+        "pmid,pmcid,is_open_access,quotes_authored,quotes_found,quote_source,supplementary_files,fulltext_status,quote_digest\n"
+        f"{_REAL},PMC5753237,true,2,1,fulltext,true,retrieved,{_pin_digest(_REAL, 'first', 'second')}\n"
     )
     result = enrich_literature(
         spec,
@@ -657,8 +658,8 @@ def test_positive_backfill_does_not_reopen_a_body_pin(tmp_path: Path) -> None:
     with (spec / "studies.csv").open("a") as stream:
         stream.write("rs334,12345678,\n")
     (spec / "literature.csv").write_text(
-        "pmid,pmcid,is_open_access,quotes_authored,quotes_found,quote_source,fulltext_status,license\n"
-        f"{_REAL},PMC5753237,true,1,0,fulltext,retrieved,cc by\n"
+        "pmid,pmcid,is_open_access,quotes_authored,quotes_found,quote_source,fulltext_status,license,quote_digest\n"
+        f"{_REAL},PMC5753237,true,1,0,fulltext,retrieved,cc by,{_pin_digest(_REAL, 'table evidence')}\n"
     )
     archive = _zip({"table.txt": b"table evidence"})
     result = enrich_literature(

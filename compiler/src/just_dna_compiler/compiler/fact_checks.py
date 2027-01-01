@@ -26,7 +26,12 @@ from just_dna_format.gwas import (
 )
 from just_dna_format.keys import RowKey, key_fields_of, key_rsid, key_variant, merge_key
 from just_dna_format.ld_pairs import LD_PAIR_FACT_FIELDS, LdPairRow
-from just_dna_format.literature import LITERATURE_FACT_FIELDS, LiteratureRow
+from just_dna_format.literature import (
+    LITERATURE_FACT_FIELDS,
+    LiteratureRow,
+    compare_quote_titles,
+    quote_digest,
+)
 from just_dna_format.locus_genes import (
     COLOCALISATION_FACT_FIELDS,
     LOCUS_TO_GENE_FACT_FIELDS,
@@ -46,6 +51,7 @@ from pydantic import BaseModel
 from just_dna_compiler.compiler.load import table_citations
 from just_dna_compiler.compiler.resolution_step import _resolution_misses
 from just_dna_compiler.compiler.subjects import ModuleSubjects, ResolutionTable, row_positions
+from just_dna_compiler.compiler.table_checks import _examples
 from just_dna_compiler.compiler.tables import BA1_ALLELE_FREQUENCY_THRESHOLD, _Tables
 from just_dna_compiler.resolution import names_locus
 
@@ -340,6 +346,7 @@ def _cross_check_literature(
         )
     findings.extend(_check_quoted_article_licenses(kept, studies))
     findings.extend(_check_quote_counter_is_current(kept, studies, kind_rows))
+    findings.extend(_check_quote_titles(kept, studies))
     return findings
 
 
@@ -493,40 +500,68 @@ def _check_quote_counter_is_current(
     one on a pharm row are both citations, and counting only `studies.csv` would report a current
     sidecar as stale on any module that grounds its rows where `studies.csv` cannot reach.
     """
-    authored: dict[str, int] = {}
+    authored: dict[str, list[StudyRow]] = {}
     for study in studies:
         if not (study.provenance_quote or study.provenance_regex):
             continue
         for pmid in extract_pmids(study.pmid):
-            authored[pmid] = authored.get(pmid, 0) + 1
+            authored.setdefault(pmid, []).append(study)
     # A bin or pharm row cites but carries no quote (`provenance_quote` deliberately did not follow
     # the column to either site), so it contributes a denominator of zero rather than being skipped: a
     # literature row reachable only from such a row must not read as "cited by nothing".
     # Through `table_citations`, which knows which kinds actually carry a `pmid` — walking
     # `kind_rows` directly reaches `DiplotypeRow`, which has no such column.
     for pmid in table_citations(kind_rows or {}):
-        authored.setdefault(pmid, 0)
+        authored.setdefault(pmid, [])
 
-    stale = sorted(
-        (row.pmid, row.quotes_authored or 0, authored.get(row.pmid, 0))
-        for row in rows
-        if (row.quotes_authored or 0) != authored.get(row.pmid, 0)
-    )
-    if not stale:
+    counts = []
+    digests = []
+    for row in sorted(rows, key=lambda r: int(r.pmid)):
+        locators = authored.get(row.pmid, [])
+        recorded = row.quotes_authored or 0
+        if recorded != len(locators):
+            counts.append(f"pmid {row.pmid} records {recorded} but {len(locators)} quote(s) cite it")
+        elif locators and row.quote_digest != quote_digest(locators):
+            digests.append(row.pmid)
+    if not counts and not digests:
         return []
+    reason = ""
+    if counts:
+        reason = (
+            f"quotes_authored disagrees with studies.csv for {len(counts)} citation(s): {_examples(counts)}"
+        )
+    if digests:
+        if reason:
+            reason += "; "
+        reason += f"quote_digest missing or stale for {len(digests)} PMID(s): {_examples(digests)}"
     return [
         CodedWarning(
             "quote_counter_stale",
-            f"literature.csv's quotes_authored disagrees with studies.csv for {len(stale)} citation(s): "
-            + ", ".join(
-                f"pmid {pmid} records {recorded} but {counted} quote(s) cite it"
-                for pmid, recorded, counted in stale
-            )
-            + " — the sidecar predates the quotes; re-run the literature pass online, which re-fetches "
-            "a pinned citation whose quote count changed and re-checks its quotes (an offline run "
-            "keeps the pin)",
+            f"literature.csv's {reason} — treat these verdicts as unexamined and "
+            "re-run the literature pass online to re-check "
+            "the current quotes (an offline run keeps the pin)",
         )
     ]
+
+
+def _check_quote_titles(rows: list[LiteratureRow], studies: list[StudyRow]) -> list[str]:
+    """Report once per module, including coverage gaps even without a match (RM810)."""
+    counts = compare_quote_titles(studies, rows)
+    if not counts.subjects:
+        return []
+    parts = [f"{len(counts.subjects)} PMID(s) affected: {_examples(sorted(counts.subjects, key=int))}"]
+    if counts.whole or counts.partial:
+        parts.append(
+            f"{counts.whole} of {counts.compared} compared study rows quote the article title, "
+            f"{counts.partial} quote words from it. A match alone proves nothing about the claim."
+        )
+        if counts.whole:
+            parts.append("Quote the passage the claim rests on.")
+    if counts.unknown:
+        parts.append(f"title unknown for {counts.unknown} row(s)")
+    if counts.regex_only:
+        parts.append(f"{counts.regex_only} regex-only row(s) unjudged")
+    return [CodedWarning("quote_is_title", " ".join(parts))]
 
 
 def _check_quoted_article_licenses(rows: list[LiteratureRow], studies: list[StudyRow]) -> list[str]:

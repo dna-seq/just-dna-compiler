@@ -22,17 +22,31 @@ The table is checked against the closed vocabularies of 0.16.0 (the `v0.16.0` ta
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM811) | `state_direction_disagree` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM811) | `clin_sig_opposite_sign` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM810) | `quote_is_title` |
 
-A reader on 0.16 that validates a manifest or a verification document carrying either code in a warnings summary rejects it.
+A reader on 0.16 that validates a manifest or a verification document carrying any of these codes in a warnings summary rejects it.
+Its `extra="forbid"` reader also rejects the new `literature.csv` columns `quote_digest` and `title`.
+Upgrade the reader before consuming these files.
 
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
 ### New public names and fields
 
-None yet.
+`LiteratureRow.quote_digest` and `LiteratureRow.title` are optional (RM809, RM810). Both travel
+through `literature.parquet` and reverse. Neither enters `content_signature` or `literature_signature`.
+The format tier adds `normalized_quote`, `quote_digest`, `compare_quote_titles` and `TitleComparison`.
+The enricher exposes the counts as `LiteratureResult.title_comparison`.
 
 ### Behaviour changes
+
+**Literature pins (RM809, RM810).** Run the literature pass online once to refresh pre-0.17 rows.
+It records the title on that same visit and checks changed locators even at an unchanged count.
+Offline or after a failed refresh, treat stale verdicts as unexamined (`quote_counter_stale`).
+Recompilation can change parquet bytes. Both tiers now compare current quotes per row.
+`quote_is_title` reports whole titles and whole-word excerpts separately, including alongside
+passages. Missing titles and regex-only rows stay outside the comparison. The enricher also
+checks DOI-only titles in memory.
 
 **A row whose own cells disagree about the sign is warned about (RM811).** `validate` and `compile` warn, in both modes and
 never as an error, when one row states opposite signs: `state` against `direction` (`state_direction_disagree`), or `clin_sig`

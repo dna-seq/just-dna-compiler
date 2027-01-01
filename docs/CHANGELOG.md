@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-01 — RM810: title quotes are reported per study row, including offline (a minor, for 0.17)
+
+The literature pass saves the PubMed title with the citation. The compiler and enricher compare
+each current quote with it, counting full titles and whole-word excerpts separately. A passage
+on another row no longer hides a title. The compiler warns once with `quote_is_title`. The
+enricher also compares DOI-only quotes when Crossref supplies a title.
+
+## 2027-01-01 — RM809: replacing a quote triggers a fresh check (a minor, for 0.17)
+
+`literature.csv` now records a `quote_digest` beside the verdict. An online run checks changed
+locators and refreshes older pins once. Offline or if the refresh fails, the old verdict stays
+unexamined and the compiler warns with `quote_counter_stale`. There is no need to delete the
+article row after editing a quote.
+
 ## 2027-01-01 — RM811: validate and compile warn about opposite signs on one row (a minor, for 0.17)
 
 A row could say `risk` in `state` and `protective` in `direction` without a warning. Both commands now

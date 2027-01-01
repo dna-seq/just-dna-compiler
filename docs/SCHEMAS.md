@@ -447,7 +447,7 @@ leaves the digest and `content_signature` unchanged on recompilation.
   | `VALID_TRAIT_BOUNDS` | 2 (closed) | which way a single figure limits the estimate |
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
   | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
-  | `VALID_WARNING_CODES` | 123 (closed) | codes for compiler and enricher findings, including `state_direction_disagree` and `clin_sig_opposite_sign` for opposite signs on one row (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 124 (closed) | codes for compiler and enricher findings, including `state_direction_disagree` and `clin_sig_opposite_sign` for opposite signs on one row (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
   | `VALID_ERROR_CODES` | 93 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
@@ -2007,6 +2007,7 @@ variant, and deliberately so: a DOI, a PMCID and "does PubMed have this record" 
 hundred with the same DOI repeated — the same argument that put gene constraint in its own table, and
 the one that keeps the file readable by the human the DSL exists for. Facts: `pmid`, `doi?`, `pmcid?`,
 `exists?`. Everything else is provenance or time-varying state: `doi_exists?`, `doi_checked?`,
+`quote_digest?`, `title?` (both 0.17),
 `is_open_access?`, `license?`, `share_alike?`, `commercial_use?`, `redistribution?`,
 `quotes_authored?`, `quotes_found?`, `quote_source?`, `supplementary_files?` (0.11), `fulltext_status?` (0.8), `source?`, `status?`,
 `fetched_at?`.
@@ -2044,6 +2045,21 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
   no authored edit could clear. `exists` needs no such column because the row is keyed by the PMID it
   answers for. Rows written before 0.6 carry no `doi_checked`, so their DOI verdict is unattributable
   and is left out of the counts rather than guessed at; delete the sidecar to re-derive.
+- **`LiteratureRow.quote_digest` identifies the locators behind the counts (RM809).** For one PMID,
+  `literature.quote_digest(studies)` hashes the sorted set of two-string arrays labelled `quote` or
+  `regex`, encoded as compact UTF-8 JSON with non-ASCII characters unescaped. The result is
+  `sha256:` followed by lowercase hex. `normalized_quote` folds case and collapses whitespace
+  for literal search. Regex patterns retain their spelling because escapes and spaces matter.
+  Compare both digest and row count before using a verdict. A missing digest leaves it unexamined.
+- **`LiteratureRow.title` holds the PubMed summary title (RM810).** `compare_quote_titles` reads
+  today's study rows, the pinned titles and optionally `doi_titles` for DOI-only rows. Its
+  `TitleComparison` counts `whole` titles and `partial` whole-word excerpts among `compared` rows,
+  with `unknown` marking rows missing a title and `regex_only` counting unjudged rows.
+  A row needs at least one known title and a literal to enter the denominator.
+  `whole_pmids` names full matches and
+  `subjects` the citations reported, including gaps. A row citing several papers counts once,
+  with a whole match taking precedence. A missing title means unknown. PubMed can correct it,
+  and the digest describes the check's inputs. Neither column enters either signature.
 - **`quote_source` records how far the search reached**, because a hit and a miss are not symmetric: a
   phrase found in an abstract is in the paper, while a phrase absent from a 200-word abstract says
   nothing about the body. Without the column a `quotes_found` of 0 would read as a verdict when it was

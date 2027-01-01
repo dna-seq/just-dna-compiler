@@ -331,6 +331,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried(
         "cli.pass_commands", "authored quote(s) were never looked up: literature.csv", "test_literature.py"
     ),
+    Carried("cli.pass_commands", "quote the article title", "test_literature.py"),
+    Carried("cli.pass_commands", "title unknown", "test_literature.py"),
+    Carried("cli.pass_commands", "regex-only row(s) unjudged", "test_literature.py"),
     Text("clinvar", ": not in ", "test_remote_snapshots.py"),
     Carried("clinvar", "ClinVar citations at ", "test_clinvar_citations_unreadable.py"),
     Carried(

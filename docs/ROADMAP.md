@@ -2492,6 +2492,14 @@ fix minor; it needs a column, so it is no patch; and 0.16 is past its review.
 sentence: delete the article's row from `literature.csv` before the next run. The sentence goes when the digest ships.
 **Built on `main` 2026-12-30, uncut**, with a test that runs the remedy with and without the deletion.
 
+**Built (2027-01-01, on the `0.17` branch).** The pass records `quote_digest` over sorted distinct
+locators, refreshes changed and older pins online and withholds stale verdicts offline or on a failed
+refresh. The compiler extends `quote_counter_stale`. No manual deletion or new authored field is needed.
+
+**Residuals** to file: detect changes to how often a locator occurs at fixed total count and distinct set.
+Detect changes to which quote and regex share a row when the distinct locators stay the same.
+Distinguish current quote coverage from stored counters in the manifest when a pin is stale.
+
 ## RM810 — a title quoted as evidence is reported only when every quote of the paper is one, and nothing in the module records it
 
 **Severity** low · **Status** open — **a minor, decided: 0.17, candidate 1, with RM809** (S291, just-dna-curation's lead, forge #67, 2026-12-30; sized by the pm the same day) · **Owner** enricher (`literature`) + format (`LiteratureRow`) + compiler (`_cross_check_literature`) · *related* RM118, RM119, RM358, RM809, `@quote-attestation`
@@ -2549,6 +2557,13 @@ count is read as evidence for each row. The pinning test changes on purpose.
 - **A regex-only row** is left out of the count and said to be unjudged. **An empty `title`** is unknown, and is said as such.
 - **`title` stays outside `literature_signature`:** PubMed corrects titles, and a corrected title is no change to the module.
 - **A DOI-only citation** gets the enricher's half here; the stored half waits for RM358.
+
+**Built (2027-01-01, on the `0.17` branch).** The same summary supplies `title`. Both tiers compare
+per study row and separate whole titles from whole-word excerpts, with missing titles and regex-only
+rows unjudged. The compiler warns once under `quote_is_title`. DOI-only titles are compared during
+enrichment and have no stored row.
+
+**Residuals** to file: carry DOI-only titles into offline comparison when RM358 supplies their stored rows.
 
 ## RM811 — a row that says "protective" and "pathogenic" at once compiles with no word about it
 

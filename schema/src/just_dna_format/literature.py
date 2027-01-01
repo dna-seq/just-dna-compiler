@@ -38,13 +38,19 @@ exactly — the same reasoning that keeps `allele_count`/`allele_number` integra
 rather than storing a float.
 """
 
+import hashlib
+import json
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.normalize import normalize_utc_timestamp
-from just_dna_format.spelling import doi_token
+from just_dna_format.spec import StudyRow, extract_pmids
+from just_dna_format.spelling import doi_key, doi_token
 from just_dna_format.vocab import (
     VALID_FULLTEXT_STATUS,
     VALID_QUOTE_SOURCE,
@@ -83,6 +89,9 @@ from just_dna_format.vocab import (
 # than settled by a test fix.
 #
 # `supplementary_files` is outside the signature: it records the archive's coverage at lookup time.
+#
+# The quote digest names the inputs of a verdict, and PubMed can correct a title. Neither
+# changes which article was cited, so both stay outside the fact hash (RM809, RM810).
 #
 # What remains is stable identity: which article this is, and whether the registry has it.
 LITERATURE_FACT_FIELDS: tuple[str, ...] = (
@@ -268,6 +277,17 @@ class LiteratureRow(BaseModel):
             "could not clear the finding. Null when Crossref was not asked."
         ),
     )
+    quote_digest: str | None = Field(
+        json_schema_extra=since("0.17.0"),
+        default=None,
+        pattern=r"^sha256:[0-9a-f]{64}$",
+        description="Digest of the distinct labelled locators behind the quote counts. Absent on older pins.",
+    )
+    title: str | None = Field(
+        json_schema_extra=since("0.17.0"),
+        default=None,
+        description="PubMed summary title for comparison with each current quote. Empty means unknown.",
+    )
     source: str | None = Field(
         json_schema_extra=since("0.5.0"),
         default=None,
@@ -377,3 +397,97 @@ def settled_quotes(
     if quote_source == "supplement" or (quote_source == "fulltext" and supplementary_files is False):
         return quotes_authored if quotes_authored is not None else quotes_found
     return quotes_found
+
+
+def normalized_quote(text: str) -> str:
+    """Literal search spelling, also used for the verdict's input digest."""
+    return " ".join(text.split()).casefold()
+
+
+def quote_digest(studies: Sequence[StudyRow]) -> str:
+    """Bind the verdict to the sorted distinct locators for one citation (RM809)."""
+    locators: set[tuple[str, str]] = set()
+    for study in studies:
+        if study.provenance_quote:
+            locators.add(("quote", normalized_quote(study.provenance_quote)))
+        if study.provenance_regex:
+            # The engine receives the pattern verbatim. Folding even its case can turn \S into \s.
+            locators.add(("regex", study.provenance_regex))
+    payload = json.dumps(sorted(locators), ensure_ascii=False, separators=(",", ":"))
+    return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+@dataclass
+class TitleComparison:
+    """Counts in study rows. A row citing several papers contributes at most once (RM810)."""
+
+    compared: int = 0
+    whole: int = 0
+    partial: int = 0
+    unknown: int = 0
+    regex_only: int = 0
+    whole_pmids: set[str] = field(default_factory=set)
+    subjects: set[str] = field(default_factory=set)
+
+
+def compare_quote_titles(
+    studies: Sequence[StudyRow],
+    rows: Sequence[LiteratureRow],
+    *,
+    doi_titles: Mapping[str, str | None] | None = None,
+) -> TitleComparison:
+    """Compare current literal quotes to titles, including DOI-only answers when supplied.
+
+    A minimum length cannot distinguish a sentence from a title. Ignore case, spacing and a
+    trailing period, as in RM118. A longer passage naming the paper is not the title. A shorter
+    quote can occur in the body too, so count whole-word excerpts separately from full titles.
+
+    A title normally occurs in its own fulltext. The four modules behind RM118 had 3,668
+    rows quoting one title per PMID. A title match can make coverage look complete without
+    locating evidence. A regex is just as copyable, but cannot be judged as a literal.
+    """
+    titles = {row.pmid: row.title for row in rows}
+    result = TitleComparison()
+    for study in studies:
+        pmids = extract_pmids(study.pmid)
+        if pmids:
+            cited = {pmid: titles.get(pmid) for pmid in pmids}
+        elif doi_titles is not None and study.doi:
+            doi = doi_key(study.doi)
+            cited = {doi: doi_titles.get(doi)}
+        else:
+            continue
+        if not study.provenance_quote:
+            if study.provenance_regex:
+                # Counted, never a subject: a regex cannot be judged, so it alone raises no finding.
+                result.regex_only += 1
+            continue
+        quote = normalized_quote(study.provenance_quote).rstrip(".")
+        whole = partial = unknown = compared = False
+        for key, title in cited.items():
+            target = normalized_quote(title or "").rstrip(".")
+            if not target:
+                unknown = True
+                result.subjects.add(key)
+                continue
+            compared = True
+            if quote == target:
+                whole = True
+                if pmids:
+                    result.whole_pmids.add(key)
+            elif re.search(r"\w", quote) and re.search(r"(?<!\w)" + re.escape(quote) + r"(?!\w)", target):
+                partial = True
+            else:
+                continue
+            result.subjects.add(key)
+        # A whole title settles the row even when a second citation has no title.
+        # Still disclose the missing comparison for that citation.
+        if unknown:
+            result.unknown += 1
+        if compared:
+            result.compared += 1
+        if whole:
+            result.whole += 1
+        elif partial:
+            result.partial += 1
+    return result

@@ -400,6 +400,15 @@ Feature: Derived sidecars, their arithmetic, and their orphans
     # authored quotes, every counter reading zero — and they compile green.
 
   # source: compiler/src/just_dna_compiler/compiler/fact_checks.py
+  # anchor: _check_quote_titles
+  @code:quote_is_title @actionable @both_modes
+  Scenario: one study quotes a title and another cites a passage from the same paper
+    Given literature.csv records the article title
+    When the module is compiled
+    Then one warning names the PMID and counts whole titles and excerpts separately
+    And a regex-only row is unjudged and a missing title is unknown
+
+  # source: compiler/src/just_dna_compiler/compiler/fact_checks.py
   # anchor: _check_fact_rows_contradict
   @code:fact_rows_contradict @actionable @both_modes
   Scenario: two rows of a fact table give two answers to one question

@@ -38,6 +38,7 @@ from just_dna_enricher.literature import (
     DEFAULT_SUPPLEMENT_MAX_BYTES,
     DoiCitation,
     LiteratureEnrichmentError,
+    LiteratureResult,
     enrich_literature,
 )
 from just_dna_enricher.locations import repro_out
@@ -868,7 +869,7 @@ def literature_(
         False, "--strict/--best-effort", help="Fail if a cited PMID does not resolve."
     ),
     offline: bool = typer.Option(
-        False, "--offline", help="No-op with a warning: there is no offline PubMed snapshot."
+        False, "--offline", help="Skip fetching and compare quotes with stored titles."
     ),
     check_fulltext: bool = typer.Option(
         True,
@@ -911,6 +912,7 @@ def literature_(
         raise typer.Exit(code=1) from exc
     if result.skipped_offline:
         typer.secho("skipped: --offline (PubMed/Europe PMC have no offline snapshot)", fg=typer.colors.YELLOW)
+        _report_quote_titles(result)
         return
     # The path the pass actually wrote, not `spec_dir / <name>` (RM99) — a module keeping its
     # sidecars under `derived/` is written there, and a guess sends the author to a file that
@@ -934,12 +936,12 @@ def literature_(
         if result._missing_pins():
             message = (
                 f"  {result.quotes_unexamined} authored quote(s) were never looked up because there was "
-                f"no matching literature row for the current quote count — re-run the pass online"
+                f"no matching literature row for the current locators — re-run the pass online"
             )
         else:
             message = (
                 f"  {result.quotes_unexamined} authored quote(s) were never looked up: literature.csv "
-                f"pins their citation at another quote count — re-run the pass online to re-derive it"
+                f"pins their citation at another quote count or without a matching locator digest — re-run the pass online to re-derive it"
             )
         typer.secho(message, fg=typer.colors.YELLOW)
     # The citations by DOI alone (RM349), each with the work Crossref names for it (existence is not
@@ -981,19 +983,28 @@ def literature_(
             f"text in this module's annotation layer",
             fg=typer.colors.YELLOW,
         )
-    # Yellow and never an exit code, for the same reason: what the author wrote is a quote, and
-    # whether a title is an acceptable locator for their claim is theirs to decide. What the tool can
-    # say is that `quotes_found` establishes nothing here — a title always appears in its own
-    # fulltext, so this is the one shape the quote check cannot fail on (S54).
-    if result.titles_as_quotes:
-        typer.secho(
-            f"  provenance_quote is the article's own title: {result.titles_as_quotes} — a title "
-            f"appears in its own fulltext, so quotes_found cannot fail on it and establishes nothing "
-            f"about whether the claim is in the paper. Replace it with the passage the claim rests on, and "
-            f"delete the article's row from literature.csv before the next run: a replaced quote keeps "
-            f"the old one's result otherwise",
-            fg=typer.colors.YELLOW,
-        )
+    _report_quote_titles(result)
+
+
+def _report_quote_titles(result: LiteratureResult) -> None:
+    # Yellow and never an exit code: whether a title is an acceptable locator for the
+    # claim is the author's decision. Titles normally appear in the fulltext, so a hit
+    # establishes nothing about the claim (S54), even beside a genuine passage (RM810).
+    counts = result.title_comparison
+    if counts.subjects:
+        parts = [f"{len(counts.subjects)} citation(s) affected: {examples(sorted(counts.subjects))}"]
+        if counts.whole or counts.partial:
+            parts.append(
+                f"{counts.whole} of {counts.compared} compared study rows quote the article title, "
+                f"{counts.partial} quote words from it. A match alone proves nothing about the claim."
+            )
+            if counts.whole:
+                parts.append("Replace it with the passage the claim rests on.")
+        if counts.unknown:
+            parts.append(f"title unknown for {counts.unknown} row(s)")
+        if counts.regex_only:
+            parts.append(f"{counts.regex_only} regex-only row(s) unjudged")
+        typer.secho("  " + " ".join(parts), fg=typer.colors.YELLOW)
 
 
 @app.command("pgx")

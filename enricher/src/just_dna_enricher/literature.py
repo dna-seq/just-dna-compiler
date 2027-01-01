@@ -77,7 +77,14 @@ import httpx
 from just_dna_compiler.compiler import load_citing_rows, load_csv_rows, table_citations
 from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
-from just_dna_format.literature import LiteratureRow, settled_quotes
+from just_dna_format.literature import (
+    LiteratureRow,
+    TitleComparison,
+    compare_quote_titles,
+    normalized_quote,
+    quote_digest,
+    settled_quotes,
+)
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.spec import StudyRow, extract_pmcids, extract_pmids
@@ -474,8 +481,9 @@ class LiteratureResult:
     mode: str = "best_effort"
     skipped_offline: bool = False
 
-    # Current, count-matched pins with actual body misses, kept for the grouped report.
+    # Current, count- and digest-matched pins with actual body misses, kept for the grouped report.
     fulltext_misses: list[LiteratureRow] = field(default_factory=list)
+    title_comparison: TitleComparison = field(default_factory=TitleComparison)
 
     # Run-only diagnostics. Never carry filenames or extracted text into verification.json.
     _supplement_reports: dict[str, "_SupplementReport"] = field(default_factory=dict, init=False)
@@ -578,12 +586,12 @@ class LiteratureResult:
         if self.quotes_unexamined and not self._missing_pins():
             parts.append(
                 f"{self.quotes_unexamined} not looked up, because literature.csv pins their citation "
-                f"at another quote count — re-run the pass online to re-derive it"
+                f"at another quote count or without a matching locator digest — re-run the pass online to re-derive it"
             )
         elif self.quotes_unexamined:
             parts.append(
                 f"{self.quotes_unexamined} not looked up because there was no matching literature row "
-                f"for the current quote count — re-run the pass online"
+                f"for the current locators — re-run the pass online"
             )
         return "; ".join(parts)
 
@@ -1667,13 +1675,9 @@ def _jats_article(xml: str) -> ArticleText | None:
 # ── quote / regex matching ──────────────────────────────────────────────────────────────────────
 
 
-def _normalize(text: str) -> str:
-    return _WHITESPACE.sub(" ", text).strip().casefold()
-
-
 def quote_matches(quote: str, fulltext: str) -> bool:
     """Literal, whitespace- and case-insensitive containment. No engine, so nothing to bound."""
-    return _normalize(quote) in _normalize(fulltext)
+    return normalized_quote(quote) in normalized_quote(fulltext)
 
 
 @runtime_checkable
@@ -2687,9 +2691,9 @@ def enrich_literature(
     already making. Only positive supplement evidence fills the flag (RM496). Use `rederive=True`
     to repeat a pinned quote search within `supplement_max_bytes`, keeping identifiers and terms.
 
-    `--offline` makes this a no-op with a warning. There is no offline literature snapshot and there
-    will not be one; once `literature.csv` is written it *is* the pin, and later compiles read it
-    offline and deterministically.
+    Offline the pass skips fetching with a warning. There is no offline literature snapshot.
+    It reads the same pin as the compiler, compares titles and withholds verdicts whose count
+    or locator digest no longer describes the current rows. Online those rows are refreshed.
 
     **Three checks are attested on the way out** (`_attest`), the offline return included: a run that
     did not put a question has to say so, or the manifest cannot tell it from a run that put one and
@@ -2764,22 +2768,21 @@ def enrich_literature(
         out = sorted(existing.values(), key=lambda r: int(r.pmid))
         if write and existing:
             _write_literature_csv(out, output_path)
+        offline_result = LiteratureResult(
+            rows=out,
+            mode=mode,
+            skipped_offline=True,
+            sources=sorted({r.source for r in out if r.source}),
+            cited=sorted(citations, key=int),
+            quotes_authored=authored_total,
+            quotes_without_pmid=without_pmid,
+            citations_without_pmid=cited_by_doi_only,
+            fulltext_requested=check_fulltext,
+        )
+        _tally_quotes(offline_result, citations)
+        _tally_titles(offline_result, studies)
         return _attest(
-            LiteratureResult(
-                rows=out,
-                mode=mode,
-                skipped_offline=True,
-                sources=sorted({r.source for r in out if r.source}),
-                cited=sorted(citations, key=int),
-                quotes_authored=authored_total,
-                quotes_without_pmid=without_pmid,
-                citations_without_pmid=cited_by_doi_only,
-                fulltext_requested=check_fulltext,
-            ),
-            spec_dir,
-            write=write,
-            check_fulltext=check_fulltext,
-            check_doi=check_doi,
+            offline_result, spec_dir, write=write, check_fulltext=check_fulltext, check_doi=check_doi
         )
 
     # **A pin whose quote count no longer matches `studies.csv` is re-fetched (RM277).** The row's own
@@ -2788,18 +2791,23 @@ def enrich_literature(
     # the count alone would attach the old verdict to the new quotes. Re-deriving the row is the
     # corrected derivation, and it is what makes the compiler's `quote_counter_stale` remedy, "re-run
     # the literature pass", true. Offline has returned above and keeps the pin.
+    # RM809: the same count can describe different quotes. An older pin cannot identify
+    # its locators, so fetch it once too. For an empty set only the summary needs backfilling.
+    digests = {pmid: quote_digest(group) for pmid, group in citations.items()}
     stale_pins = {
         row.pmid
         for row in existing.values()
         if row.pmid in citations
-        and (row.quotes_authored or 0)
-        != sum(1 for s in citations[row.pmid] if s.provenance_quote or s.provenance_regex)
+        and (
+            (row.quotes_authored or 0) != _quote_count(citations[row.pmid])
+            or (row.quote_digest != digests[row.pmid] and bool(row.quotes_authored or row.quote_digest))
+        )
     }
     if stale_pins:
         logger.info(
-            "Literature: re-fetching %d pinned citation(s) whose quote count changed in studies.csv: %s",
+            "Literature: re-fetching %d pinned citation(s) with changed or unverified locators: %s",
             len(stale_pins),
-            ", ".join(sorted(stale_pins, key=int)),
+            examples(sorted(stale_pins, key=int)),
         )
     # Against the rows rather than the dict's keys, which are merge-key tuples and not bare PMIDs.
     have = {row.pmid for row in existing.values()} - stale_pins
@@ -2822,13 +2830,26 @@ def enrich_literature(
         fulltext_requested=check_fulltext,
     )
 
-    # **Titles are needed for MERGED rows too, which is the correction S54's reporter filed against
-    # their own report.** A pinned row is not in `wanted`, so the fetch loop never sees it — and on
-    # the four modules that motivated the title check, every row is pinned, so the check would not
-    # have fired on a single one of the 3,668 quotes it was written for. `esummary` batches, so
-    # adding the already-pinned PMIDs that carry a quote costs no extra round trip in the common
-    # case and nothing at all when there are none.
-    titled = [pmid for pmid in citations if pmid not in wanted and _has_quote(citations[pmid])]
+    # A check inside the fetch loop missed all 3,668 pinned quotes on the four S54 modules.
+    # Store the summary once and compare after merging, even offline. An old pin without
+    # locators needs no body or identifier refresh. Batch its title with the other summaries
+    # so it costs no extra round trip when there is space in an existing request.
+    titled = [
+        row.pmid
+        for row in existing.values()
+        if row.pmid in have and row.pmid in citations and row.quote_digest is None
+    ]
+    # A current pin can still have an unanswered body request. Plan those retries
+    # independently of summary requests, including when no citation needs a lookup.
+    reask = [
+        row
+        for row in sorted(existing.values(), key=lambda r: int(r.pmid))
+        if check_fulltext
+        and row.pmid in have
+        and row.pmid in citations
+        and _has_quote(citations[row.pmid])
+        and _needs_reask(row, rederive=rederive)
+    ]
     # The citations by DOI alone (RM349): Crossref for existence, Europe PMC for the text. Nothing about
     # them is pinned (see `DoiCitation`), so an online run asks again whenever it has a question.
     ask_dois = bool(doi_cited) and (
@@ -2838,7 +2859,7 @@ def enrich_literature(
         DoiCitation(doi=key, quotes_authored=_quote_count(doi_cited[key])) for key in sorted(doi_cited)
     ]
     unanswered: list[str] = []
-    if wanted or titled or ask_dois:
+    if wanted or titled or ask_dois or reask:
         owned_eutils = eutils is None
         client = eutils or EutilsClient()
         summaries: dict[str, JsonDict] = {}
@@ -2864,9 +2885,11 @@ def enrich_literature(
             wanted = [pmid for pmid in wanted if pmid in summaries]
             titled = [pmid for pmid in titled if pmid in summaries]
             # Fulltext retries and supplement backfills use the pin independently of its title.
-        replaced = stale_pins.intersection(summaries)
-        if replaced:
-            result.rows = [row for row in result.rows if row.pmid not in replaced]
+        title_backfill = set(titled)
+        for row in result.rows:
+            if row.pmid in title_backfill:
+                row.title = bibliographic(summaries[row.pmid])["title"]
+                row.quote_digest = digests[row.pmid]
 
         owned_epmc = europepmc is None
         epmc = europepmc or EuropePmcClient()
@@ -2901,6 +2924,8 @@ def enrich_literature(
             shared = {
                 key: _ArticleSearch(shared=True) for key, count in frequencies.items() if key and count > 1
             }
+            # Index replacements once. A first run after upgrade can refresh every pin.
+            merged = {row.pmid: row for row in result.rows}
             for pmid in wanted:
                 summary = summaries[pmid]
                 exists = not is_missing(summary)
@@ -2947,6 +2972,10 @@ def enrich_literature(
                     # ended is recorded, so an outage is asked again rather than pinned (RM258).
                     search = shared.get(pmcid or "", _ArticleSearch())
                     article, fulltext_status = search.fulltext(epmc, bioc, pmcid, is_open)
+                    if previous is not None and fulltext_status in (UNREACHABLE, RETIRED):
+                        # An outage cannot replace an earlier pin. Its digest still identifies
+                        # the old quotes, so the tally withholds and the next run retries.
+                        continue
                     supplements = _supplement_flag(supplements, article)
                     found, quote_source = _search_quotes(
                         quotes,
@@ -2974,60 +3003,71 @@ def enrich_literature(
                 # existence. Outside the `check_fulltext` guard deliberately — this compares the quote
                 # against metadata already held, so it answers even for a paywalled article whose
                 # fulltext was never retrievable, which is where the defect hides.
-                if quotes and _quote_is_the_title(quotes, summary):
-                    result.titles_as_quotes.append(pmid)
+                title = bibliographic(summary)["title"]
                 # What the retrieved text settled is tallied once, after the loop, over every row —
                 # see `_tally_quotes`. The per-row facts it reads (`quotes_authored`, `quotes_found`,
                 # `quote_source`) are written right here, so the tally is the same arithmetic applied
                 # to merged rows as well as fresh ones.
-                result.rows.append(
-                    LiteratureRow(
-                        pmid=pmid,
-                        doi=doi,
-                        pmcid=pmcid,
-                        exists=exists,
-                        is_open_access=is_open,
-                        supplementary_files=supplements,
-                        license=license_name,
-                        share_alike=terms.share_alike,
-                        commercial_use=terms.commercial_use,
-                        redistribution=terms.redistribution,
-                        quotes_authored=len(quotes),
-                        quotes_found=found,
-                        quote_source=quote_source,
-                        fulltext_status=fulltext_status,
-                        doi_exists=doi_exists,
-                        # Which DOI that verdict is about. Without it the pin cannot say, and a
-                        # re-run pairs the stored answer with whatever the author writes next.
-                        doi_checked=target_doi if doi_exists is not None else None,
-                        # PubMed is the row's source: it decides existence and supplies the
-                        # identifiers. Europe PMC contributes `is_open_access` and the fulltext, but
-                        # it cannot originate a row (it silently omits ids it does not know), so it
-                        # is not a `source` in the sense the other sidecars use the word.
-                        source="pubmed",
-                        status="resolved" if exists else "not_found",
-                        fetched_at=fetched_at,
-                    )
+                fresh = LiteratureRow(
+                    pmid=pmid,
+                    doi=doi,
+                    pmcid=pmcid,
+                    exists=exists,
+                    is_open_access=is_open,
+                    supplementary_files=supplements,
+                    license=license_name,
+                    share_alike=terms.share_alike,
+                    commercial_use=terms.commercial_use,
+                    redistribution=terms.redistribution,
+                    quotes_authored=len(quotes),
+                    quotes_found=found,
+                    quote_source=quote_source,
+                    fulltext_status=fulltext_status,
+                    doi_exists=doi_exists,
+                    # Which DOI that verdict is about. Without it the pin cannot say, and a
+                    # re-run pairs the stored answer with whatever the author writes next.
+                    doi_checked=target_doi if doi_exists is not None else None,
+                    quote_digest=digests[pmid],
+                    title=title,
+                    # PubMed is the row's source: it decides existence and supplies the
+                    # identifiers. Europe PMC contributes `is_open_access` and the fulltext, but
+                    # it cannot originate a row (it silently omits ids it does not know), so it
+                    # is not a `source` in the sense the other sidecars use the word.
+                    source="pubmed",
+                    status="resolved" if exists else "not_found",
+                    fetched_at=fetched_at,
                 )
-            # Select after the shared lookup: a pin can acquire a positive flag in this very run.
-            # That flag can guide an explicit re-derivation but never reopens a pin on its own.
+                if previous is not None:
+                    # Refreshing the search must not erase a pinned licence or reinterpret
+                    # a curator's deliberate blank. A manual identifier is their claim too.
+                    fresh.license = previous.license
+                    fresh.share_alike = previous.share_alike
+                    fresh.commercial_use = previous.commercial_use
+                    fresh.redistribution = previous.redistribution
+                    if previous.source and previous.source != _REGISTRY_SOURCE:
+                        fresh = previous.model_copy(
+                            update=fresh.model_dump(
+                                include={
+                                    "title",
+                                    "quote_digest",
+                                    "quotes_authored",
+                                    "quotes_found",
+                                    "quote_source",
+                                    "fulltext_status",
+                                    "supplementary_files",
+                                    "fetched_at",
+                                }
+                            )
+                        )
+                merged[pmid] = fresh
+            result.rows = list(merged.values())
+            # A pin can acquire a positive flag in the shared lookup. The retry reads the
+            # updated row, but acquiring that flag never reopens a pin on its own.
             # **Pinned rows whose fulltext question never got an answer are asked that one question again
             # (RM258).** Everything else on the row stays merged, since answered is per field
             # (`@answered-is-not-absent`): existence, identifiers and the licence were answered, and dropping
             # them to get a retry is the refused repair. Only rows with a quote to check, and only when this run
             # checks fulltext at all.
-            reask = (
-                [
-                    row
-                    for row in sorted(existing.values(), key=lambda r: int(r.pmid))
-                    if row.pmid in have
-                    and row.pmid in citations
-                    and _has_quote(citations[row.pmid])
-                    and _needs_reask(row, rederive=rederive)
-                ]
-                if check_fulltext
-                else []
-            )
             # Rewrite only where the answer changed the row. An answer overwrites the quote counts,
             # `quote_source` and the status; a request that fails again leaves the row as it was,
             # marked `unreachable`, so the next run asks again.
@@ -3076,15 +3116,6 @@ def enrich_literature(
                     continue
                 healed = row.model_copy(update={**update, "fetched_at": fetched_at})
                 result.rows = [healed if r.pmid == row.pmid else r for r in result.rows]
-            # For pins outside the re-ask above no row is written (the sidecar is authoritative) and
-            # the fulltext is never fetched, but the title comparison needs only the summary — so it
-            # answers here where `quotes_found` cannot.
-            for pmid in titled:
-                if _quote_is_the_title(
-                    [s for s in citations[pmid] if s.provenance_quote or s.provenance_regex],
-                    summaries[pmid],
-                ):
-                    result.titles_as_quotes.append(pmid)
             if ask_dois:
                 result.doi_citations = [
                     _check_doi_citation(
@@ -3112,7 +3143,7 @@ def enrich_literature(
             if owned_bioc:
                 bioc.close()
 
-    result.titles_as_quotes = sorted(set(result.titles_as_quotes), key=int)
+    _tally_titles(result, studies)
     result.rows.sort(key=lambda r: int(r.pmid))
     result.fulltext_checked = sorted(set(result.fulltext_checked), key=int)
     result.sources = sorted({r.source for r in result.rows if r.source})
@@ -3393,9 +3424,9 @@ def _tally_quotes(result: LiteratureResult, citations: dict[str, list[StudyRow]]
     authored edit — which is the defect this same round fixed one level up for whole citations. When
     the counts differ the pin is describing a different set of quotes, so none of its verdicts is
     attributable to these and the whole row goes to `unexamined`: understating rather than
-    misattributing, the rule RM4's audit fallback already follows. A count is not a fingerprint, so
-    an *edited* quote at the same count still inherits the old verdict here; what catches that is the
-    attestation's own binding, which perishes the moment `studies.csv` changes.
+    misattributing, the rule RM4's audit fallback already follows. A count is not a fingerprint.
+    The attestation perishes on an edit, but a re-run would bind the inherited answer to the new
+    bytes. Compare the locator digest too, even when the counts agree (RM809).
     """
     result.fulltext_misses = []
     found = checked = unchecked = 0
@@ -3404,9 +3435,7 @@ def _tally_quotes(result: LiteratureResult, citations: dict[str, list[StudyRow]]
     )
     noncommercial: list[str] = []
     for row in result.subject_rows:
-        authored_now = sum(
-            1 for s in (citations.get(row.pmid) or []) if s.provenance_quote or s.provenance_regex
-        )
+        authored_now = _quote_count(citations[row.pmid])
         if not authored_now:
             continue
         # The licence notice belongs to the same subject set and the same "now": it is about
@@ -3416,7 +3445,7 @@ def _tally_quotes(result: LiteratureResult, citations: dict[str, list[StudyRow]]
         if row.commercial_use is False:
             noncommercial.append(row.pmid)
         pinned = row.quotes_authored or 0
-        if pinned != authored_now:
+        if pinned != authored_now or row.quote_digest != quote_digest(citations[row.pmid]):
             unexamined += authored_now
             continue
         # The per-row arithmetic is `LiteratureRow.quotes_checked`, shared with the manifest block so
@@ -3997,7 +4026,7 @@ def _quote_gap_detail(result: LiteratureResult) -> str:
 
     An article whose text could not be read and a quote nobody went looking for are different facts
     with different remedies: the first is this pass's honest reach, the second is merge-not-clobber
-    declining to refetch a pinned citation, and only the second is cleared by deleting the sidecar.
+    keeping an older verdict until the next successful online refresh.
     """
     parts = []
     unretrievable = result.quotes_unchecked - result.quotes_unexamined - _pmid_fulltext_gap(result)
@@ -4009,12 +4038,12 @@ def _quote_gap_detail(result: LiteratureResult) -> str:
     if result.quotes_unexamined and not result._missing_pins():
         parts.append(
             f"{result.quotes_unexamined} never looked up, because literature.csv pinned their "
-            f"citation at another quote count — re-run the pass online to re-derive it"
+            f"citation at another quote count or without a matching locator digest — re-run the pass online to re-derive it"
         )
     elif result.quotes_unexamined:
         parts.append(
             f"{result.quotes_unexamined} never looked up because there was no matching literature row "
-            f"for the current quote count — re-run the pass online"
+            f"for the current locators — re-run the pass online"
         )
     return "; ".join(parts)
 
@@ -4117,48 +4146,17 @@ def _pmcid_conflicts(pmid: str, studies: list[StudyRow], registry_pmcid: str | N
     return conflicts
 
 
-def _normalized_title(text: str) -> str:
-    """A title reduced to what a comparison should ignore: case, whitespace and a trailing period.
-
-    Nothing more. A quote *containing* the title is a real quote of a paper that names itself, and a
-    normalizer aggressive enough to catch that would start rejecting located passages.
-    """
-    return " ".join(text.split()).rstrip(".").casefold()
-
-
 def _has_quote(studies: list[StudyRow]) -> bool:
     """Whether any of these citing rows carries a locator at all."""
     return any(s.provenance_quote or s.provenance_regex for s in studies)
 
 
-def _quote_is_the_title(quotes: list[StudyRow], summary: JsonDict) -> bool:
-    """Whether every `provenance_quote` for this citation is just the article's own title (S54).
-
-    **A title always appears in its own fulltext, so this check cannot fail on one** — `quotes_found`
-    equals `quotes_authored`, and the module reports full quote coverage while establishing nothing
-    about whether any claim is in any paper. Measured on four local module copies: 3,668 rows, one
-    distinct quote per PMID, each verbatim the title including the trailing period. That is worse than
-    the failure the machine-located-passage refusal was written to prevent, because the check agrees.
-
-    **The discriminator is the metadata, not the shape of the string.** A minimum length does not
-    separate a title from a passage — seventeen words is an ordinary title and an ordinary sentence —
-    and requiring a regex instead is no help, since a regex is as copyable as a quote. The comparison
-    is against the title we already hold for that article, and it costs no request.
-
-    `every`, not `any`: a module that quotes the title on one row and a located passage on another has
-    an author who is doing the work, and flagging the citation would be noise. A citation where the
-    title is the only thing on offer is the reported case.
-    """
-    title = bibliographic(summary).get("title")
-    if not title:
-        return False
-    target = _normalized_title(title)
-    located = [s.provenance_quote for s in quotes if s.provenance_quote]
-    if not located or len(located) != len(quotes):
-        # Some row uses a regex, which this cannot judge — withhold rather than report (the house
-        # rule: unknown is not false).
-        return False
-    return all(_normalized_title(q) == target for q in located)
+def _tally_titles(result: LiteratureResult, studies: list[StudyRow]) -> None:
+    """A passage beside a title shows an author doing the work, but only for that passage."""
+    result.title_comparison = compare_quote_titles(
+        studies, result.rows, doi_titles={doi_key(c.doi): c.title for c in result.doi_citations}
+    )
+    result.titles_as_quotes = sorted(result.title_comparison.whole_pmids, key=int)
 
 
 def _study_quote_found(study: StudyRow, fulltext: str, *, regex_timeout: float) -> bool | None:

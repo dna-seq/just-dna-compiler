@@ -274,8 +274,8 @@ stale, one function does not. What to hold onto when wiring a new pass into it:
   zero out of zero on a check that could not run is exactly the clean-looking pass this whole item
   exists to stop. An abstract-only search settles a hit and nothing else. The remainder itself splits
   in two and the two must not be one sentence: an article whose text could not be read, and a quote
-  **nobody went looking for** because the sidecar's pinned counts do not describe the quotes the
-  module carries now. Only the second is cleared by deleting the sidecar, and calling it a retrieval
+  **nobody went looking for** because the sidecar's pinned count and digest do not describe the quotes the
+  module carries now. An online rerun refreshes a stale verdict. Calling it a retrieval
   failure is flatly false for an open-access article that was read on the previous run. The pinned
   count has to *match*, not merely be non-zero — a row pinned at two quotes says nothing attributable
   about the one that is left, so the whole row goes unexamined rather than carrying a finding about a
@@ -6582,8 +6582,8 @@ row carries, so it is what both questions are put about, once per distinct DOI h
 
 What it does not do: bioRxiv's own API publishes a `jatsxml` link for every bioRxiv and medRxiv
 preprint, a wider route than Europe PMC's subset, and is not used (it is a new source, not a client
-this tier has). The non-commercial quoting notice and the title-as-quote check (S54) read
-`literature.csv` rows and so do not reach a preprint quote.
+this tier has). The non-commercial quoting notice reads `literature.csv` rows and so does not
+reach a DOI-only preprint. The title comparison also uses `DoiCitation.title` when Crossref supplies it.
 
 **A quote is an *attestation*, so no tool may write one — and retrieving the fulltext changes what the
 check proves.** `provenance_quote`/`provenance_regex` mean *a curator read this passage in this paper*,
@@ -6694,8 +6694,8 @@ no extra request — and `lookup.CitationHint` carries them, with an `info` find
 `_identifiers`-style for the RM41 reason: two tiers read it, and the alternative is a consumer
 re-parsing a payload we already hold. Every value is `None` when the field is absent rather than an
 empty string, and `year` is taken only from a leading four digits of the free-form `pubdate`
-(`2017 Nov-Dec`), so nothing is invented. **No `title` column on `LiteratureRow`**: that table records
-what was *checked*, not bibliography. Generalize it — when a check answers yes/no about an identifier,
+(`2017 Nov-Dec`), so nothing is invented. Since 0.17, `LiteratureRow.title` keeps the title
+for the offline quote comparison (RM810). Generalize it — when a check answers yes/no about an identifier,
 ask whether "yes" could be true of the wrong thing.
 
 **What Europe PMC serves (RM634).** When Europe PMC returns a negative open-access flag and an abstract,
@@ -8844,8 +8844,8 @@ E-utilities `esummary` omits the unreadable UID from the returned mapping, wheth
 or the live service. It stores only readable replies and sends only store misses to the service.
 For a partial PubMed reply, the literature pass names unanswered PMIDs in a warning in both
 modes. Strict mode raises `LiteratureUnavailable` before writing. Best effort writes no new
-row for them and keeps an existing pin even when the quote count changed. An unanswered
-title lookup still allows an independent fulltext retry or supplement backfill on the pin. A citation with no verdict stays outside the existence check's denominator. Quotes
+row for them and keeps an existing pin even when the count or locators changed. Current pins can still
+retry fulltext or backfill supplement presence without requesting their titles again. A citation with no verdict stays outside the existence check's denominator. Quotes
 with no matching row count as unexamined. The next online run can retry the lookup.
 An explicit absence still counts as an answer. If malformed records leave no readable answer
 in the call, the client raises `GnomadError` or `EutilsError`. Whole-request errors still raise.
@@ -9430,12 +9430,14 @@ for a specific claim varies row to row, because different rows cite the same pap
 findings; one string per paper repeated across every citing row is structurally a property of the
 *article*, not of the claim.
 
-The pass reports it. `LiteratureResult.titles_as_quotes` lists the PMIDs whose every
-`provenance_quote` is the title, and the CLI prints it in yellow — a warning, never an exit code,
-because whether a title is an acceptable locator for a claim is the author's decision and what the
-tool can honestly say is that `quotes_found` is not evidence here. **After replacing a quote, delete the
-article's row from `literature.csv` before the next run.** A pinned row is refetched only when the number
-of its quotes changes, so the new quote would keep the old one's result (RM809).
+Since 0.17, `LiteratureResult.titles_as_quotes` lists PMIDs with at least one whole title quoted.
+`LiteratureResult.title_comparison` gives the shared `TitleComparison` counts per study row (RM810).
+The CLI reports whole titles and whole-word excerpts separately, in yellow even under `strict`.
+A phrase may also occur in the body, so a match alone proves nothing. Replace a title with the
+passage the claim rests on. A regex alone is unjudged and an empty title is unknown. Neither
+enters the compared count on its own. If a row cites several papers, a match counts once
+and the report still flags any missing title. DOI-only rows use the Crossref title during
+the run, without a stored row.
 
 **The discriminator is the metadata, not the shape of the string.** A minimum length does not
 separate a title from a passage — seventeen words is an ordinary title and an ordinary sentence — and
@@ -9444,19 +9446,17 @@ comparison is against the title already held for that article (it arrives in the
 response that answers existence), so it costs no request and it answers for a **paywalled** article
 too, which is where `quotes_found` stays null and a reader has nothing else to go on.
 
-Two deliberate narrownesses. Normalisation is case, whitespace and a trailing period and nothing
-more — a quote that merely *contains* the title is a real quote of a paper that names itself, and an
-aggressive normalizer would start rejecting located passages. And the report fires only when **every**
-quote for a citation is the title: a module quoting the title on one row and a passage on another has
-an author doing the work.
+The shared comparison ignores case, spacing and a trailing period. A passage containing
+the title stays a passage. A prefix ending inside a word does not count as an excerpt.
 
-**It answers for a *pinned* row too, and that is the whole difference between working and not.**
-`literature.csv` is merge-not-clobber, so a row an earlier pass wrote is not refetched while it still
-counts the module's quotes (since RM277 a pin at another count is re-fetched and re-checked online;
-offline keeps it) — and on the four modules that motivated this, every row is pinned, so a check living only in the fetch loop would
-have fired on none of the 3,668 quotes. The summary is therefore fetched for **any cited PMID carrying
-a quote**, pinned or not; `esummary` batches, so it costs no extra round trip in the common case. The
-pinned row itself stays authoritative and untouched — the merge rule is not the thing that was wrong.
+**Pinned rows (RM809).** The pass stores the summary title and `quote_digest` together. An old
+row without the digest gets one online refresh. A changed count or digest also triggers a refresh,
+including a replacement at the same count. Reordering rows or respacing a literal costs no request.
+The comparison runs after merging, so even a fully pinned module can report title quotes without
+asking PubMed again. Offline or after a failed refresh the pin survives, but its stale verdicts
+go into `quotes_unexamined`. The next online pass retries. No deletion is needed.
+A distinct set and a total count cannot detect redistribution of repeated locators or changes
+to which quote and regex occur together on a row.
 
 **One correction to the report, found against the recorded fulltext for PMC5753237.** A title appears
 in its own fulltext *nearly* always rather than always: esummary gives it with a trailing period, the
