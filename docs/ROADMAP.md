@@ -2049,6 +2049,25 @@ matches keep the existing rules. The witness still judges whole loci (per-ALT ve
 **Residuals** to file: list `mirror_exclusions` and the preview's `claims` keyword in the 0.17
 integration note's public names section.
 
+**A fifth pass, built and not merged (the lead, 2027-01-01).** PROPOSAL_0_17's rule was built on `build/017-mirror`
+(`c09c8bb1`, marked not for merge): one direction-selection function asked by both tiers, and the matrix rewritten to
+§ 6 item 1's assertions (235 input sets, green; 8 of 9 red on the unchanged source). An adversarial review then broke
+it four ways, three of them regressions against 0.15.3: (1) a row stating the rsID and its own coordinate loses its
+claim, so modules that compiled are refused, and for `rs,13,P,M,A,A/M` beside `rs,,,,,L/L` keeping the claim is not
+enough, since the module then holds two REFs at one site, which the proposal does not decide; (2) a row with a start
+and no `ref` is filled on a locus without its allele, no finding, because the excluded direction leaves one candidate
+and the hosting test is skipped; (3) excluding a direction switches off the witness inside the chosen one, so extra
+rows are filled on loci lacking the allele with `strict` passing (17 of 1,500 generated tables, 9 passing strict);
+(4) the enricher still decides by the first row when a coordinate row precedes an rsID-only one (in 0.15.3 too). One
+design question beside them: a row with a `ref` and no coordinate loses its position to its sibling's vote. What
+held: no generated rsID-only table lost a pass (strict 125 to 143 of 1,500), every round trip, and `--rederive`
+equal to a fresh run. The matrix is weaker than it reads: it does not test rule 4, no longer compares findings, and
+lacks the rsID-with-coordinate, start-only and two-REFs-with-a-witness shapes. The review, its scripts and outputs:
+`data/interim/mirror-review-0.17/REPORT.md` in the lead's clone (git-ignored). **Both decisions are made (the pm,
+2027-01-01, PROPOSAL_0_17 § 7):** a row that states a `ref` keeps the event it names and stops the vote when it names the
+other one, so 0.15.3's rules decide; a row with a `start` and no `ref` votes. One sixth pass; if its review breaks it, the
+piece leaves for 0.19. It does not hold the 0.17 cut.
+
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
 **Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in a later even minor, read again at 0.18's scoping, only by wrapping sources others publish (D38); it left 0.16 on 2026-12-30 by its stated default** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
