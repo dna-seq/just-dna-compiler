@@ -89,7 +89,9 @@ maintainer publishes it.
 - **Residuals:** RM674 and RM785 (0.17); RM791 to RM804 (0.17) and RM805 (0.18), the review's placed classes; RM806,
   RM807 and RM812 parked; RM813 and RM814 for 0.16.1; RM815 unsized; the open parts of RM653, RM751 and RM771; the rest
   each in its entry (ROADMAP_HISTORY § The 0.16 minor).
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on the `0.16` branch at 287d7f6f (16664 passed, 181 skipped; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it); ruff, ruff format,
+  the key type gate, mypy and the strict docs build green in the same acceptance run.
 
 ## 2026-12-30 — RM808: a respelled variant beside a positionless scoring term compiles again (a minor, for 0.16)
 
