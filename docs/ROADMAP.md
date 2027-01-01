@@ -1648,6 +1648,8 @@ instances:
 the table reads it too; bioRxiv's `jatsxml` becomes a full-text source for the quote check, as a new source with
 its own `SourceRow` and licence probe, not a branch inside an existing client.
 
+**RM819 is built here:** the pinned DOI-only row also carries the article's title, so the compiler's title comparison reads it.
+
 **Residuals** none yet.
 
 ## RM360 — four longevitymap v2 rows the 0.8 shape cannot hold, found by writing 0.8's reference examples
@@ -2011,7 +2013,7 @@ The `hirisplex` example gains no rows pending published figures for its 2014 ref
 
 ## RM674 — the placement witness judges a multi-ALT mirror locus whole, so a swapped allele both witnesses hold reads `unplaced`
 
-**Severity** low · **Status** open — **a minor, decided: 0.17** (taken out of 0.16 after review round 2, the pm, 2026-12-30; design first; its design is [`PROPOSAL_0_17.md`](proposals/PROPOSAL_0_17.md), whose § 4, a verdict per ALT, is parked as RM812; its acceptance test is `enricher/tests/test_mirror_matrix.py`; round 2's Classes 1, 3 and 4 are its evidence) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
+**Severity** low · **Status** open — **a minor, decided: 0.19** (moved out of 0.17 after its sixth pass, the pm, 2027-01-01; taken out of 0.16 after review round 2, the pm, 2026-12-30; design first; its design is [`PROPOSAL_0_17.md`](proposals/PROPOSAL_0_17.md), whose § 4, a verdict per ALT, is parked as RM812; its acceptance test is `enricher/tests/test_mirror_matrix.py`; round 2's Classes 1, 3 and 4 are its evidence) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
 
 **What is wrong.** At rs746071566 ClinVar and ClinVar-GKM both hold `13:48037782 AGGAGTC>A` and `A>AGGAGTC`, so the
 witnesses place both events. Ensembl's insertion locus is `A>AGGAGTC,AGGAGTCGGAGTC`, and its second ALT is witnessed
@@ -2068,6 +2070,12 @@ deletion; the pass excludes the deletion and fills both insertions, and `AG>AGG`
 leaves both candidates eligible, so choosing one needs a rule § 7 does not state. By the pm's limit (one sixth
 pass) the piece leaves 0.17; the builder's report is `data/interim/mirror-review-0.17/SIXTH_PASS_REPORT.md` in the
 lead's clone.
+
+**Moved to 0.19 (the pm, 2027-01-01), by the limit set before the pass.** v0.15.3's fill at that set is wrong as well (the deletion
+`AGG>AG` lacks `A` too, the lead), so neither version is right there and no placement of ours is a reference for it. Where 0.19's design
+starts: PROPOSAL_0_17 § 2 asks whether a direction spells every allele **under one `ref`**, and then keeps the whole direction. Keeping
+only the loci of the `ref` that answered yes would leave `A>AGG` here and drop `AG>AGG`. Not run, and not to be built as a seventh pass in
+0.17. Until then the known issue stays in the upgrade notes.
 
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
@@ -2315,7 +2323,7 @@ locus to find what did not occur once.
 
 ## RM785 — a mirrored multi-ALT locus is split before it is asked whether it hosts the genotype, so an allele the genotype names is dropped with no finding
 
-**Severity** medium · **Status** open — **a minor, decided: 0.17** (superseded by RM674, the pm, 2026-12-30) · **Owner** enricher (`enrich.orchestration`) + compiler (`resolution._settle_mirrored_spellings`) · *related* RM674, RM270, RM449
+**Severity** medium · **Status** open — **a minor, decided: 0.19** (moved with RM674, the pm, 2027-01-01; superseded by RM674, the pm, 2026-12-30) · **Owner** enricher (`enrich.orchestration`) + compiler (`resolution._settle_mirrored_spellings`) · *related* RM674, RM270, RM449
 
 **What happens.** Since RM674 `PlacementCheck.pieces` splits a multi-ALT locus, and enrichment then asks each piece alone whether it hosts the genotype. A genotype naming two of the ALTs has no single piece, and the loose indel rule accepts the wrong one. RM270's `_filled_pieces` has the rule for this (the locus is written whole), but now only ever receives a locus that is already split. Run by the reviewer on both versions, with rs746071566 as `AGGAGTC>A` and `A>AGGAGTC,AGGAGTCGGAGTC`, a ClinVar witness holding the first two events, and the genotype `AGGAGTC/AGGAGTCGGAGTC`:
 
@@ -2771,6 +2779,24 @@ own item; a cap that real archives reach is a finding for the pm, since the cap 
 
 **Sized, the pm, 2027-01-01.** "Once the sample includes the archive bytes" waits on nobody, so fetching them is the first step: the 0.16 reader downloads them itself, over the articles the S290 listing shows to hold an archive, within the existing rate limits. Bytes stay outside the repository, and the counts go in `docs/probes/`. It is done beside 0.17's literature items (RM800 to RM804), since a cap that real archives reach changes RM801's budget, and before RM801 is built.
 
+**How it is run, the pm, 2027-01-01.** Two sets, because the S290 sample holds no quotes of ours, so it can measure the limits and not the misses.
+
+1. **The misses.** Every article cited with a quote in `reference_examples/` whose listing in PMC's store holds an archive (2 of the 51 cited on
+   2026-12-29). Run the pass with archives read and with them left unread; report each quote whose verdict differs, and check each by eye. If
+   there are none, that is the result.
+2. **The limits.** The articles of `survey_lib.py`'s F1000Research, Wellcome Open Research and "genetics, 2024" sets that hold an archive, asked for
+   a phrase that none contains, so that nothing stops early. Per article: files read; files unread and why; bytes; seconds
+   downloading; seconds reading, by file type.
+
+**Source and bounds.** PMC's open-data store only, through the reader of `build/017-reader`, three requests at a time, one reading process at nice
+18. Bytes go under `/data/just-dna-repro/s290/`, never in the repository; stop at 20 GB and report what was covered. The counts go in
+`docs/probes/S290_ARCHIVES.md`, with the article ids.
+
+**What the numbers decide, so that RM801 need not wait for the pm.** Its reading budget an article is twice the slowest article of set 2, rounded up to a whole
+minute, and not under 2 minutes. Its download deadline an article stays at `supplement_seconds` if the slowest article finishes in half of it. It
+comes back to the pm when the budget would pass 10 minutes, the download rule fails, or any article reaches the 200-file cap.
+An archive read wrongly is its own item.
+
 ## RM816 — two strict refusals of a respelled coordinate name no cause or no command
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (found by the lead at the 0.16.0 cut, 2027-01-01; sized by the pm the same day: words only) · **Owner** compiler (`resolution._verify`, the strict refusal beside `rsid_coordinate_disagrees`) · *related* RM808, RM747, RM783
@@ -2793,27 +2819,51 @@ those bases returns `undecided`. No verdict, code or best-effort warning changed
 
 ## RM817 — a quote digest is over the distinct locators, so a change in how often one repeats, or in which quote and regex share a row, keeps the old verdict
 
-**Severity** low · **Status** open — **a minor, release undecided** (a residual of RM809's build, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature`) + format (`quote_digest`) · *related* RM809, RM277
+**Severity** low · **Status** open — **a minor, decided: 0.17** (a residual of RM809's build, the lead, 2027-01-01; sized by the pm the same day) · **Owner** enricher (`literature`) + format (`quote_digest`) · *related* RM809, RM277
 
 **What happens.** RM809's digest in `literature.csv` is over a citation's sorted, distinct locators, as decided, so that row order and a repeated row ask nothing again. Two edits therefore leave both the count and the digest unchanged and keep the stored verdict: a repeated locator redistributed (one quote on two rows becoming two other rows' repeat, the total the same), and a quote and a regex that shared one study row now sitting on two rows, or the reverse. Neither changes which passages were searched for, which is why RM809 left them; the second changes which row a hit settles.
 
 **Proposed.** Measure first whether either occurs in the curated modules. If so, digest the multiset, or the row pairing, and say what that costs in refetches.
 
+**Sized, the pm, 2027-01-01: 0.17, on RM809's branch before it merges.** The digest becomes one over the study rows: each row's (normalised
+quote, regex) pair, sorted, repeats kept. Measured offline over 333 local copies of modules that quote (many are runs of one module, so the
+counts say that it occurs, not how often): of 828 citations 156 repeat a locator and 57 repeat one beside a different one, which is where
+a redistribution can hide; 4 rows carry both a quote and a regex. It costs no refetch that is not already made: `quotes_authored` counts rows,
+so a repeated or dropped row already asks again, and row order still asks nothing. It is done now because no release carries the column yet;
+changing the digest later would make every stored one stale at once. Acceptance: both edits above are refetched; rows swapped are not; a second
+run asks nothing.
+
 ## RM818 — the manifest's quote coverage counts a stale pin's stored counters as current
 
-**Severity** low · **Status** open — **a minor, release undecided** (a residual of RM809's build, the lead, 2027-01-01; to be sized by the pm) · **Owner** compiler (the manifest's quote coverage) · *related* RM809, RM119
+**Severity** low · **Status** open — **a minor, decided: 0.17** (a residual of RM809's build, the lead, 2027-01-01; sized by the pm the same day) · **Owner** compiler (the manifest's quote coverage) · *related* RM809, RM119
 
 **What happens.** When a row of `literature.csv` carries a digest that no longer matches the quotes in `studies.csv`, or none, the compiler warns (`quote_counter_stale`) and says to treat its verdicts as unexamined. The manifest's quote coverage is still computed from the stored `quotes_found`, so a reader of the manifest alone sees the old coverage.
 
 **Proposed.** The coverage a manifest publishes leaves out a citation whose digest is stale or missing, and says how many were left out. It changes a published number for modules whose sidecar predates 0.17, so it needs its line in the upgrade note and a derivation record.
 
+**Sized, the pm, 2027-01-01: 0.17, with RM809.** The compiler's warning, the enricher's offline answer and the manifest then say one thing of one
+citation: not examined.
+
+- A citation whose count disagrees with `studies.csv`, or whose digest is stale or missing, adds its quotes to `quotes_authored` and nothing to
+  `quotes_checked` or `quotes_found`. It is never counted as a miss.
+- **No new field for how many were left out:** `quotes_authored - quotes_checked` is already defined as the unsettled ones, and the warning names them.
+- **What an operator sees:** a module whose `literature.csv` predates 0.17 publishes a coverage of zero checked quotes when it is recompiled before
+  one online literature run, and the full figure after it. The upgrade note says so, with the command. It is a corrected derivation (P3),
+  so it has its derivation record; no published module changes until it is recompiled.
+- *Rejected:* leaving out only a stale digest and counting a missing one. A missing digest is unknown, and unknown is withheld here; it would also
+  have the manifest contradict the warning printed beside it.
+
 ## RM819 — a title found for a DOI-only citation is compared online and stored nowhere, so the compiler cannot compare it
 
-**Severity** low · **Status** open — **a minor, release undecided** (a residual of RM810's build, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature`) + format (`LiteratureRow`) · *related* RM810, RM358
+**Severity** low · **Status** open — **a minor, parked** (with RM358, which builds it; a residual of RM810's build, the lead, 2027-01-01; sized by the pm the same day) · **Owner** enricher (`literature`) + format (`LiteratureRow`) · *related* RM810, RM358
 
 **What happens.** RM810 stores an article's title in `literature.csv`, whose rows are keyed by PMID. A citation with a DOI and no PMID has no row there, so its title is compared with its quotes during the online pass and is gone afterwards: the compiler's `quote_is_title` check cannot see it.
 
 **Proposed.** When RM358 gives DOI-only citations a stored row, carry the title on it and let the compiler's comparison read it.
+
+**Sized, the pm, 2027-01-01: part of RM358, no build of its own.** The title needs the row RM358 would add, and the online pass already makes this
+comparison and warns, so what is missing is the offline half alone. It unparks with RM358, whose gate can be met without either shipping: a module
+that reaches compile with a DOI-only citation a check needs pinned.
 
 # Not format scope
 

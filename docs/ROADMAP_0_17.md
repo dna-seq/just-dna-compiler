@@ -8,7 +8,7 @@ in [ROADMAP_HISTORY.md](ROADMAP_HISTORY.md) § The 0.16 minor.
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.17** (the odd minor after 0.16) | fixes | Placed in 0.17 as RM_TOC records each: RM674, a mirrored indel site split into its two events, with RM785, both taken out of 0.16 by review round 2 and designed first in [PROPOSAL_0_17](proposals/PROPOSAL_0_17.md); the classes 0.16's review rounds placed here, RM791 to RM804 (the pm, 2026-12-30; the rounds are in [history/ROADMAP_0_16.md](history/ROADMAP_0_16.md)); RM809 to RM811, and RM816. RM815 is a measurement beside them. RM805 and RM683's part 2 are placed in 0.18. Scoped by the pm on 2027-01-01, below |
+| **0.17** (the odd minor after 0.16) | fixes | Placed in 0.17 as RM_TOC records each: the classes 0.16's review rounds placed here, RM791 to RM804 (the pm, 2026-12-30; the rounds are in [history/ROADMAP_0_16.md](history/ROADMAP_0_16.md)); RM809 to RM811, and RM816 to RM818. RM674, a mirrored indel site split into its two events, left for 0.19 with RM785 on 2027-01-01, after its sixth pass ([PROPOSAL_0_17](proposals/PROPOSAL_0_17.md)). RM815 is a measurement beside them. RM805 and RM683's part 2 are placed in 0.18. Scoped by the pm on 2027-01-01, below |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
@@ -27,14 +27,14 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 # 0.17's scope
 
 An odd minor: fixes and decided work (RELEASE_CYCLE.md § Tic/tac). **Scoped by the pm, 2027-01-01**: 19 items and one
-measurement, all decided, so no interview is owed. Each has its entry in [ROADMAP.md](ROADMAP.md). They are built as six
+measurement, all decided (the same evening RM674 and RM785 left and RM817 and RM818 joined), so no interview is owed. Each has its entry in [ROADMAP.md](ROADMAP.md). They are built as six
 pieces, in this order:
 
 | # | Piece | Items | Why together, and in this place |
 |---|---|---|---|
 | 1 | A row that contradicts itself | RM811 | Medium, and the widest gain: it would report 105 of 146 reversed cells that `strict` passes today. Needs nothing else |
-| 2 | What a quote's verdict was about | RM809, RM810 | Medium; one digest column and one title column in `literature.csv`, one round |
-| 3 | Mirrored indel sites | RM674, with RM785 | Designed in [PROPOSAL_0_17](proposals/PROPOSAL_0_17.md); done when `enricher/tests/test_mirror_matrix.py` passes, nothing less. Started early, since four passes failed in 0.16. If the matrix is not green when the other pieces are, it leaves for 0.19 and does not hold the cut |
+| 2 | What a quote's verdict was about | RM809, RM810, RM817, RM818 | Medium; one digest column and one title column in `literature.csv`, one round |
+| 3 | *Out: mirrored indel sites* | *RM674, with RM785, to 0.19* | Two passes here, after four in 0.16, and the sixth stopped at its own gate on one input set. By the limit set beforehand it leaves, and holds no cut |
 | 4 | The literature reader | RM815 first, then RM800 to RM804 | One module. The measurement may move RM801's budget |
 | 5 | Messages and guards in the compiler | RM791, RM793 to RM797, RM816 | Small, independent, words or one check each |
 | 6 | The schema tier | RM792, RM798, RM799 | Small; the `-0.0` walk touches every authored float |
