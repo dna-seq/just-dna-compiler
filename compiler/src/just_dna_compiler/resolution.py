@@ -1979,6 +1979,33 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                     " No recorded verdict applies to this spelling. Run "
                     "`just-dna-enricher enrich --rederive` to judge the current ALT."
                 )
+                # Ask about the coordinate alone to find the ALTs the table agreed with there.
+                agreed: set[str] = set()
+                for lo in loci:
+                    if not lo.judged_coordinate or SAME_EVENT not in recorded_verdicts(
+                        v.chrom, v.start, v.ref, [lo]
+                    ):
+                        continue
+                    parts = lo.judged_coordinate.split(":", 3)
+                    if len(parts) == 4:
+                        agreed.update(key_allele("alts", alt) for alt in parts[3].split(",") if alt.strip())
+                if agreed:
+                    refusal += (
+                        f" The table records agreement for {', '.join(sorted(agreed))} at this coordinate, "
+                        f"but not for {v.alts}. Re-deriving judges this ALT against the reference again, "
+                        "and a wrong ALT stays refused. Correct the ALT if it does not spell the table's event."
+                    )
+            elif v.alts and "different_event" in verdicts:
+                # A bare legacy verdict says nothing about the ALT, even at this coordinate.
+                spelling = authored_coordinate_key(v.chrom, v.start, v.ref, alts=v.alts)
+                if any(
+                    lo.authored_event == "different_event" and lo.judged_coordinate == spelling for lo in loci
+                ):
+                    refusal += (
+                        f" The stated ALT {v.alts} was judged a different event from the table's. "
+                        "`enrich --rederive` cannot clear this disagreement. "
+                        "Please correct the ALT or the coordinate."
+                    )
         ladders.append(LadderFinding(CodedWarning("rsid_coordinate_disagrees", message), refusal=refusal))
 
 

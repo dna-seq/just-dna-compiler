@@ -20,6 +20,7 @@ import io
 import json
 import re
 from pathlib import Path
+from unittest.mock import Mock
 
 import polars as pl
 import pytest
@@ -27,7 +28,7 @@ from ga4gh.vrs.dataproxy import _DataProxy
 from just_dna_compiler.compiler import compile_module, reverse_module
 from just_dna_compiler.compiler.subjects import MODULE_LOCUS_TABLES, VARIANTS_CSV
 from just_dna_compiler.compiler.tables import TABLE_KINDS
-from just_dna_enricher.enrich import enrich
+from just_dna_enricher.enrich import EnrichmentError, enrich
 from just_dna_enricher.enrich.outcome import SubjectDrift, _drift_case
 from just_dna_enricher.enrich.rederive_words import RESPELLED_BY_CASE
 from just_dna_enricher.enrich.subjects import collect_subjects
@@ -898,6 +899,122 @@ def test_respelled_variant_beside_alt_claim(
             "same_event",
             authored_coordinate_key(*OLD[:3], alts=bound),
         )
+
+
+# RM808, second pass. The reviewer's NUDT15 matrix includes malformed rows and
+# pairs that neither release can compile. Keep them as controls in both row orders.
+_SUBJECTS = {
+    "blank": (*OLD[:3], ""),
+    "bare_start": (*OLD[:2], "", ""),
+    "stated": OLD,
+    "pos_less": ("", "", "", ""),
+}
+_CLAIMS = {
+    "none": None,
+    "nopos": ("", "", *NEW[2:]),
+    "table": NEW,
+    "old": OLD,
+    "padded": (*NEW[:2], NEW[3], NEW[3] + OLD[2]),
+    "old_wrongalt": (*OLD[:3], "GA"),
+    "old_2g": (*OLD[:3], "GGG"),
+    "far": (OLD[0], OLD[1] + 40, *OLD[2:]),
+    "old_list": (*OLD[:3], f"GA,{OLD[3]}"),
+}
+
+
+def _claim_spec(root: Path, kind: str, subject: str, claim: str) -> Path:
+    spec = root / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML + "genome_build: GRCh38\nspecies: 9606\n")
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{RSID},30447069\n")
+    genotype = f"{OLD[2]}/{OLD[3]}"
+    rows = [(RSID, *_SUBJECTS[subject], genotype, "risk", "x", "NUDT15")]
+    other = _CLAIMS[claim]
+    if other is not None:
+        alt = other[3].split(",")[-1]
+        if kind == "term":
+            (spec / "meta.csv").write_text(
+                "members,phenotype,link\nmodel_terms[model=dosage],Dosage,identity\n"
+            )
+            with (spec / "model_terms.csv").open("w", newline="", encoding="utf-8") as stream:
+                stream.write("model,rsid,chrom,start,ref,alts,effect_allele,coefficient,gene\n")
+                csv.writer(stream).writerow(("dosage", RSID, *other, alt, 1, "NUDT15"))
+        else:
+            # The probe gives the single agreeing ALT a distinct homozygote.
+            # Its comma-list control repeats the subject's genotype (a duplicate).
+            call = f"{alt}/{alt}" if other == OLD else f"{other[2]}/{alt}"
+            rows.append((RSID, *other, call, "risk", "y", "NUDT15"))
+            if kind == "var_before":
+                rows.reverse()
+    with (spec / VARIANTS_CSV).open("w", newline="", encoding="utf-8") as stream:
+        stream.write("rsid,chrom,start,ref,alts,genotype,state,conclusion,gene\n")
+        csv.writer(stream).writerows(rows)
+    return spec
+
+
+@pytest.mark.parametrize("claim", _CLAIMS)
+@pytest.mark.parametrize("subject", _SUBJECTS)
+@pytest.mark.parametrize("kind", ["term", "var_after", "var_before"])
+def test_respelled_claim_matrix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, subject: str, claim: str
+) -> None:
+    spec = _claim_spec(tmp_path, kind, subject, claim)
+    # As in the mirror matrix, omit only the unrelated verification.json write.
+    monkeypatch.setattr("just_dna_enricher.enrich.orchestration.record_verification", Mock(return_value=None))
+    if kind != "term" and claim == "nopos":
+        for rederive in (False, True):
+            with pytest.raises(EnrichmentError, match="ref/alts require chrom and start"):
+                _enrich(spec, tmp_path / str(rederive), monkeypatch, offline=True, rederive=rederive)
+        return
+
+    # v0.15.3 accepts every term. With two variants the first supplies the
+    # lookup constraint, so which pairs pass depends on their authored order.
+    wrong_alt = claim in {"old_wrongalt", "old_2g"}
+    same_site = claim == "old" or wrong_alt
+    first_wrong = kind == "var_before" and wrong_alt
+    strict = best = kind == "term" or claim == "none"
+    if not strict:
+        if subject == "pos_less":
+            strict = claim == "table" or (first_wrong and claim == "old_wrongalt")
+            best = strict or first_wrong
+        elif subject == "bare_start":
+            best = same_site
+        else:
+            best = same_site
+            # A first G/GGG supplies a locus that cannot host the blank row's G/GG.
+            strict = same_site and not (first_wrong and claim == "old_2g" and subject == "blank")
+
+    # Four intentional differences from v0.15.3 (RM747/RM783). Neither a
+    # blank ALT nor a correct GG may vouch for a later variant's GA or GGG.
+    refuse_wrong = kind == "var_after" and subject in {"blank", "stated"} and wrong_alt
+    if refuse_wrong:
+        strict = False
+
+    for rederive in (False, True):
+        root = tmp_path / ("refresh" if rederive else "initial")
+        _enrich(spec, root, monkeypatch, offline=True, rederive=rederive)
+        result = compile_module(spec, root / "strict", strict=True)
+        assert result.success == strict, result.errors
+        if refuse_wrong:
+            assert "rsid_coordinate_disagrees" in result.errors_summary
+            guidance = (
+                "correct the ALT or the coordinate" if subject == "blank" else "a wrong ALT stays refused"
+            )
+            assert any(
+                f"{RSID} authored as" in str(e) and "reference disagreement" in str(e) and guidance in str(e)
+                for e in result.errors
+            ), result.errors
+        if rederive:
+            continue
+        for mode, expected in (("strict", strict), ("best", best)):
+            first = result if mode == "strict" else compile_module(spec, root / mode, strict=False)
+            assert first.success == expected, first.errors
+            if first.success:
+                back = reverse_module(root / mode, root / f"{mode}-back")
+                second = compile_module(back, root / f"{mode}-again", strict=mode == "strict")
+                assert second.success, second.errors
+                assert second.manifest.artifact.digest == first.manifest.artifact.digest
+                assert second.manifest.content_signature == first.manifest.content_signature
 
 
 @pytest.mark.parametrize("variant", [True, False])

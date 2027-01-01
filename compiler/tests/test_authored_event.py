@@ -224,6 +224,74 @@ def _contradictions(warnings: list[str]) -> list[str]:
     return [w for w in warnings if "are left exactly as authored" in w]
 
 
+@pytest.mark.parametrize(
+    ("verdict", "bound", "guidance"),
+    [
+        (
+            "different_event",
+            "GA",
+            "The stated ALT GA was judged a different event from the table's. "
+            "`enrich --rederive` cannot clear this disagreement. Please correct the ALT or the coordinate.",
+        ),
+        (
+            "same_event",
+            "GG",
+            "The table records agreement for GG at this coordinate, but not for GA. "
+            "Re-deriving judges this ALT against the reference again, and a wrong ALT stays refused. "
+            "Correct the ALT if it does not spell the table's event.",
+        ),
+    ],
+)
+def test_wrong_alt_refusal(tmp_path: Path, verdict: str, bound: str, guidance: str) -> None:
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML + "genome_build: GRCh38\n")
+    (spec / "variants.csv").write_text(
+        "rsid,chrom,start,ref,alts,genotype,state,conclusion,gene\n"
+        f"{RSID},{LOCUS[0]},{AUTHORED_START},G,GA,G/GA,risk,x,NUDT15\n"
+    )
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{RSID},30447069\n")
+    (spec / "resolution.csv").write_text(
+        "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status,"
+        "authored_event,judged_coordinate\n"
+        f"{RSID},{RSID},{','.join(map(str, LOCUS))},GRCh38,0,cache,resolved,"
+        f"{verdict},{LOCUS[0]}:{AUTHORED_START}:G:{bound}\n"
+    )
+    strict = compile_module(spec, tmp_path / "strict", strict=True)
+    assert not strict.success and "rsid_coordinate_disagrees" in strict.errors_summary
+    assert any(guidance in error for error in strict.errors), strict.errors
+    best = compile_module(spec, tmp_path / "best", strict=False)
+    assert best.success, best.errors
+    assert any(w.endswith("(reference disagreement).") for w in best.manifest.compilation.warnings)
+
+
+@pytest.mark.parametrize(
+    ("verdict", "start", "bound"),
+    [
+        ("different_event", AUTHORED_START, None),
+        ("different_event", AUTHORED_START, "GG"),
+        ("same_event", AUTHORED_START + 1, "GG"),
+        ("undecided", AUTHORED_START, "GG"),
+    ],
+)
+def test_wrong_alt_guidance_needs_a_bound_judgment(verdict: str, start: int, bound: str | None) -> None:
+    row = VariantRow(
+        rsid=RSID,
+        chrom=LOCUS[0],
+        start=AUTHORED_START,
+        ref="G",
+        alts="GA",
+        genotype="G/GA",
+        state="risk",
+        conclusion="x",
+    )
+    judged = authored_coordinate_key(row.chrom, start, row.ref, alts=bound)
+    outcome = resolve_from_table([row], {RSID: [_locus(verdict, judged=judged)]})
+    (refusal,) = outcome.channels(strict=True)[0]
+    assert "was judged a different event" not in refusal
+    assert "The table records agreement for" not in refusal
+
+
 @pytest.mark.parametrize("verdict", ["same_event", "undecided"])
 def test_the_verdict_survives_the_round_trip(tmp_path: Path, verdict: str) -> None:
     """Lap two compiles from what reverse wrote, so the verdict must ride the artifact back, or the

@@ -2211,6 +2211,13 @@ def _run_enrichment(
                     # vouch for a different row's entire list. With no lists, judge the bare
                     # coordinate as before. Never pool alleles across different anchors.
                     claims = alt_claims.get(key_variant(key))
+                    # RM808: a scoring term can supply a verdict without answering the
+                    # first variant's question. Keep the variant's coordinate eligible too.
+                    bare_key = (
+                        authored_coordinate_key(v.chrom, v.start, v.ref)
+                        if claims and v.origin == "variants.csv" and v.start is not None and not v.alts
+                        else None
+                    )
                     judged = None
                     anchor = None
                     agreed: set[str] = set()
@@ -2224,6 +2231,14 @@ def _run_enrichment(
                         if judged is None:
                             judged = answer
                         if answer[0] != "same_event" or not claim.alts:
+                            # A bare record would also vouch for every stated variant ALT
+                            # at this key, even one judged different or undecided.
+                            if (
+                                bare_key is not None
+                                and claim.origin == v.origin
+                                and authored_coordinate_key(*place) == bare_key
+                            ):
+                                bare_key = None
                             continue
                         if anchor is None:
                             anchor = place
@@ -2244,15 +2259,23 @@ def _run_enrichment(
                             )
                             if single is not None and single[0] == "same_event":
                                 agreed.add(allele)
-                    if judged is None:
-                        judged = authored_event(
-                            (v.chrom, v.start, v.ref, v.alts), locus, mint=mint, read_window=read_window
-                        )
                     if anchor is not None and agreed:
                         judged = (
                             "same_event",
                             authored_coordinate_key(*anchor, alts=",".join(sorted(agreed))),
                         )
+                    if judged is None:
+                        judged = authored_event(
+                            (v.chrom, v.start, v.ref, v.alts), locus, mint=mint, read_window=read_window
+                        )
+                    elif bare_key is not None and (
+                        anchor is None or authored_coordinate_key(*anchor) != bare_key
+                    ):
+                        bare = authored_event(
+                            (v.chrom, v.start, v.ref, None), locus, mint=mint, read_window=read_window
+                        )
+                        if bare is not None and bare[0] == "same_event":
+                            judged = bare
                     out.append(
                         ResolutionRow(
                             variant_key=key,

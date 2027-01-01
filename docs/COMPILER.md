@@ -3056,6 +3056,16 @@ N of them`), `{detail}` speaks for those rows, and `The other M name no variant 
 chrom+start): …` follows with the same remedy. The phrase and the code `positional_rows_unjoinable` are
 unchanged.
 
+**`rsid_coordinate_disagrees` on a stated ALT** (RM808). Only the strict refusal adds
+the following guidance. A `different_event` verdict bound to this spelling says
+“The stated ALT {ALT} was judged a different event from the table's” and
+“`enrich --rederive` cannot clear this disagreement.” Correct the ALT or the coordinate.
+When `same_event` at this coordinate lists only other ALTs, “No recorded verdict
+applies to this spelling” still holds. The refusal names them in “The table records
+agreement for {ALTs} at this coordinate, but not for {ALT}” and explains that
+“a wrong ALT stays refused” after the reference is checked again. Correct the ALT
+if it does not spell the table's event. The best-effort warning is unchanged.
+
 **`rsid_coordinate_disagrees` on a pseudoautosomal twin** (RM492, S171). When the authored coordinate is on Y, is
 the `par_partner` of a locus the table holds, and carries the same `ref`, the disagreement is one place spelled on
 two contigs rather than a merge or another build. The pinned phrase `(reference disagreement` is followed by ` — Y:{y}

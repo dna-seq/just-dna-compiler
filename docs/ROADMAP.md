@@ -3726,7 +3726,28 @@ matrix checks strict compilation after enrichment and again after `--rederive`, 
 without variant ALTs, for both positionless spellings and both coordinates. Claim collection
 and the single verdict per key (RM806) are unchanged.
 
-**Residuals** none.
+**Built (2027-01-01, on the `0.16` branch).** The reviewer's 108-case NUDT15 matrix
+found that the first pass still let any scoring term verdict displace the variant's
+own coordinate. When the first variant leaves `alts` blank and no agreeing list
+covers its coordinate, the enricher records that coordinate if it spells the same
+event. A sibling variant's failed or undecided claim there blocks the bare verdict.
+The ten affected scoring terms now pass strict compilation, the round trip and
+strict compilation after `--rederive` as in 0.15.3. The four later variants stating
+a wrong ALT still fail under RM747 and RM783. The table still holds one verdict per
+locus (RM806). The pm's ruling was “each of the 4 was judged and found to disagree
+(a row nobody judged belongs to the 10 and blocks), and the refusal tells the author
+to correct the ALT, not only to run --rederive, which cannot clear it. INTEGRATION_0_16
+names the difference and the suite asserts all 4 as refused.”
+In all four runs the judge returned `different_event` for `GA` or `GGG`. With a blank
+first ALT the table kept that answer. With `GG` first it kept agreement for `GG` alone.
+The strict refusal now explains which verdict the table holds and how to correct the
+row. The matrix pins both messages before and after `--rederive`. The verdicts and
+best-effort warning are unchanged by this wording change.
+
+**Residuals** to file: make the ClinPGx oversized-field test independent of the CSV
+limit set by an earlier snapshot build. Fix the RM789 index link to the rendered
+worksheet heading. Point the archived RM84 suggestion at its entry in ROADMAP_0_16.
+Point the archived RM16 suggestion at its entry in ROADMAP.
 
 # Not format scope
 

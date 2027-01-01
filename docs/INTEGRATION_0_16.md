@@ -234,6 +234,16 @@ A module with a respelled variant row without ALTs and a positionless scoring te
 same rsID, refused by an earlier 0.16 build, compiles again under `strict` after
 `enrich --rederive` (RM808).
 
+**Two variants at one coordinate (RM747, RM783, RM808).** When two `variants.csv`
+rows share an rsID and a respelled coordinate, 0.15.3 could compile both under
+`strict` on the first row's verdict even when the second row stated an ALT for a
+different event. With a fresh resolution table, 0.16 refuses that second row.
+For example, at rs761191455 the first row can leave the ALT blank or state `GG`
+at `13:48041104 G`. Neither covers a second row stating `GA` or `GGG`.
+Check the second row against the reference and correct its ALT or coordinate
+in `variants.csv`, then run `enrich --rederive` and recompile. Re-deriving alone
+leaves a wrong ALT refused.
+
 **`manifest.stats` tier maps (found by RM761's example).** A module with neither a variant row nor
 a gene-bearing table used to publish `clin_sig_counts` and `clin_sig_variant_counts` as `{}`, where
 every `VALID_CLIN_SIG` member is promised as a key. Recompiled under 0.16 it carries every tier at
