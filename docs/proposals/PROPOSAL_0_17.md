@@ -1,6 +1,6 @@
 # 0.17: one direction per rsID where an insertion and a deletion share a place (RM674, RM785)
 
-**Status: open, 2026-12-30, by the pm.** The design [ROADMAP_0_16](../history/ROADMAP_0_16.md) § Round 2 asked for before RM674 is
+**Status: open, 2026-12-30, by the pm; § 7 (2027-01-01) amends § 2 and wins over it.** The design [ROADMAP_0_16](../history/ROADMAP_0_16.md) § Round 2 asked for before RM674 is
 built again. *Measured* means run on 2026-12-30, offline, by a throwaway driver over v0.15.3's code with the review's own
 scripts at rs746071566. The driver is not the build and is not kept.
 
@@ -92,3 +92,56 @@ unwitnessed ALT. That gate can be met without shipping it: the module shows itse
 **Rejected.** Splitting the locus and repairing the choice per genotype: four passes, each breaking what the last one fixed. Letting a genotype
 follow its sibling only where the compile would refuse: the outcome would depend on the refusal, and a row alone would sit elsewhere
 than the same row in company with no finding. Leaving 0.15.3 as it is: a wrong event is written under `strict` with nothing said.
+
+## 7. Two decisions after the fifth pass (the pm, 2027-01-01)
+
+The fifth pass built § 2 and a review broke it (the record is under RM674 in [ROADMAP](../ROADMAP.md)). Two of the faults are this
+design's: § 2 said what a row without a coordinate does, and not enough about the rows that state more. *Nothing below has been run
+yet.* Where it says "0.15.3's result", that result was read from the review's own outputs.
+
+**The principle: the vote speaks only for rows that do not say which event they mean, and it never overrules one that does.**
+
+| The row states | It votes | It can stop the vote |
+|---|---|---|
+| a `ref`, with or without a coordinate | no | yes |
+| a `start` and no `ref` | yes, at its own place only | no |
+| neither | yes | no |
+
+**Decision 1: a row that names the other event stops the vote.** A row names a direction when its `ref`, with its `alts` where stated,
+matches loci of exactly one direction. The vote stands only if every row of the rsID at that place that states a `ref`, in any table,
+names the direction the vote chose. If one names the other direction, or its `ref` fits both or neither, no direction is excluded for
+that rsID and 0.15.3's rules decide every row.
+
+- `rs,13,P,M,A,A/M` beside `rs,,,,,L/L` therefore compiles as in 0.15.3: both on the deletion, with the warnings
+  `rsid_genotype_reads_as_two_events` and `locus_hosting_undecidable`. `L/L` is still on the wrong event there, and it is said.
+- The same coordinate row with `L` in `haplotypes.csv`, `pharm_variants.csv` or `model_terms.csv` also keeps 0.15.3's result.
+- A coordinate row on the insertion beside `L/L` agrees with the vote, so the vote stands and that module, refused today, compiles.
+- A coordinate row that carries no rsID is not a row of the rsID and stops nothing.
+
+*Rejected.* **Refusing the module:** it compiles today, and P3 keeps existing modules valid within a major. **Letting the coordinate
+row vote:** the vote would still choose the insertion, the coordinate row would still name the deletion, and the two `ref`s
+remain. **Keeping the vote for the other tables only,** where no check compares `ref`: the place of a haplotype would then depend on
+which table its sibling is in.
+
+**Decision 2: a row with a `ref` and no coordinate keeps its named direction.** `ref=M, alts=A` says "the deletion" as plainly as a
+coordinate does, so it falls under decision 1. Beside a sibling stating `L`, it stays on `M>A` and the sibling goes where 0.15.3 puts it.
+
+**A `start` with no `ref` votes,** which § 2's rule 1 left out. It names a place and not an event. With `M` by rsID and `L` by
+`start`, on loci `M>A` and `A>L`, neither direction spells both, so nothing is excluded and both stay unplaced, as in 0.15.3.
+
+### For the sixth pass
+
+1. **The hosting test always runs,** also when one candidate is left.
+2. **The witness still decides inside the chosen direction.** The place counts as mirrored after the exclusion, and 0.15.3's settle runs
+   over the loci that are left. If it leaves none, the row is unplaced; it never falls to the excluded direction.
+3. **The enricher asks over the whole module before its first-row filter.** Where the vote is stopped, it keeps every locus that hosts
+   at least one row of the rsID in any table, so a coordinate row that comes first no longer drops the locus its sibling needs. If
+   that costs any set 0.15.3 passes, keep 0.15.3's table for that case and file it as a residual.
+4. **The tests:** the review's cases (`hand2.py`, `ed.py`, `min.py`) as named fixtures; a seeded run of its generated tables in the suite,
+   with rsID-and-coordinate, `start`-only and `ref`-only rows; two `ref`s in one direction with a witness; a test for rule 4 that
+   fails if a tie picks a side; findings compared as well as placements; and the comparison with v0.15.3 failing, not skipping, when the
+   tag is missing.
+5. **The gate, against v0.15.3:** no set loses a pass in either mode, no row gains a fill on a locus without its alleles, and every
+   round trip holds.
+
+**If a review breaks the sixth pass as well, the piece leaves for 0.19** and 0.17 is cut without it. There is no seventh pass in 0.17.

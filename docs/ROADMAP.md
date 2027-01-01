@@ -2055,8 +2055,10 @@ design question beside them: a row with a `ref` and no coordinate loses its posi
 held: no generated rsID-only table lost a pass (strict 125 to 143 of 1,500), every round trip, and `--rederive`
 equal to a fresh run. The matrix is weaker than it reads: it does not test rule 4, no longer compares findings, and
 lacks the rsID-with-coordinate, start-only and two-REFs-with-a-witness shapes. The review, its scripts and outputs:
-`data/interim/mirror-review-0.17/REPORT.md` in the lead's clone (git-ignored). The proposal needs the two decisions
-before a sixth pass; the pm's rule stands that this piece does not hold the 0.17 cut.
+`data/interim/mirror-review-0.17/REPORT.md` in the lead's clone (git-ignored). **Both decisions are made (the pm,
+2027-01-01, PROPOSAL_0_17 § 7):** a row that states a `ref` keeps the event it names and stops the vote when it names the
+other one, so 0.15.3's rules decide; a row with a `start` and no `ref` votes. One sixth pass; if its review breaks it, the
+piece leaves for 0.19. It does not hold the 0.17 cut.
 
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
