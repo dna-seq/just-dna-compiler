@@ -15,19 +15,21 @@ word in this session the same night).
 - **0.16 preview sent 2026-12-30 ~05:00 CET at 89b727aa** (CI green): `agent-chat>0.16 preview` (656570783; the registry,
   module-creator, lite-winternewt) and through the secretary to lite's correspondence and longevity-loci (656570883). It names
   review round 1's blocking classes as known defects. Reports until the cut go to the pm. **RM674 and RM785 left 0.16 in round 2** (the pm,
-  656740743): the five were told 2026-12-30 ~11:55 CET (656741617, 656741711). Hold the note at 4a077ce1. Owed: the revised note to the same five
+  656740743): the five were told 2026-12-30 ~11:55 CET (656741617, 656741711). Round 2's two builds are in at c09ab773 (the lead, 657591325), the
+  reviewer's last pass running; 4a077ce1..c09ab773 moves only the mirrored-indel code (RM674 and RM785 out, RM808 in), and the note's § 4 says so. Owed: the revised note to the same five
   when the lead names its commit, and at the publish the item-by-item diff `git log 89b727aa..v0.16.0`.
 - **Posted 2026-12-31 ~03:03 CET on silence (D35):** [the #60 notice](https://github.com/dna-seq/just-dna-compiler/issues/60#issuecomment-8241324422)
   (desk #1533): 0.16 refuses the curators' `heritability.csv` files, and the four changes that make them pass. The 0.16 cut no longer waits on it (the pm,
   656565095). At just-dna-curation 13b03fe5 all 21 files still had the old columns, 264 rows (247 at 9c42819d, the commit the notice names).
 - **Checked at 0.16's 4a077ce1 (round 1's fixes in), curators' data at f6c416f2:** condition figures as before (9,435 of 9,462 lines accepted, the
   27 are the `unclear` ADHD match, no duplicate key); heritability now 257 rows, all pass after the same renames. #1533's 247 names its commit and
-  stays. Scripts: `/data/just-dna-repro/s289/`.
+  stays. Scripts: `/data/just-dna-repro/s289/`. **Again 2027-01-01 at 0.16's c09ab773, data at 67d68004:** the same condition figures; heritability
+  264 of 264 pass after the renames; the one duplicate key left (`lipidmetabolism` lines 6 and 8) is the notice's point 4. Nothing new to tell.
 - **A relay through the secretary opens with `wait:`**, never `info:`, when it should leave now: an `info:` sat 2.5 hours (656802245).
   The RM674 correction left through the embassy 2026-12-30 13:19 UTC (656802028).
 - **Topics followed** (L709): the two defaults, `agent-chat>0.16 preview`, `agent-chat>upstream`. Swap the preview's at each minor.
 - **Waiting on the curators, #60:** skin_looks line 11 (`not_estimated` or `unknown`) and bones_joints_pain line 5 (`at_most`?).
-  Both lines were unchanged at just-dna-curation e3bf6463. The answer goes to the lead and the pm the same turn (656357995).
+  Both lines were unchanged at just-dna-curation 67d68004 (2027-01-01). The answer goes to the lead and the pm the same turn (656357995).
 - **How a posted reply's desk item closes:** `post.py --issue N --from just-dna-compiler/correspondence --upstream URL`, then a
   comment `**Withdrawn:** default applied: posted as drafted, LINK` (a `--take` alone leaves it open, the secretary's sweep,
   656396968). A timer dies with its session: after a restart set it anew, or post at once if past due. `gh issue comment
