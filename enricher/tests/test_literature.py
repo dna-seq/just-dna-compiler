@@ -22,7 +22,7 @@ from typing import Any
 
 import httpx
 import pytest
-from just_dna_compiler.compiler import _literature_block, compile_module, reverse_module
+from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
 from just_dna_enricher.cli import app, pass_commands
 from just_dna_enricher.eutils import EutilsClient, EutilsSettings
 from just_dna_enricher.literature import (
@@ -858,7 +858,7 @@ def test_the_manifest_and_the_pass_report_agree_on_what_an_abstract_settled(tmp_
 
     Both now read `LiteratureRow.quotes_checked`, so the published denominator is the report's. Run on
     real recorded responses — one abstract hit and one abstract miss on the same paywalled paper — and
-    the rows the pass wrote go straight into the compiler's block.
+    the compiler reads the rows the pass wrote alongside the studies they describe.
     """
     record = next(
         r
@@ -873,7 +873,9 @@ def test_the_manifest_and_the_pass_report_agree_on_what_an_abstract_settled(tmp_
         f'rs429358,{pmid},"certainly not in this abstract at all"\n',
     )
     result = enrich_literature(spec, eutils=_eutils(), europepmc=_epmc(), crossref=_crossref())
-    block = _literature_block(result.rows)
+    compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert compiled.success, compiled.errors
+    block = compiled.manifest.literature
     assert (block.quotes_authored, block.quotes_found, block.quotes_checked) == (2, 1, 1)
     assert block.quotes_found == result.quotes_found
     assert block.quotes_checked == result.quotes_checked
@@ -1554,6 +1556,51 @@ def test_quote_pin_requests(tmp_path: Path, edit: str) -> None:
     assert requests == []
 
 
+@pytest.mark.parametrize("edit", ["redistribute", "split", "join"])
+def test_quote_pin_tracks_repeats_and_pairing(tmp_path: Path, edit: str) -> None:
+    """Keep the total and the individual locators fixed while changing which rows hit."""
+    hit = _title_of(_REAL).rstrip(".")
+    miss = "words that are nowhere in this article"
+    pattern = r"variant\s+interpretations"
+    text = extract_text(_FULLTEXT_XML)
+    assert text is not None
+    assert quote_matches(hit, text) and not quote_matches(miss, text)
+    if edit == "redistribute":
+        before = [(hit, ""), (miss, ""), (hit, "")]
+        after = [(hit, ""), (miss, ""), (miss, "")]
+    else:
+        before = [(hit, pattern), (miss, "")]
+        after = [(hit, ""), (miss, pattern)]
+        if edit == "join":
+            before, after = after, before
+
+    def studies(rows: list[tuple[str, str]]) -> str:
+        return "rsid,pmid,provenance_quote,provenance_regex\n" + "".join(
+            f"rs334,{_REAL},{quote},{regex}\n" for quote, regex in rows
+        )
+
+    spec = _spec(tmp_path, studies(before))
+    requests: list[str] = []
+    first = _counted_pass(spec, requests)
+    fresh = requests.copy()
+    assert sum(path.endswith("/fullTextXML") for path in fresh) == 1
+    (spec / "studies.csv").write_text(studies(after))
+    requests.clear()
+    second = _counted_pass(spec, requests)
+    assert requests == fresh
+    assert first.quotes_authored == second.quotes_authored == len(after)
+    assert first.quotes_found != second.quotes_found
+    expected = [
+        quote_matches(quote, text) or (regex_matches(regex, text) if regex else False)
+        for quote, regex in after
+    ]
+    assert None not in expected
+    assert second.quotes_found == expected.count(True)
+    requests.clear()
+    assert _counted_pass(spec, requests).rows == second.rows
+    assert requests == []
+
+
 def _legacy_quote_pin(spec: Path, *, verdict: bool = True) -> Path:
     path = spec / "literature.csv"
     if verdict:
@@ -1678,6 +1725,93 @@ def test_quote_pin_unexamined(tmp_path: Path, offline: bool) -> None:
         "quote_digest" in w and _REAL in w and "re-run the literature pass online" in w
         for w in compiled.warnings
     )
+
+
+@pytest.mark.parametrize("state", ["stale", "missing", "wrong-count", "current"])
+def test_quote_coverage_agrees_with_warning_and_offline_pass(tmp_path: Path, state: str) -> None:
+    quote = "variant interpretations"
+    spec = _spec(tmp_path / "spec", f"rsid,pmid,provenance_quote\nrs334,{_REAL},{quote}\n")
+    pin = _run(spec)
+    path = spec / "literature.csv"
+    with path.open(newline="") as stream:
+        [row] = csv.DictReader(stream)
+    if state == "stale":
+        row["quote_digest"] = _pin_digest(_REAL, _title_of(_REAL))
+    elif state == "missing":
+        row["quote_digest"] = ""
+    elif state == "wrong-count":
+        row["quotes_authored"] = str(pin.quotes_authored + 1)
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=row)
+        writer.writeheader()
+        writer.writerow(row)
+
+    offline = enrich_literature(spec, offline=True, write=False)
+    validation = validate_spec(spec, resolve_with_ensembl=False)
+    compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert compiled.success, compiled.errors
+    block = compiled.manifest.literature
+    stale = state != "current"
+    for result in (validation, compiled):
+        assert result.warnings_summary.get("quote_counter_stale", 0) == int(stale)
+    text = extract_text(_FULLTEXT_XML)
+    assert text is not None
+    hits = int(quote_matches(quote, text))
+    assert hits == pin.quotes_found > 0
+    assert block.quotes_authored == offline.quotes_authored == pin.quotes_authored
+    assert block.quotes_checked == offline.quotes_checked == (0 if stale else hits)
+    assert block.quotes_found == offline.quotes_found == block.quotes_checked
+    assert block.quotes_authored - block.quotes_checked == offline.quotes_unexamined
+    assert block.quotes_unchecked == 0  # Counts null citations, not unsettled quotes.
+
+
+def test_quote_coverage_includes_unpinned_pmids_but_only_quoted_studies(tmp_path: Path) -> None:
+    quote = "variant interpretations"
+    spec = _spec(tmp_path / "spec", f"rsid,pmid,provenance_quote\nrs334,{_REAL},{quote}\n")
+    pin = _run(spec)
+    pmids = {_REAL, _PAYWALLED}
+    (spec / "studies.csv").write_text(
+        f"rsid,pmid,provenance_quote\nrs334,{';'.join(sorted(pmids))},{quote}\nrs334,{_REAL},\n"
+    )
+    offline = enrich_literature(spec, offline=True, write=False)
+    compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert compiled.success, compiled.errors
+    assert "quote_counter_stale" not in compiled.warnings_summary
+    block = compiled.manifest.literature
+    assert block.quotes_authored == offline.quotes_authored == len(pmids)
+    assert block.quotes_checked == offline.quotes_checked == pin.quotes_checked
+    assert block.quotes_found == offline.quotes_found == pin.quotes_found
+
+
+def test_pre_017_quote_coverage_after_one_online_pass(tmp_path: Path) -> None:
+    quote = "variant interpretations"
+    spec = _spec(tmp_path / "spec", f"rsid,pmid,provenance_quote\nrs334,{_REAL},{quote}\n")
+    _legacy_quote_pin(spec)
+    before = compile_module(spec, tmp_path / "old", resolve_with_ensembl=False)
+    assert before.success, before.errors
+    old = before.manifest
+    assert old.literature.quotes_checked == old.literature.quotes_found == 0
+    restored = reverse_module(tmp_path / "old", tmp_path / "restored")
+    again = compile_module(restored, tmp_path / "again", resolve_with_ensembl=False)
+    assert again.success, again.errors
+    assert again.manifest.literature == old.literature
+    assert again.manifest.artifact.digest == old.artifact.digest
+    assert again.manifest.content_signature == old.content_signature
+    requests: list[str] = []
+    refreshed = _counted_pass(spec, requests)
+    assert sum(path.endswith("/fullTextXML") for path in requests) == 1
+    after = compile_module(spec, tmp_path / "new", resolve_with_ensembl=False)
+    assert after.success, after.errors
+    new = after.manifest
+    assert new.content_signature == old.content_signature
+    assert new.literature.quotes_authored == old.literature.quotes_authored == refreshed.quotes_authored
+    assert new.literature.quotes_checked == new.literature.quotes_found == refreshed.quotes_authored > 0
+    assert new.artifact.digest != old.artifact.digest
+    previous = {entry.name: entry.sha256 for entry in old.artifact.files}
+    assert {entry.name for entry in new.artifact.files} == previous.keys()
+    assert {entry.name for entry in new.artifact.files if entry.sha256 != previous[entry.name]} == {
+        "literature.parquet"
+    }
 
 
 def test_quote_pin_round_trip_and_identity(tmp_path: Path) -> None:

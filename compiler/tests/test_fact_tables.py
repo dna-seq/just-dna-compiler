@@ -18,8 +18,10 @@ from just_dna_compiler.compiler import compile_module, reverse_module, validate_
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.integrity import frequency_signature, source_signature
 from just_dna_format.layout import preferred_spelling
+from just_dna_format.literature import quote_digest
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.sources import SourceRow
+from just_dna_format.spec import StudyRow
 from just_dna_format.vrs import derive_vrs_allele_id
 
 _YAML = """\
@@ -214,6 +216,28 @@ def test_compile_reverse_compile_is_a_fixed_point(tmp_path: Path) -> None:
 # ── the citation sidecar's own properties ───────────────────────────────────────────────────────
 
 
+def _pin_study_quotes(spec: Path) -> None:
+    """Give the settlement tests current pins so a stale verdict cannot mask the text searched."""
+    studies = list(csv.DictReader(_STUDIES.splitlines()))
+    for study in studies:
+        study["provenance_quote"] = study["conclusion"]
+    with (spec / "studies.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(studies[0]))
+        writer.writeheader()
+        writer.writerows(studies)
+    path = spec / "literature.csv"
+    with path.open(newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    for row in rows:
+        row["quote_digest"] = quote_digest(
+            [StudyRow.model_validate(study) for study in studies if study["pmid"] == row["pmid"]]
+        )
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def test_the_literature_block_never_reports_unchecked_quotes_as_missing(tmp_path: Path) -> None:
     """The counter that would be easiest to get wrong, and the most misleading if it were.
 
@@ -221,7 +245,9 @@ def test_the_literature_block_never_reports_unchecked_quotes_as_missing(tmp_path
     `quotes_found` must be 1 of 2 authored with 1 open-access article — NOT 1 of 2 read as "half the
     quotes are wrong", which is what summing a null as zero would imply.
     """
-    result = compile_module(_spec(tmp_path, literature=True), tmp_path / "out", resolve_with_ensembl=False)
+    spec = _spec(tmp_path, literature=True)
+    _pin_study_quotes(spec)
+    result = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
     assert result.success, result.errors
     block = result.manifest.literature
     assert (block.row_count, block.resolved_count, block.missing_count) == (2, 2, 0)
@@ -249,6 +275,7 @@ def test_a_module_where_nothing_was_checked_does_not_publish_a_confident_zero(tm
         "23456789,10.1000/example,,true,false,1,,pubmed,resolved,\n",
         encoding="utf-8",
     )
+    _pin_study_quotes(spec)
     nothing_checked = compile_module(spec, tmp_path / "a", resolve_with_ensembl=False)
     assert nothing_checked.success, nothing_checked.errors
     block = nothing_checked.manifest.literature
@@ -262,6 +289,7 @@ def test_a_module_where_nothing_was_checked_does_not_publish_a_confident_zero(tm
         "23456789,10.1000/example,PMC1234567,true,true,1,0,pubmed,resolved,\n",
         encoding="utf-8",
     )
+    _pin_study_quotes(spec)
     checked_and_missing = compile_module(spec, tmp_path / "b", resolve_with_ensembl=False)
     assert checked_and_missing.success, checked_and_missing.errors
     other = checked_and_missing.manifest.literature
@@ -290,6 +318,7 @@ def test_an_abstract_miss_is_not_published_as_a_checked_quote(tmp_path: Path) ->
             + f"23456789,10.1000/example,,true,false,1,{second},false,pubmed,resolved,\n",
             encoding="utf-8",
         )
+        _pin_study_quotes(spec)
         result = compile_module(spec, tmp_path / out, resolve_with_ensembl=False)
         assert result.success, result.errors
         return result.manifest.literature
@@ -323,6 +352,7 @@ def test_an_abstract_only_miss_is_told_apart_by_abstract_only_count_alone(tmp_pa
         "23456789,10.1000/example,,true,false,1,0,abstract,pubmed,resolved,\n",
         encoding="utf-8",
     )
+    _pin_study_quotes(spec)
     abstract = compile_module(spec, tmp_path / "a", resolve_with_ensembl=False)
     assert abstract.success, abstract.errors
     (spec / "literature.csv").write_text(
@@ -330,6 +360,7 @@ def test_an_abstract_only_miss_is_told_apart_by_abstract_only_count_alone(tmp_pa
         "23456789,10.1000/example,PMC1234567,true,true,1,0,fulltext,pubmed,resolved,\n",
         encoding="utf-8",
     )
+    _pin_study_quotes(spec)
     fulltext = compile_module(spec, tmp_path / "b", resolve_with_ensembl=False)
     assert fulltext.success, fulltext.errors
     a, f = abstract.manifest.literature, fulltext.manifest.literature

@@ -2600,9 +2600,8 @@ locators and refreshes changed and older pins online with full text enabled. Off
 and writes no new digest for unexamined quotes. The compiler extends `quote_counter_stale`.
 No manual deletion or new authored field is needed.
 
-**Residuals** to file: detect changes to how often a locator occurs at fixed total count and distinct set.
-Detect changes to which quote and regex share a row when the distinct locators stay the same.
-Distinguish current quote coverage from stored counters in the manifest when a pin is stale.
+**Residuals** RM817 (repeat counts and row pairings) and RM818 (current manifest coverage),
+both filed and built here on 2027-01-01. RM810's DOI-only residual is RM819, parked with RM358.
 
 ## RM810 — a title quoted as evidence is reported only when every quote of the paper is one, and nothing in the module records it
 
@@ -2668,7 +2667,7 @@ titles from whole-word excerpts, with missing titles and regex-only
 rows unjudged. The compiler warns once under `quote_is_title`. DOI-only titles are compared during
 enrichment and have no stored row.
 
-**Residuals** to file: carry DOI-only titles into offline comparison when RM358 supplies their stored rows.
+**Residuals** RM819, parked with RM358 until DOI-only citations have stored rows for offline title comparison.
 
 ## RM811 — a row that says "protective" and "pathogenic" at once compiles with no word about it
 
@@ -2833,6 +2832,13 @@ so a repeated or dropped row already asks again, and row order still asks nothin
 changing the digest later would make every stored one stale at once. Acceptance: both edits above are refetched; rows swapped are not; a second
 run asks nothing.
 
+**Built (2027-01-01, on the `0.17` branch).** The digest now sorts one pair per study row
+with a locator, keeping repeats, normalising the quote and preserving the regex verbatim.
+Redistributing repeats or splitting or joining a pair triggers a fresh lookup. Row order
+and literal spacing cost no lookup. No released pin needs migration.
+
+**Residuals** none.
+
 ## RM818 — the manifest's quote coverage counts a stale pin's stored counters as current
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (a residual of RM809's build, the lead, 2027-01-01; sized by the pm the same day) · **Owner** compiler (the manifest's quote coverage) · *related* RM809, RM119
@@ -2852,6 +2858,13 @@ citation: not examined.
   so it has its derivation record; no published module changes until it is recompiled.
 - *Rejected:* leaving out only a stale digest and counting a missing one. A missing digest is unknown, and unknown is withheld here; it would also
   have the manifest contradict the warning printed beside it.
+
+**Built (2027-01-01, on the `0.17` branch).** The manifest counts authored quotes from
+`studies.csv` and applies the same count and digest check as `quote_counter_stale`. Missing
+or stale pins contribute no checked or found quotes. One online pass restores the coverage
+the retrieved texts settle. No new field was added. The cut records the corrected derivation.
+
+**Residuals** none.
 
 ## RM819 — a title found for a DOI-only citation is compared online and stored nowhere, so the compiler cannot compare it
 

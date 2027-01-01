@@ -9474,8 +9474,11 @@ asking PubMed again. Offline, with `--no-fulltext` or when a refresh finds no te
 the stored verdict and its original digest stay together. A missing digest stays missing.
 Stale verdicts go into `quotes_unexamined`. The next online pass with full text enabled retries.
 No deletion is needed.
-A distinct set and a total count cannot detect redistribution of repeated locators or changes
-to which quote and regex occur together on a row.
+The digest sorts one pair per study row with a locator, with the literal normalised for
+search and the regex kept verbatim (RM817). It keeps repeats, so moving a repeat from one
+passage to another or splitting or joining a quote and regex triggers a fresh search even
+at the same count. The offline pass and the manifest both include today's quotes in
+`quotes_authored` and withhold stale verdicts from `quotes_checked` and `quotes_found` (RM818).
 
 **One correction to the report, found against the recorded fulltext for PMC5753237.** A title appears
 in its own fulltext *nearly* always rather than always: esummary gives it with a trailing period, the

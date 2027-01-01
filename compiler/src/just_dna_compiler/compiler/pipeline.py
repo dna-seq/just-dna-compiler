@@ -1285,7 +1285,7 @@ def compile_module(
         consequences=_consequences_block(consequence_rows),
         ld_pairs=_ld_pairs_block(ld_pair_rows),
         clin_sig_concordance=_clin_sig_concordance_block(concordance_rows, authority_call_rows),
-        literature=_literature_block(literature_rows),
+        literature=_literature_block(literature_rows, studies=studies),
         sources=_sources_block(source_rows),
         verification=verification,
         scoring=scores.block,

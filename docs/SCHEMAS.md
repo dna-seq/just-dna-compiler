@@ -2045,9 +2045,11 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
   no authored edit could clear. `exists` needs no such column because the row is keyed by the PMID it
   answers for. Rows written before 0.6 carry no `doi_checked`, so their DOI verdict is unattributable
   and is left out of the counts rather than guessed at; delete the sidecar to re-derive.
-- **`LiteratureRow.quote_digest` identifies the locators behind the counts (RM809).** For one PMID,
-  `literature.quote_digest(studies)` hashes the sorted set of two-string arrays labelled `quote` or
-  `regex`, encoded as compact UTF-8 JSON with non-ASCII characters unescaped. The result is
+- **`LiteratureRow.quote_digest` identifies the study rows behind the counts (RM809, RM817).**
+  For one PMID, `literature.quote_digest(studies)` sorts the pairs `[normalized_quote, regex]`
+  and keeps repeats. Each row with either locator contributes one pair, with an empty string
+  for an absent locator. It hashes the list as compact UTF-8 JSON with non-ASCII characters
+  unescaped. The result is
   `sha256:` followed by lowercase hex. `normalized_quote` folds case and collapses whitespace
   for literal search. Regex patterns retain their spelling because escapes and spaces matter.
   Compare both digest and row count before using a verdict. A missing digest leaves it unexamined.
@@ -2081,6 +2083,9 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
   (`LiteratureRow.quotes_checked`, via `settled_quotes`). A hit anywhere counts once per study.
   A miss settles for `quote_source=supplement` or for `quote_source=fulltext` with
   `supplementary_files=false`. A null found count settles nothing.
+  From 0.17 the manifest takes `quotes_authored` from current study rows, once per cited PMID
+  per row with a locator. Only matching counts and digests contribute to `quotes_checked` and
+  `quotes_found` (RM818). Subtract checked from authored to count unsettled quotes.
 - **`supplementary_files` records what the source says about the article** (0.11, RM496). True means
   the source flags supplementary material, false means it explicitly reports none, and a blank means
   unknown, including on rows written before 0.11. The flag is independent of which text was searched

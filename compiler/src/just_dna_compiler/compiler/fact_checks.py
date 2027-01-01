@@ -30,7 +30,6 @@ from just_dna_format.literature import (
     LITERATURE_FACT_FIELDS,
     LiteratureRow,
     compare_quote_titles,
-    quote_digest,
 )
 from just_dna_format.locus_genes import (
     COLOCALISATION_FACT_FIELDS,
@@ -49,6 +48,7 @@ from just_dna_format.spelling import distinct_spellings
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.load import table_citations
+from just_dna_compiler.compiler.manifest import _quote_pin_is_current, _quoted_studies_by_pmid
 from just_dna_compiler.compiler.resolution_step import _resolution_misses
 from just_dna_compiler.compiler.subjects import ModuleSubjects, ResolutionTable, row_positions
 from just_dna_compiler.compiler.table_checks import _examples
@@ -500,12 +500,7 @@ def _check_quote_counter_is_current(
     one on a pharm row are both citations, and counting only `studies.csv` would report a current
     sidecar as stale on any module that grounds its rows where `studies.csv` cannot reach.
     """
-    authored: dict[str, list[StudyRow]] = {}
-    for study in studies:
-        if not (study.provenance_quote or study.provenance_regex):
-            continue
-        for pmid in extract_pmids(study.pmid):
-            authored.setdefault(pmid, []).append(study)
+    authored = _quoted_studies_by_pmid(studies)
     # A bin or pharm row cites but carries no quote (`provenance_quote` deliberately did not follow
     # the column to either site), so it contributes a denominator of zero rather than being skipped: a
     # literature row reachable only from such a row must not read as "cited by nothing".
@@ -518,10 +513,12 @@ def _check_quote_counter_is_current(
     digests = []
     for row in sorted(rows, key=lambda r: int(r.pmid)):
         locators = authored.get(row.pmid, [])
+        if _quote_pin_is_current(row, locators):
+            continue
         recorded = row.quotes_authored or 0
         if recorded != len(locators):
             counts.append(f"pmid {row.pmid} records {recorded} but {len(locators)} quote(s) cite it")
-        elif locators and row.quote_digest != quote_digest(locators):
+        else:
             digests.append(row.pmid)
     if not counts and not digests:
         return []

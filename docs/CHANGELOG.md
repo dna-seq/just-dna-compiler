@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-01 — RM818: manifest coverage counts only current quote verdicts (a minor, for 0.17)
+
+The compiler counts authored quotes from `studies.csv`. A citation whose count disagrees or
+whose digest is missing or stale contributes no checked or found quotes. For a pre-0.17
+`literature.csv`, run `just-dna-enricher literature SPEC_DIR` online once and recompile
+to publish coverage again.
+
+## 2027-01-01 — RM817: moving a repeat or changing a quote and regex pairing triggers a fresh search (a minor, for 0.17)
+
+The literature pass keeps repeated pairs in the digest because either locator can settle
+a study row. Changing which rows share a hit now prompts a fresh search even at the same
+count. Swapping rows or respacing a literal still costs no request.
+
 ## 2027-01-01 — RM804: coverage shortens long archive names (a minor, for 0.17)
 
 The literature pass displays at most 160 characters per escaped archive label. A final

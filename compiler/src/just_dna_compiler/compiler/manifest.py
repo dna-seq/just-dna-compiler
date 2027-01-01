@@ -46,7 +46,7 @@ from just_dna_format.integrity import literature_signature as _literature_signat
 from just_dna_format.integrity import source_signature as _source_signature
 from just_dna_format.layout import VERIFICATION_JSON, sidecar_relative_names
 from just_dna_format.ld_pairs import LdPairRow
-from just_dna_format.literature import LiteratureRow
+from just_dna_format.literature import LiteratureRow, quote_digest
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import (
     IMAGE_MAGIC,
@@ -82,7 +82,7 @@ from just_dna_format.manifest import (
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.sources import SourceRow, taints_commercial_use, taints_redistribution
-from just_dna_format.spec import ModuleSpecConfig, VariantRow
+from just_dna_format.spec import ModuleSpecConfig, StudyRow, VariantRow, extract_pmids
 from just_dna_format.spelling import distinct_spellings
 from just_dna_format.verification import (
     attestation_failure,
@@ -1414,13 +1414,32 @@ def _module_binding(spec_dir: Path) -> str:
     return module_binding(authored_input_entries(spec_dir))
 
 
-def _literature_block(rows: list[LiteratureRow]) -> Literature | None:
+def _quoted_studies_by_pmid(studies: Sequence[StudyRow]) -> dict[str, list[StudyRow]]:
+    """One quote per study row per PMID, even when both locators are present."""
+    authored: dict[str, list[StudyRow]] = {}
+    for study in studies:
+        if not (study.provenance_quote or study.provenance_regex):
+            continue
+        for pmid in extract_pmids(study.pmid):
+            authored.setdefault(pmid, []).append(study)
+    return authored
+
+
+def _quote_pin_is_current(row: LiteratureRow, locators: Sequence[StudyRow]) -> bool:
+    """A quoted citation needs both the right count and evidence of what was searched (RM818)."""
+    return (row.quotes_authored or 0) == len(locators) and (
+        not locators or row.quote_digest == quote_digest(locators)
+    )
+
+
+def _literature_block(rows: list[LiteratureRow], *, studies: list[StudyRow]) -> Literature | None:
     """The manifest's `literature` summary, or `None` when the module carries no citation sidecar.
 
-    The counters are summed rather than recomputed so the manifest cannot claim more coverage than the
-    sidecar recorded. `quotes_found` counts only rows where it is non-null: a null there means "no
-    fulltext was retrievable", and folding that into zero would report an unchecked quote as a missing
-    one — the single most misleading thing this block could say.
+    Count authored quotes from today's studies, even for a PMID lacking a pin. Sum only current
+    verdicts so the manifest cannot claim more coverage than the sidecar recorded for those quotes
+    or count a stale hit as a miss (RM818). `quotes_found` counts only rows where it is non-null:
+    a null there means "no fulltext was retrievable", and folding that into zero would report an
+    unchecked quote as a missing one — the single most misleading thing this block could say.
 
     **That per-row guard is not enough on its own, and `quotes_unchecked` is what finishes it** (S56).
     A sum over rows that are *all* null is `0`, so the sentence above described exactly what this
@@ -1440,6 +1459,8 @@ def _literature_block(rows: list[LiteratureRow]) -> Literature | None:
     """
     if not rows:
         return None
+    authored = _quoted_studies_by_pmid(studies)
+    current = [row for row in rows if row.pmid in authored and _quote_pin_is_current(row, authored[row.pmid])]
     return Literature(
         signature=_literature_signature(rows),
         sources=sorted({r.source for r in rows if r.source}),
@@ -1448,9 +1469,9 @@ def _literature_block(rows: list[LiteratureRow]) -> Literature | None:
         missing_count=sum(1 for r in rows if r.exists is False),
         open_access_count=sum(1 for r in rows if r.is_open_access is True),
         abstract_only_count=sum(1 for r in rows if r.quote_source == "abstract"),
-        quotes_authored=sum(r.quotes_authored or 0 for r in rows),
-        quotes_found=sum(r.quotes_found for r in rows if r.quotes_found is not None),
-        quotes_checked=sum(r.quotes_checked() for r in rows),
+        quotes_authored=sum(map(len, authored.values())),
+        quotes_found=sum(r.quotes_found for r in current if r.quotes_found is not None),
+        quotes_checked=sum(r.quotes_checked() for r in current),
         quotes_unchecked=sum(1 for r in rows if r.quotes_found is None),
     )
 

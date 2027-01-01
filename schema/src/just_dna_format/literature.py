@@ -281,7 +281,7 @@ class LiteratureRow(BaseModel):
         json_schema_extra=since("0.17.0"),
         default=None,
         pattern=r"^sha256:[0-9a-f]{64}$",
-        description="Digest of the distinct labelled locators behind the quote counts. Absent on older pins.",
+        description="Digest of the sorted quote and regex pairs, including repeats. Absent on older pins.",
     )
     title: str | None = Field(
         json_schema_extra=since("0.17.0"),
@@ -405,14 +405,17 @@ def normalized_quote(text: str) -> str:
 
 
 def quote_digest(studies: Sequence[StudyRow]) -> str:
-    """Bind the verdict to the sorted distinct locators for one citation (RM809)."""
-    locators: set[tuple[str, str]] = set()
-    for study in studies:
-        if study.provenance_quote:
-            locators.add(("quote", normalized_quote(study.provenance_quote)))
-        if study.provenance_regex:
-            # The engine receives the pattern verbatim. Folding even its case can turn \S into \s.
-            locators.add(("regex", study.provenance_regex))
+    """Bind a citation's verdict to its sorted study-row pairs, keeping repeats (RM809, RM817).
+
+    Either locator can settle a row, so splitting a pair or redistributing repeats can change the
+    number found. Ignore rows with neither locator, just as the search does. The engine receives
+    the pattern verbatim. Folding even its case can turn \\S into \\s.
+    """
+    locators = [
+        (normalized_quote(study.provenance_quote or ""), study.provenance_regex or "")
+        for study in studies
+        if study.provenance_quote or study.provenance_regex
+    ]
     payload = json.dumps(sorted(locators), ensure_ascii=False, separators=(",", ":"))
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
 

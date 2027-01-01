@@ -57,7 +57,7 @@ most 160 characters. The stored counters and download limits keep their meanings
 
 **Literature pins (RM809, RM810).** A module whose `literature.csv` predates 0.17 compiles with
 `quote_counter_stale` (digest missing) and `quote_is_title` ("title unknown") until the literature
-pass has run online once. Nothing else about it changes. Run with full text enabled to check
+pass has run online once. Run with full text enabled to check
 changed locators even at an unchanged count. A successful summary supplies the title even if
 the body request fails. Offline, with `--no-fulltext` or after a failed refresh, treat stale
 verdicts as unexamined.
@@ -65,6 +65,14 @@ Recompilation can change parquet bytes. Both tiers now compare current quotes pe
 `quote_is_title` reports whole titles and whole-word excerpts separately, including alongside
 passages. Missing titles and regex-only rows stay outside the comparison. The enricher also
 checks DOI-only titles in memory.
+
+**Quote edits (RM817).** The digest sorts each citation's study rows by normalised quote and
+verbatim regex, keeping repeated pairs. Redistributing repeats or splitting or joining a pair
+now prompts a fresh search. Swapping rows or respacing a literal leaves the pin current.
+
+**Quote coverage (RM818).** The manifest counts the quotes now in `studies.csv`. A pin with
+the wrong count or a missing or stale digest contributes no checked or found quotes.
+Read `quotes_authored - quotes_checked` for the unsettled total, including unexamined quotes.
 
 - **Section facts (RM791, RM794).** Both modes warn once for `period_prevalence` rows with empty
   `population`. Name the period there. A duplicate figure with two different intervals still fails
@@ -89,7 +97,12 @@ compiled before compiles to the same bytes and digests, with the warning added t
 
 ### Corrected derivations
 
-None yet.
+**Manifest literature coverage (RM818).** A module whose `literature.csv` predates 0.17
+publishes a coverage of zero checked quotes when recompiled before one online literature run.
+Run `just-dna-enricher literature SPEC_DIR` with full text enabled (the default), then
+recompile for the full figure the retrieved texts settle. Published artifacts stay as they
+were until recompiled. Coverage alone changes only the manifest. The two new columns in
+`literature.parquet` change `artifact.digest` on recompilation without changing `content_signature`.
 
 ## 2. Per-consumer check / change lists
 
