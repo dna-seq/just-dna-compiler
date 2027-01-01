@@ -2709,6 +2709,19 @@ minute, and not under 2 minutes. Its download deadline an article stays at `supp
 comes back to the pm when the budget would pass 10 minutes, the download rule fails, or any article reaches the 200-file cap.
 An archive read wrongly is its own item.
 
+**Measured (the lead, 2027-01-01).** The probe is `docs/probes/S290_ARCHIVES.md` (on `build/017-s290`, `3aa1a280`, until
+it merges with the reader's branch); bytes and scripts are under `/data/just-dna-repro/s290/rm815/` (1.02 GB).
+Set 1 is empty: the two cited articles with an archive carry no quote, and the six quoted citations run both ways gave
+the same verdicts. Set 2: all 118 articles holding an archive were read to the end (469 archives, 549 files), none
+read wrongly by name and size. The slowest article read in 37.6 s at worst, so **RM801's reading budget is 2 minutes**;
+the slowest download was 8.9 s against half of `supplement_seconds` (150 s), **so the download rule holds, for PMC's
+store** (Europe PMC's archive route was outside the bound and was not timed); **no article reached the 200-file cap**
+(28 at most). None of the three conditions returns it to the pm. What real archives do reach is the 100 MB allowance:
+18 articles had files left unread for it, and 39 archives in 15 articles were never downloaded. Two defects beside the
+question, both in the article-body reader: RM820 and RM821.
+
+**Residuals** RM820 · RM821
+
 ## RM816 — two strict refusals of a respelled coordinate name no cause or no command
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (found by the lead at the 0.16.0 cut, 2027-01-01; sized by the pm the same day: words only) · **Owner** compiler (`resolution._verify`, the strict refusal beside `rsid_coordinate_disagrees`) · *related* RM808, RM747, RM783
@@ -2769,6 +2782,26 @@ citation: not examined.
 **Sized, the pm, 2027-01-01: part of RM358, no build of its own.** The title needs the row RM358 would add, and the online pass already makes this
 comparison and warns, so what is missing is the offline half alone. It unparks with RM358, whose gate can be met without either shipping: a module
 that reaches compile with a DOI-only citation a check needs pinned.
+
+## RM820 — a quote that crosses inline markup is searched with a space the page does not have, and the miss can be settled as absent
+
+**Severity** medium · **Status** open — **a minor, release undecided** (found by RM815's measurement, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature._jats_article`) · *related* RM815, RM119, `@quote-attestation`
+
+**What happens.** The article body is built from the JATS by joining text with a space at every tag. A quote copied from the page has no space there. Reproduced on PMC's own XML (the probe `docs/probes/S290_ARCHIVES.md` § 6.2, on the `build/017-s290` branch until it merges): in PMC5764389 `(Table <xref>1</xref>) were` is searched as `(Table 1 ) were`, so the verbatim quote `(Table 1) were` is not found; in PMC7366647 `<italic>N</italic><sub>cases</sub>` is searched as `N cases` against the quote `Ncases`.
+
+**Why it matters.** Where every supplement of the article was read, the search counts as complete and the miss is settled: a quote that is in the paper is recorded as absent from it. That is the one answer the pass must never give wrongly.
+
+**Proposed.** Join inline elements (`xref`, `italic`, `bold`, `sub`, `sup`, and the like) without a space, and block elements with one; or search a second spelling with the tag-boundary spaces removed. Measure on the recorded payloads which quotes of the curated modules change verdict, in both directions, before choosing.
+
+## RM821 — a licence or accession link inside a supplement's markup is taken for a supplement file, so a complete search reads as incomplete
+
+**Severity** low · **Status** open — **a minor, release undecided** (found by RM815's measurement, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature._jats_article`) · *related* RM815, RM767, RM803
+
+**What happens.** `_jats_article` takes every `xlink:href` inside `<supplementary-material>` as a supplement's name. F1000Research puts the data's licence there, so `http://creativecommons.org/publicdomain/zero/1.0/` becomes a file called `1.0`; an `<ext-link>` to a DOI or an accession does the same, and three articles carry an unfilled template, `${data-license-link}`. PMC's store has no such file, so the pass asks Europe PMC for its archive and names the file unread. Measured in `docs/probes/S290_ARCHIVES.md` § 6.1 (on the `build/017-s290` branch until it merges): 53 of 80 F1000Research articles, none of the other 38; in 12 of the 53 it is the only gap, so it alone keeps a miss open and costs one archive request.
+
+**The direction of the error is the safe one:** a verdict is withheld, never wrong.
+
+**Proposed.** Take a supplement's name only from the elements that carry a file (`media`, `graphic`, `inline-supplementary-material` and the element's own `xlink:href`), never from `license` or `ext-link`, and never a name that is a URL's last path segment of another host.
 
 # Not format scope
 
