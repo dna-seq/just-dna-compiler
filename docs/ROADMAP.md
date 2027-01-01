@@ -2079,7 +2079,7 @@ reference class. Identity AUCs name no class. Distribution checks skip AUCs. Alt
 them and reverse recovers them. Part 1 stays parked and part 2 shipped in 0.14. The test figures are made up.
 The `hirisplex` example gains no rows pending published figures for its 2014 refit.
 
-**Residuals** to file: refresh the stale `rs334_dosage` closure after RM732 · identify RM771 in the 0.16 integration note · identify RM773 in the 0.16 integration note
+**Residuals** none of part 3: the `rs334_dosage` closure was refreshed after RM732 (`2bbbe0f6`), and the 0.16 integration note names RM771 and RM773. Part 1 stays parked in this entry.
 
 ## RM660 — `draft_model_terms` reads a class (multinomial) model only from a wide table; a supplement printing one class, variant and coefficient per row cannot be drafted
 
@@ -3283,7 +3283,7 @@ Packed PDFs share startup and extraction limits. Coverage names gaps and preserv
 No files are extracted to disk, no deeper archive is opened and no pin is reopened
 without re-derivation. The build did not measure how many real misses this settles.
 
-**Residuals** to file: measure reader outcomes on the S290 archives once the local sample includes the archive bytes.
+**Residuals** RM815: measure reader outcomes on the S290 archives once the local sample includes the archive bytes.
 
 ## RM775 — `condition_facts.csv` requires `statistic` on an age row that reports no central figure
 
