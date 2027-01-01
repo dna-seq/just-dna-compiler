@@ -1152,9 +1152,7 @@ def test_rm816_blank_alt_names_the_sibling(
     wrong = row["judged_coordinate"].split(":", 3)[3]
     result = compile_module(spec, tmp_path / "strict", strict=True)
     assert not result.success
-    assert any(f"ALT {wrong} was judged at this coordinate" in e for e in result.errors), (
-        result.errors
-    )
+    assert any(f"ALT {wrong} was judged at this coordinate" in e for e in result.errors), result.errors
     assert any(f"The stated ALT {wrong} was judged a different event" in e for e in result.errors)
     best = compile_module(spec, tmp_path / "best")
     assert best.success and not any("sibling row" in w for w in best.warnings)
