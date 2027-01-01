@@ -6,7 +6,7 @@ preview was this note at 89b727aa, sent on 2026-12-30; § 4 names what changed s
 [INTEGRATION_0_15.md](history/INTEGRATION_0_15.md), for the consumers named there.
 
 **What 0.16 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_16.md](ROADMAP_0_16.md). Everything 0.15 changed, its patches included, is in
+[ROADMAP_0_16.md](history/ROADMAP_0_16.md). Everything 0.15 changed, its patches included, is in
 [INTEGRATION_0_15.md](history/INTEGRATION_0_15.md) and is not repeated here.
 
 **Versions.** All three packages are 0.16.0, and both other tiers' floors are `>=0.16.0`: the compiler imports

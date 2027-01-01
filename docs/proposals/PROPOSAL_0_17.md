@@ -1,6 +1,6 @@
 # 0.17: one direction per rsID where an insertion and a deletion share a place (RM674, RM785)
 
-**Status: open, 2026-12-30, by the pm.** The design [ROADMAP_0_16](../ROADMAP_0_16.md) § Round 2 asked for before RM674 is
+**Status: open, 2026-12-30, by the pm.** The design [ROADMAP_0_16](../history/ROADMAP_0_16.md) § Round 2 asked for before RM674 is
 built again. *Measured* means run on 2026-12-30, offline, by a throwaway driver over v0.15.3's code with the review's own
 scripts at rs746071566. The driver is not the build and is not kept.
 

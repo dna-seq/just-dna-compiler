@@ -378,7 +378,7 @@ before the vocabulary is published, since a member added later is one that an ol
   figure comes from records is how it was counted, and `note` says so.
 - **`unclear` gets no `trait_match`**: the curators use it for one condition (ADHD, 27 figures) and say not to show it, so those rows stay out.
 
-**Revised 2026-12-30 for the review round** ([ROADMAP_0_16](../ROADMAP_0_16.md) § The review round of 0.16). The table above carries the first two:
+**Revised 2026-12-30 for the review round** ([ROADMAP_0_16](../history/ROADMAP_0_16.md) § The review round of 0.16). The table above carries the first two:
 
 - **`statistic` is not asked of an age row without a `value`**: a range with no middle, or an absence, has no median or mean to name.
 - **`close`, `broader` and `narrower` need a `trait`**, since an empty one is the section itself.

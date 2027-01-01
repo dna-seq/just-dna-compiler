@@ -3,7 +3,7 @@
 **Closed on 2026-12-27, when 0.15.0 was cut.** Its row's 42 items shipped (RM282, RM309 and RM709 canceled with no code;
 RM747's symbolic half and RM724's code shipped too and stay open), after two review rounds (on 4cb0af04, then on the merged
 fixes), the fixes each placed before the cut built into the release, the rest placed in the patch after 0.15.0 or in 0.16.
-The file's other minors moved to [ROADMAP_0_16.md](../ROADMAP_0_16.md).
+The file's other minors moved to [ROADMAP_0_16.md](ROADMAP_0_16.md).
 
 **What this file is.** The open minors' scope: what 0.15 builds (an odd minor, fixes and decided work), what is placed in
 the even minor after it (0.16), and the methylation minor, undated. Each item states why it is here. The file is named for
@@ -133,7 +133,7 @@ minor.
 
 The symbolic half, a recorded `authored_event` for a symbolic allele binding its ALT list, shipped in 0.15.0. The insertion
 half (a spelled-out insertion's ALT edited alone) is placed in 0.16 by the pm, and the item is open in
-[ROADMAP.md](../ROADMAP.md#rm747--a-recorded-authored_event-binds-the-authored-contig-start-and-ref-but-not-the-alt-so-an-alt-only-edit-keeps-a-stale-same_event).
+[ROADMAP.md](../ROADMAP_HISTORY.md#rm747--a-recorded-authored_event-binds-the-authored-contig-start-and-ref-but-not-the-alt-so-an-alt-only-edit-keeps-a-stale-same_event).
 
 ## RM724 — how it left 0.15
 
