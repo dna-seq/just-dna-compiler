@@ -47,7 +47,12 @@ When a variant gives a shifted coordinate and leaves `alts` blank, the enricher 
 checks that coordinate even if a scoring term for the same rsID lists ALTs without
 a position or at the resolution table's own position and reference base. An earlier
 0.16 build left the verdict empty and `compile --strict` refused the variant.
+The variant now also compiles when the scoring term gets a verdict at another
+coordinate or names a different ALT, while a second variant stating a wrong ALT
+at the same coordinate still fails strict compilation.
 Run `enrich --rederive` with the reference available and recompile.
+If the ALT is wrong, the strict refusal now tells the author to correct it because
+re-deriving alone cannot clear the disagreement.
 
 ## 2026-12-30 — RM674: mirrored indels keep their 0.15.3 placement (a minor, for 0.16)
 

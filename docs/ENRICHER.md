@@ -2091,8 +2091,12 @@ substitution); `--rederive` called the respelling a source change whenever a row
   since 0.16, RM747). A scoring term's authored `alts` enter this judgement only. Its
   `effect_allele` still constrains the lookup. If no list yields a verdict, the enricher judges
   the first subject's own coordinate (RM808). This covers both a missing list and lists that
-  lack a position or already match the resolved spelling. Even an `undecided` verdict from
-  a list precludes that fallback. A row stating ALTs needs one in common with the bound set.
+  lack a position or already match the resolved spelling. When the first variant leaves
+  `alts` blank, an agreeing list at its coordinate already covers it. Otherwise the enricher
+  checks the variant's coordinate alone and records it if it gives `same_event`, even when
+  a scoring term gave a different verdict. A second `variants.csv` row judged `different_event`
+  or `undecided` at that same coordinate blocks a bare record because it would also vouch
+  for that row's ALTs. A row stating ALTs needs one in common with the bound set.
   Ordinary enrichment keeps a covered row exactly as judged, including an older key without ALTs.
   Use `enrich --rederive` to bind those rows or refresh an edited claim. A fresh verdict still
   depends on what the reference supports. Empty
