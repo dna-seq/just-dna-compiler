@@ -29,8 +29,6 @@ A reader on 0.16 that validates a manifest or a verification document carrying a
 Its `extra="forbid"` reader also rejects the new `literature.csv` columns `quote_digest` and `title`.
 Upgrade the reader before consuming these files.
 
-A reader on 0.16 that validates a manifest or a verification document carrying any of these codes in a warnings summary rejects it.
-
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
