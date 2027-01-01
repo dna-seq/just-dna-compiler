@@ -381,7 +381,9 @@ def _no_table_reasons(
     return frozenset(reasons)
 
 
-def _table_arm(variant: VariantRow, table: dict[str, list[ResolutionRow]]) -> str:
+def _table_arm(
+    variant: VariantRow, table: dict[str, list[ResolutionRow]], *, chosen_sites: _ChosenSites | None
+) -> str:
     """Classify a still-unplaced row after the two recorded miss causes have been accounted for."""
     # A fill can copy a chrom without a start, even on an expansion that changed the frozen key.
     if variant.chrom is not None:
@@ -391,9 +393,10 @@ def _table_arm(variant: VariantRow, table: dict[str, list[ResolutionRow]]) -> st
         return "no_row"
     loci = usable_loci(rows, DEFAULT_GENOME_BUILD)
     if loci:
-        # A single locus fills directly. With several, a hosting locus can still be lost when
+        # Test even a sole survivor. A hosting locus can still be lost when
         # authored coordinate rows claim every mirrored spelling (RM449). No refusal names that.
-        hosting, _, _ = _hostable_loci(loci, variant.genotype)
+        chosen = (chosen_sites or {}).get(key_variant(variant.variant_key or ""))
+        hosting, _, _ = _hostable_loci(loci, variant.genotype, chosen=chosen)
         return "claimed" if hosting else "rejected"
     on_build = [row for row in rows if row.genome_build == DEFAULT_GENOME_BUILD]
     if not on_build:
@@ -410,6 +413,7 @@ def unplaced_refusal(
     table: dict[str, list[ResolutionRow]] | None = None,
     *,
     no_table_reasons: frozenset[str] = frozenset(),
+    _chosen_sites: _ChosenSites | None = None,
 ) -> list[str]:
     """`strict`'s all-or-nothing aggregate: rows that still carry no position once resolution is done.
 
@@ -442,7 +446,9 @@ def unplaced_refusal(
         for v in unplaced:
             if v.rsid and v.variant_key and key_rsid(v.variant_key) in misses:
                 continue
-            groups.setdefault(_table_arm(v, table), []).append(v.rsid or v.variant_key or "")
+            groups.setdefault(_table_arm(v, table, chosen_sites=_chosen_sites), []).append(
+                v.rsid or v.variant_key or ""
+            )
 
     causes: list[str] = []
     for arm in sorted(groups, key=tuple(_UNPLACED_WORDS).index):

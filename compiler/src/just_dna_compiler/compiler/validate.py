@@ -1145,6 +1145,7 @@ def _validate_spec(
         membership_table,
         declared_build,
         resolve=resolve_with_ensembl,
+        chosen_sites=chosen_sites,
         refused_haplotypes=frozenset(refused.get("haplotypes.csv", ())),
         resolution_unread=injected.unread,
         resolution_consulted=injected.consulted,
@@ -1180,7 +1181,11 @@ def _validate_spec(
     if "resolution.csv" not in not_fully_read:
         all_warnings.extend(
             _check_positional_joinability(
-                survivors, injected.named_table, declared_build, fill_applied=fill_applied
+                survivors,
+                membership_table if injected.consulted else injected.named_table,
+                declared_build,
+                fill_applied=fill_applied,
+                chosen_sites=chosen_sites,
             )
         )
     # What the module carries, asked once (RM362): its genes, loci and identities over `variants.csv` and
@@ -1471,7 +1476,10 @@ def _validate_spec(
         )
         all_errors.extend(
             unplaced_refusal(
-                resolved_variants, None if reasons else membership_table, no_table_reasons=reasons
+                resolved_variants,
+                None if reasons else membership_table,
+                no_table_reasons=reasons,
+                _chosen_sites=chosen_sites,
             )
         )
 

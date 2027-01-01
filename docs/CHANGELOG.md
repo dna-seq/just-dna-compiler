@@ -41,14 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2027-01-01 — RM674: sibling rows at a mirrored indel agree on the event that spells their alleles (a minor, for 0.17)
+## 2027-01-01 — RM674: a mirrored indel respects the event an author names (a minor, for 0.17)
 
-At rs746071566 a longer insertion could land on the deletion, or the same calls in a different
-order could fail under `strict`. Enrichment and compilation now choose one direction when only
-one spells all the module's alleles under one reference. The insertion keeps both ALTs, including
-when a genotype calls both of them (RM785). A longer allele in one table can move a sibling in
-another. Recompiling a recorded table can therefore change the filled alleles and artifact digest.
-Reverse keeps the recorded loci and the authored content signature holds.
+At rs746071566 a longer insertion can move its siblings onto the whole insertion, including
+when a genotype calls both ALTs (RM785). A row stating a reference can stop that move even
+without a coordinate. A start alone limits the vote to that position. Enrichment then keeps
+the loci the siblings need when a claim stops the vote. After an exclusion the compiler still
+checks hosting and uses the witness among surviving spellings. Recompiling can change the
+filled alleles and artifact digest. Reverse preserves the recorded loci and authored identity.
 
 ## 2027-01-01 — RM811: validate and compile warn about opposite signs on one row (a minor, for 0.17)
 

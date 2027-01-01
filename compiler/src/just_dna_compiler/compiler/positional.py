@@ -20,7 +20,10 @@ from just_dna_compiler.compiler.table_checks import _examples, _haplotype_refere
 from just_dna_compiler.compiler.tables import TABLE_KINDS, _model_rows, _Tables
 from just_dna_compiler.compiler.variant_checks import _check_build_coordinates, _CoordinateTable
 from just_dna_compiler.resolution import (
+    _ChosenSites,
     _chrom,
+    _Claim,
+    _EventClaim,
     _mirror_candidates,
     _positional_outcome,
     _row_claims,
@@ -89,7 +92,7 @@ def unplaced_mirrored_genotypes(
     resolution_rows: Iterable[ResolutionRow],
     genome_build: str,
     *,
-    claims: Iterable[tuple[str | None, str | None, int | None, str | None]] | None = None,
+    claims: Iterable[_Claim | _EventClaim] | None = None,
 ) -> CodedWarning | None:
     """Preview the positional fill on copies and report unplaced mirrored calls (RM673).
 
@@ -99,11 +102,11 @@ def unplaced_mirrored_genotypes(
     if genome_build != DEFAULT_GENOME_BUILD:
         return None
     table = _by_key(_canonical_rows(resolution_rows))
-    table, _ = _mirror_candidates(
+    table, chosen_sites = _mirror_candidates(
         table, genome_build, claims=_row_claims(pharm_rows) if claims is None else claims
     )
     copies = [row.model_copy() for row in pharm_rows]
-    resolve_positional_rows(copies, table, genome_build)
+    resolve_positional_rows(copies, table, genome_build, _chosen_sites=chosen_sites)
     return _unplaced_mirrored_genotypes(copies, table, genome_build)
 
 
@@ -190,6 +193,7 @@ def _apply_positional_resolution(
     resolution_table: dict[str, list[ResolutionRow]],
     genome_build: str = DEFAULT_GENOME_BUILD,
     *,
+    chosen_sites: _ChosenSites | None = None,
     resolve: bool = True,
     refused_haplotypes: frozenset[int] = frozenset(),
     resolution_unread: bool = False,
@@ -247,7 +251,11 @@ def _apply_positional_resolution(
     for csv_name, rows in positional:
         if not rows:
             continue
-        report = resolve_positional_rows(rows, resolution_table, genome_build) if applied else None
+        report = (
+            resolve_positional_rows(rows, resolution_table, genome_build, _chosen_sites=chosen_sites)
+            if applied
+            else None
+        )
         if applied and csv_name == "pharm_variants.csv":
             # The preview judges only an applied fill. Here we have that fill
             # already, including decisions a pharm-only preview cannot make.
@@ -375,14 +383,20 @@ _WITHHELD_CLAUSES = {
 
 
 def _withheld_detail(
-    rows: list[BaseModel], resolution_table: dict[str, list[ResolutionRow]], genome_build: str
+    rows: list[BaseModel],
+    resolution_table: dict[str, list[ResolutionRow]],
+    genome_build: str,
+    *,
+    chosen_sites: _ChosenSites | None = None,
 ) -> str:
     """Explain the residue using the fill's hosting, mirror and authored-cell decisions (RM632)."""
     counts = dict.fromkeys(_WITHHELD_CLAUSES, 0)
     examples: dict[str, list[str]] = {}
     for row in rows:
         key = key_variant(_table_row_key(row, genome_build) or "")
-        outcome = _positional_outcome(row, resolution_table.get(key), genome_build)
+        outcome = _positional_outcome(
+            row, resolution_table.get(key), genome_build, chosen=(chosen_sites or {}).get(key)
+        )
         arm, locus = outcome.arm, outcome.locus
         if arm is None:
             continue
@@ -407,6 +421,7 @@ def _check_positional_joinability(
     resolution_table: dict[str, list[ResolutionRow]],
     genome_build: str = DEFAULT_GENOME_BUILD,
     *,
+    chosen_sites: _ChosenSites | None = None,
     fill_applied: bool = True,
 ) -> list[str]:
     """Which 0.4-family rows a consumer cannot join to a VCF by position, and why the fill left them.
@@ -488,7 +503,7 @@ def _check_positional_joinability(
             )
             detail = f"{named} not consulted for this table — see the skip reported above"
         else:
-            detail = _withheld_detail(keyed, resolution_table, genome_build)
+            detail = _withheld_detail(keyed, resolution_table, genome_build, chosen_sites=chosen_sites)
         partial_note = (
             f" {len(partial)} carr{'ies' if len(partial) == 1 else 'y'} one half of a coordinate "
             f"(a start with no chrom, or the reverse), which reads as a position and is not one."

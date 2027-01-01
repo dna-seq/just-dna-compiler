@@ -30,7 +30,11 @@ it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-
 
 ### New public names and fields
 
-None yet.
+`just_dna_compiler.resolution.mirror_exclusions` returns the indices of whole loci excluded
+per rsID. Its `claims` keyword takes all authored rows before deduplication. The optional
+`stopped` set collects vetoed rsIDs. The positional preview
+`just_dna_compiler.compiler.positional.unplaced_mirrored_genotypes` accepts the same optional
+`claims` keyword. Omit it to preview the supplied drug rows alone (RM674, RM785).
 
 ### Behaviour changes
 
@@ -44,13 +48,17 @@ compiled before compiles to the same bytes and digests, with the warning added t
 **One direction per rsID at a mirrored indel (RM674, RM785).** When a row gains a longer allele
 that only the insertion spells, its siblings can move from the deletion to the insertion, even
 across tables. Enrichment and compilation use the whole module's allele statements, including
-on a selected `--rederive`. A disputed insertion cannot send those rows back to the deletion.
+on a selected `--rederive`. A start limits a vote to its own position. A stated REF never
+votes and can veto the choice even without a coordinate. In that case enrichment keeps
+placements usable by any sibling and the compiler applies the previous witness rules.
+Otherwise a disputed insertion cannot send those rows back to the excluded deletion.
 
 ### Corrected derivations
 
 At rs746071566 a recompile can move `AGGAGTCGGAGTC/AGGAGTCGGAGTC` from the deletion to the
 whole insertion (RM674, RM785). The filled `ref` and `alts` in weights, drug and haplotype rows
 and any VRS identifiers selected from the locus can therefore change, as can `artifact.digest`.
+A surviving candidate still has to host the row. An unhosted call can therefore lose a fill.
 Score terms retain their authored ALTs. The authored `content_signature` is unchanged.
 
 ## 2. Per-consumer check / change lists

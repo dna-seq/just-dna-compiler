@@ -11,7 +11,11 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from just_dna_compiler.compiler import META_CSV, load_csv_rows, load_spec_variants
-from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, identity_placements
+from just_dna_compiler.compiler.subjects import (
+    MODULE_LOCUS_TABLES,
+    RESOLUTION_SUBJECT_KEYS,
+    identity_placements,
+)
 from just_dna_compiler.resolution import names_locus
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
@@ -139,6 +143,7 @@ def _subject_rows(
     include_study_proxies: bool = True,
     recorded_rows: Sequence[ResolutionRow] = (),
     alt_claims: dict[KeyVariant, dict[str, Subject]] | None = None,
+    mirror_rows: list[Subject] | None = None,
 ) -> list[Subject]:
     """Keep every allele statement until the authored site has been read (RM601)."""
     subjects: list[Subject] = [_subject_of_variant(v, genome_build) for v in variants]
@@ -300,6 +305,12 @@ def _subject_rows(
             for r in study_rows
             if r.proxy_rsid is not None
         )
+
+    # The mirror decision needs every term's authored ALTs before the
+    # lookup drops them below. A study references a subject, it does not
+    # define a module locus (the same roster as the compiler's vote).
+    if mirror_rows is not None:
+        mirror_rows.extend(row for row in subjects if row.origin in MODULE_LOCUS_TABLES)
 
     # Keep distinct verdict claims in authored order before deduplication. A blank first row
     # still supplies the hosting constraint but must never displace a stated list in the judgement.

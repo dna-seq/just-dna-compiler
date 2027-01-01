@@ -819,8 +819,8 @@ def _warn_spellable_deletions(
 
 def _mirror_claims(
     subjects: Iterable[Subject],
-) -> Iterable[tuple[str | None, str | None, int | None, str | None]]:
-    return ((v.rsid, v.chrom, v.start, v.constraint) for v in subjects)
+) -> Iterable[tuple[str | None, str | None, int | None, str | None, str | None, str | None]]:
+    return ((v.rsid, v.chrom, v.start, v.constraint, v.ref, v.alts) for v in subjects)
 
 
 def _check_mirrored_placements(
@@ -1053,8 +1053,14 @@ def _run_enrichment(
 
     # Every table that can ask for a coordinate, not just variants.csv (a PGx module has none).
     alt_claims: dict[KeyVariant, dict[str, Subject]] = {}
+    mirror_rows: list[Subject] = []
     authored_rows = _subject_rows(
-        spec_dir, variants, genome_build, recorded_rows=recorded_rows, alt_claims=alt_claims
+        spec_dir,
+        variants,
+        genome_build,
+        recorded_rows=recorded_rows,
+        alt_claims=alt_claims,
+        mirror_rows=mirror_rows,
     )
     subjects = _deduplicated(authored_rows)
     haplotype_alts = _haplotype_alts(authored_rows)
@@ -1224,15 +1230,32 @@ def _run_enrichment(
     # one, so a later link's answer this run is stamped with its own release.
     staged_rsids: set[str] = set()
 
+    mirror_subjects: dict[str, list[Subject]] = {}
+    for subject_row in mirror_rows:
+        if subject_row.rsid:
+            mirror_subjects.setdefault(subject_row.rsid, []).append(subject_row)
+
+    def rejected_target(rs: str, loci: list[ResolvedLocus]) -> bool:
+        # The chain can set aside an answer before placement is compared.
+        # Ask the same module-wide question here, including on a dbSNP
+        # replacement, or a first-row rejection can erase a sibling's locus.
+        constraints = judges.get(rs, [])
+        claims = mirror_subjects.get(rs, [])
+        if genome_build == "GRCh38" and len(loci) > 1 and len(claims) > 1:
+            vetoed: set[str] = set()
+            omitted = mirror_exclusions(
+                {rs: [locus_key(lo) for lo in loci]}, claims=_mirror_claims(claims), stopped=vetoed
+            )
+            if rs in vetoed or rs in omitted:
+                constraints = [row.constraint for row in claims]
+                loci = [lo for i, lo in enumerate(loci) if i not in omitted.get(rs, set())]
+        return _rejected_by_every_subject(constraints, loci, read_window)
+
     def withdraw_rejected(rsids: Iterable[str]) -> None:
         """Set aside each answer no subject of its rsID can host, so the next link is asked."""
         for rsid in list(rsids):
             loci = rsid_to_loci.get(rsid)
-            if (
-                rsid in asks_on
-                and loci
-                and _rejected_by_every_subject(judges.get(rsid, []), loci, read_window)
-            ):
+            if rsid in asks_on and loci and rejected_target(rsid, loci):
                 link = source_of_rsid.pop(rsid, "cache")
                 rejected_answers.setdefault(rsid, []).append((link, rsid_to_loci.pop(rsid)))
                 staged_rsids.discard(rsid)
@@ -1658,9 +1681,6 @@ def _run_enrichment(
         and "cache" in reverse_maps_read
     }
 
-    def rejected_target(rs: str, loci: list[ResolvedLocus]) -> bool:
-        return _rejected_by_every_subject(judges[rs], loci, read_window)
-
     if dbsnp is None and currency_ids:
         if prior or lane_installed:
             batch.archive = lookup_history(
@@ -1844,13 +1864,15 @@ def _run_enrichment(
     # RM674: the witness judges the source's whole answer, but cannot choose an
     # event missing an allele. Ask before removing disputed loci, using even the
     # siblings lost to deduplication or outside the re-derivation selection.
+    stopped: set[str] = set()
     excluded = mirror_exclusions(
         {
             rsid: [locus_key(lo) for lo in rsid_to_loci[rsid]]
             for rsid in fresh_rsids
             if genome_build == "GRCh38" and len(rsid_to_loci[rsid]) > 1
         },
-        claims=_mirror_claims(authored_rows),
+        claims=_mirror_claims(mirror_rows),
+        stopped=stopped,
     )
     coordinate_sites = {
         (key_compared("chrom", row.chrom), key_int(row.start))
@@ -2083,9 +2105,22 @@ def _run_enrichment(
             # RM381: the genotype read in its site's frame, so a padded `G/GTTT` and the per-ALT pieces the
             # readers hand on meet (`site_verdicts`, inside `_hostings`); a piece of the site it does not
             # name is not hosted.
-            for lo, (verdict, settled) in zip(
-                all_loci, _hostings(v.constraint, all_loci, read_window), strict=True
-            ):
+            # A veto restores the whole key. A rejection by the first row
+            # alone must not discard a sibling's placement or log it as lost.
+            hosted = _hostings(v.constraint, all_loci, read_window)
+            kept_by_sibling: set[int] = set()
+            if v.rsid in stopped:
+                for constraint in dict.fromkeys(row.constraint for row in mirror_subjects[v.rsid]):
+                    if constraint != v.constraint:
+                        kept_by_sibling.update(
+                            i
+                            for i, (answer, _) in enumerate(_hostings(constraint, all_loci, read_window))
+                            if answer is not False
+                        )
+            for i, (lo, (verdict, settled)) in enumerate(zip(all_loci, hosted, strict=True)):
+                if verdict is False and i in kept_by_sibling:
+                    loci.append(lo)
+                    continue
                 if (
                     verdict is False
                     and settled is None
@@ -3521,7 +3556,7 @@ def _run_enrichment(
             )
         )
 
-    _check_mirrored_placements(spec_dir, out, genome_build, result=result, authored=authored_rows)
+    _check_mirrored_placements(spec_dir, out, genome_build, result=result, authored=mirror_rows)
 
     drafted_superseded = _split_by_layer(dataset_currency.behind)[0] if dataset_currency is not None else []
     if mode == "strict" and dataset_currency is not None and drafted_superseded:

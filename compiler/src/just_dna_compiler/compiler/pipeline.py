@@ -633,7 +633,12 @@ def compile_module(
             genome_build=config.genome_build,
             legacy_reference=ensembl_cache is not None,
         )
-        unplaced = unplaced_refusal(variants, None if reasons else resolution_table, no_table_reasons=reasons)
+        unplaced = unplaced_refusal(
+            variants,
+            None if reasons else resolution_table,
+            no_table_reasons=reasons,
+            _chosen_sites=chosen_sites,
+        )
         if unplaced:
             return CompilationResult(success=False, errors=unplaced, warnings=all_warnings)
 
@@ -691,6 +696,7 @@ def compile_module(
         resolution_table,
         config.genome_build,
         resolve=resolve_with_ensembl,
+        chosen_sites=chosen_sites,
         refused_haplotypes=frozenset(refused.get("haplotypes.csv", ())),
         resolution_unread=injected.unread,
         resolution_consulted=injected.consulted,
@@ -1084,7 +1090,11 @@ def compile_module(
     all_warnings.extend(
         w
         for w in _check_positional_joinability(
-            kind_rows, injected.named_table, config.genome_build, fill_applied=fill_applied
+            kind_rows,
+            resolution_table if injected.consulted else injected.named_table,
+            config.genome_build,
+            fill_applied=fill_applied,
+            chosen_sites=chosen_sites,
         )
         if w not in all_warnings
     )

@@ -761,7 +761,7 @@ def test_mirror_direction_requires_one_reference() -> None:
     }
 
 
-def test_only_coordinate_free_observed_alleles_choose_a_direction() -> None:
+def test_observed_alleles_choose_a_direction_at_their_own_site() -> None:
     rsid = "rs746071566"
     short, long = "AGGAGTC", "AGGAGTCGGAGTC"
     site = ("13", 48037782)
@@ -772,7 +772,7 @@ def test_only_coordinate_free_observed_alleles_choose_a_direction() -> None:
         ("13", site[1] + 5000, short, "A"),
     ]
     claims = [
-        (rsid, *site, "C/C"),
+        (rsid, "13", site[1] + 5000, "C/C"),
         (rsid, None, None, None),
         (rsid, None, None, "*"),
         (rsid, None, None, "<DEL:6>"),
@@ -784,3 +784,77 @@ def test_only_coordinate_free_observed_alleles_choose_a_direction() -> None:
     assert mirror_exclusions(
         {rsid: loci}, claims=[*claims, (rsid.upper(), None, None, f"*|{long.lower()}")]
     ) == {rsid: {0}}
+
+
+def test_mirror_tie_keeps_both_directions_and_the_witness_finding() -> None:
+    rsid = "rs746071566"
+    repeat = "AGGAGTC"
+    call = VariantRow(rsid=rsid, genotype=f"A/{repeat}", state="risk", conclusion="shared")
+    rows = [
+        ResolutionRow(
+            variant_key=rsid,
+            rsid=rsid,
+            chrom="13",
+            start=48037782,
+            ref=ref,
+            alts=alt,
+            locus_index=i,
+            placement_witness="clinvar",
+            placement_verdict="same_event",
+        )
+        for i, (ref, alt) in enumerate(((repeat, "A"), ("A", repeat)))
+    ]
+    outcome = resolve_from_table([call], {rsid: rows})
+    assert {(v.ref, v.alts) for v in outcome.variants} == {(r.ref, r.alts) for r in rows}
+    assert "rsid_genotype_reads_as_two_events" in {getattr(w, "code", None) for w in outcome.warnings}
+
+
+def test_single_remaining_candidate_still_has_to_host() -> None:
+    rsid = "rs746071566"
+    call = VariantRow(rsid=rsid, genotype="A/AGGAGTCGGAGTC", state="risk", conclusion="long")
+    lone = ResolutionRow(variant_key=rsid, rsid=rsid, chrom="13", start=48037782, ref="AGGAGTC", alts="A")
+    outcome = resolve_from_table([call], {rsid: [lone]})
+    assert outcome.variants[0].start is None
+
+
+@pytest.mark.parametrize("ref,alts", [("AGGAGTC", "A"), ("C", None), ("A", "T")])
+def test_a_ref_must_name_the_winning_direction(ref: str, alts: str | None) -> None:
+    rsid, pos = "rs746071566", 48037782
+    short, long = "AGGAGTC", "AGGAGTCGGAGTC"
+    loci: list[LocusSpelling] = [("13", pos, short, "A"), ("13", pos, "A", f"{short},{long}")]
+    vote = (rsid, None, None, long, None, None)
+    for start in (None, pos):
+        assert mirror_exclusions({rsid: loci}, claims=[vote, (rsid, None, start, "A", ref, alts)]) == {}
+    assert mirror_exclusions({rsid: loci}, claims=[vote, (rsid, None, pos, "A", "A", long)]) == {rsid: {0}}
+
+
+def test_start_without_ref_only_votes_at_its_place() -> None:
+    rsid, pos = "rs746071566", 48037782
+    short, long = "AGGAGTC", "AGGAGTCGGAGTC"
+    loci: list[LocusSpelling] = [
+        ("13", start, ref, alt) for start in (pos, pos + 1) for ref, alt in ((short, "A"), ("A", long))
+    ]
+    assert mirror_exclusions({rsid: loci}, claims=[(rsid, None, pos, long)]) == {rsid: {0}}
+
+
+def test_exclusion_cannot_fill_a_call_split_between_two_non_hosts(tmp_path: Path) -> None:
+    rsid = "rs746071566"
+    call = VariantRow(rsid=rsid, genotype="AG/AGGG", state="risk", conclusion="two ALTs")
+    rows = [
+        ResolutionRow(variant_key=rsid, rsid=rsid, chrom="13", start=1000, ref=ref, alts=alt, locus_index=i)
+        for i, (ref, alt) in enumerate((("A", "AG"), ("A", "AGGG"), ("AGGG", "A")))
+    ]
+    outcome = resolve_from_table([call], {rsid: rows})
+    assert [(row.start, row.ref) for row in outcome.variants] == [(None, None)]
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML)
+    (spec / "variants.csv").write_text(_VAR_HEADER + f"{rsid},,,,,{call.genotype},risk,two ALTs\n")
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{rsid},30447069\n")
+    (spec / "resolution.csv").write_text(
+        _RES_HEADER
+        + "".join(_row(rsid, rsid, 13, 1000, row.ref or "", row.alts or "", i) for i, row in enumerate(rows))
+    )
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert not result.success
+    assert any("rejected every locus for the genotype" in error for error in result.errors)

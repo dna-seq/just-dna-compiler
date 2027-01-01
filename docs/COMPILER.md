@@ -1324,26 +1324,37 @@ it does for a cache miss rebuilt from the manifest (RM507).
 
 ### Choosing a direction at a mirrored indel (0.17, RM674 and RM785)
 
-At a position with both an insertion and a deletion, `validate` and `compile` first collect the
-alleles stated under the rsID across the module. Rows without a coordinate contribute their
-genotypes in `variants.csv` and `pharm_variants.csv`, their defining alleles in `haplotypes.csv`
-and their effect alleles in `model_terms.csv`. Missing statements, `*` and symbolic alleles
-contribute nothing. For each direction, the loci at that position must spell every contributing
-allele exactly under one REF. If just one direction does, only that direction of the mirror is
-eligible for all siblings, even when a witness favours the other. If both do or neither does,
-the existing frame, hosting and witness rules still apply.
+At a position with both an insertion and a deletion, validation and compilation collect the
+module's claims before filling any cells. An rsID row without a REF votes with its genotype
+in `variants.csv` or `pharm_variants.csv`, its defining allele in `haplotypes.csv` or its
+effect allele in `model_terms.csv`. A start limits the vote to that position, even if the
+chromosome is missing. Missing statements, `*` and symbolic alleles contribute nothing.
 
-For example, at rs746071566 both directions spell `A/AGGAGTC`. Adding a sibling that calls
-`AGGAGTCGGAGTC` places both on the whole insertion `A>AGGAGTC,AGGAGTCGGAGTC`. An authored
-coordinate still claims its own event during expansion (RM449). Reverse retains the full
-recorded loci so the next compile can repeat the choice.
+A direction covers the vote if its loci under one REF spell all the stated alleles exactly.
+If both directions cover it or neither does, the site keeps its existing frame, hosting and
+witness rules. If just one covers it, each row of that rsID stating a REF at the site must
+name that direction alone. Such a row never votes. Its REF and any stated ALTs constrain the
+choice even without a coordinate. A contrary, ambiguous or unmatched claim cancels all
+exclusions for the rsID. A coordinate without the rsID cannot cancel its vote.
 
-`just_dna_compiler.resolution.mirror_exclusions(loci, *, claims)` takes an ordered sequence of
-`LocusSpelling` tuples per canonical rsID and an iterable of authored
-`(rsid, chrom, start, allele_statement)` tuples. It returns the zero-based indices to exclude
-per affected key. Enrichment supplies all claims even for a selected `--rederive` and asks
-before discarding disputed placements. If the only eligible placement is disputed, the rsID
-stays unresolved.
+At rs746071566 both directions spell `A/AGGAGTC`. A sibling calling `AGGAGTCGGAGTC` can move
+both to the whole insertion. But if the first row names the deletion `AGGAGTC>A`, the recorded
+witness can still place both on the deletion, even the longer homozygote. The warnings
+`rsid_genotype_reads_as_two_events` and `locus_hosting_undecidable` explain that result.
+
+After an exclusion each surviving candidate must pass the individual hosting check, even
+when one remains. A definite rejection removes it. An undecidable spelling stays eligible.
+The site still counts as mirrored for witness settlement and coordinate claims (RM449).
+If no candidate survives, the row stays unplaced. Reverse retains the recorded loci so
+the next compile can repeat the choice.
+
+`just_dna_compiler.resolution.mirror_exclusions(loci, *, claims, stopped=None)` takes an
+ordered sequence of `LocusSpelling` tuples per canonical rsID and an iterable of authored
+`(rsid, chrom, start, allele_statement, ref, alts)` tuples. A four-cell tuple omits REF and
+ALTs. The return value maps affected keys to zero-based indices to exclude. Pass a set as
+`stopped` to collect the vetoed rsIDs. Enrichment asks with the full module even on selected
+`--rederive`, before discarding disputed placements. A disputed winner cannot send a row back
+to the excluded event. On a veto the hosting filter keeps a locus if any sibling can use it.
 
 ### Scope: the SNP core plus the three positional tables (RM43, 0.6)
 
@@ -1441,7 +1452,7 @@ Four rules, and the last two are what separate it from the naive repair:
 
 - **Fill only what the author left empty.** A cell the author wrote is never overwritten. That is the
   inject-only doctrine (report, never repair), and it also makes the fill idempotent.
-- **Fill from exactly one locus, or from none.** One usable locus fills. Several are filtered by
+- **Fill from exactly one locus, or from none.** Even a sole candidate is checked by
   `hosting_verdict` against whatever allele the row states — a `genotype` on a pharm row, the defining
   `allele` on a haplotype junction or the `effect_allele` on a score term. A heteroplasmy band
   states no allele. If several candidates still host the stated allele at a mirrored insertion and
