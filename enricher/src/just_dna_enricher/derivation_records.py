@@ -298,6 +298,41 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # RM735 prints more, RM738 restarts a download, RM739 and RM740 refuse, RM749 moves where a cache is looked for, and
     # RM736 changes which cells a lookup by trait or tissue matches (no lane is known to hold one). No derived table moves.
     "0.15.3": (),
+    # Each item was classified against v0.15.3's code, and the contested ones run on both trees over the same doubles.
+    # `resolution.csv`, three items, all for `--rederive` (a plain run keeps what is recorded). RM747 (its insertion
+    # half; 0.15.0 declared the symbolic one): `judged_coordinate` binds every stated ALT list, where 0.15.3 bound one
+    # only when it held a symbolic allele, so an ALT-only edit kept a stale `same_event`. RM783: 0.15.3 judged the
+    # first subject under a key alone; 0.16 judges every ALT list stated at the coordinate and binds the members that
+    # agree, so `authored_event` can move both ways (a blank first row beside a wrong ALT reads `different_event`; a
+    # first row elsewhere beside an agreeing one reads `same_event`), and no locus cell moves. RM745: a species
+    # placement of a multi-base substitution is read against the whole reference span, where 0.15.3 read one base and
+    # wrote the row `resolved` unread; a re-derivation drops the locus when a sibling survives, and a row whose only
+    # locus it was is carried and named in `withheld_rsids`, so that one is deleted by hand (INTEGRATION_0_16).
+    # `literature.csv`: RM789, a worksheet whose declared range is narrower than its cells. 0.15.3 searched the
+    # declared range, counted the file as read and recorded a settled miss; `literature --rederive` finds the quote.
+    # RM744: the passes that ask a source by coordinate skip a GRCh38 locus off the primary assembly, which 0.15.3
+    # asked about. Such a locus reaches them only from a `resolution.csv` written before 0.8.1 or edited by hand.
+    # `frequencies.csv` and `clinical_assertions.csv` merge, so a row 0.15.3 wrote there stays until it is deleted
+    # and the pass re-run (as RM695's, 0.15.0); the two concordance tables are rewritten whole by the next run. Shown
+    # on doubles (a `not_found` frequency row, a `resolved` assertion row, a ClinVar `no_record` call), not against
+    # the live sources, which may refuse such a contig and so have written nothing.
+    # Not recorded. RM808 repairs what RM783 broke on the branch, and RM674 and RM785 were built and taken out again:
+    # none reaches a published table. RM767, RM670 and RM774 are fills: 0.15.3 left a miss open where it could not
+    # read a `.docx` or an archive or where Europe PMC's delivery failed, and a re-derivation settles it (RM496's
+    # reasoning, 0.14.0). RM767 would correct a settled miss only for an article whose Europe PMC archive read whole
+    # while PMC's store lists one more file holding the quote, shown on a double and on no real article. RM770 refuses
+    # a workbook 0.15.3 read, and a re-derivation keeps the earlier row, whose cells were read. RM787 and RM788 fix
+    # the store and tar routes, new on the branch. RM731 and RM786 add and correct result fields, RM742 and RM743
+    # refuse, RM755 changes what a fresh CPIC draft writes and never an existing licence row, RM660 drafts into an
+    # authored table, RM790 is text. The rest is the compile's or the format's (RELEASE_RECORDS).
+    "0.16.0": (
+        _correction("resolution.csv", "RM745", "RM747", "RM783"),
+        _correction("literature.csv", "RM789"),
+        _correction("frequencies.csv", "RM744"),
+        _correction("clinical_assertions.csv", "RM744"),
+        _correction("clin_sig_concordance.csv", "RM744"),
+        _correction("clin_sig_authority_calls.csv", "RM744"),
+    ),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
@@ -316,6 +351,7 @@ _RELEASES = tuple(
         (13, 1),
         (14, 4),
         (15, 3),
+        (16, 0),
     )
     for patch in range(last_patch + 1)
 )

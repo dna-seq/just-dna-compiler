@@ -154,6 +154,8 @@ markers and groups, no `variants.csv`, and it round-trips under `strict`
 - **RM745.** Recheck animal rsID placements with `enrich --rederive` to test multi-base substitutions.
   A failed or incomplete reference read gives no verdict. Inspect warnings even for a resolved rsID,
   since another locus may have been withheld.
+  A re-derivation drops a refuted locus only beside a surviving one. A row whose only locus was refuted is kept
+  and named in `withheld_rsids`: delete that row from `resolution.csv` and run again.
 - **RM755.** `draft --no-definitions` requests CPIC curation alone. `--definitions` requires a
   non-commercial declaration. The Python equivalent is `draft_gene(..., definitions=False)` or
   `definitions=True`. Omit the choice to retain the previous behaviour.
