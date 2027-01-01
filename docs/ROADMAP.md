@@ -2145,7 +2145,7 @@ archive readers remain outside the decision.
 **Residuals** RM770
 ## RM674 — the placement witness judges a multi-ALT mirror locus whole, so a swapped allele both witnesses hold reads `unplaced`
 
-**Severity** low · **Status** open — **a minor, decided: 0.17** (taken out of 0.16 after review round 2, the pm, 2026-12-30; design first; its acceptance test is `enricher/tests/test_mirror_matrix.py`; round 2's Classes 1, 3 and 4 are its evidence) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
+**Severity** low · **Status** open — **a minor, decided: 0.17** (taken out of 0.16 after review round 2, the pm, 2026-12-30; design first; its design is [`PROPOSAL_0_17.md`](proposals/PROPOSAL_0_17.md), whose § 4, a verdict per ALT, is parked as RM812; its acceptance test is `enricher/tests/test_mirror_matrix.py`; round 2's Classes 1, 3 and 4 are its evidence) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
 
 **What is wrong.** At rs746071566 ClinVar and ClinVar-GKM both hold `13:48037782 AGGAGTC>A` and `A>AGGAGTC`, so the
 witnesses place both events. Ensembl's insertion locus is `A>AGGAGTC,AGGAGTCGGAGTC`, and its second ALT is witnessed
@@ -3752,10 +3752,8 @@ that a refusal still present after re-deriving means the ALT was not judged the 
 the ALT or the coordinate is what to correct. Words only, asserted before and after `--rederive`
 for three wrong ALTs, and following the advice compiles.
 
-**Residuals** to file: make the ClinPGx oversized-field test independent of the CSV
-limit set by an earlier snapshot build. Fix the RM789 index link to the rendered
-worksheet heading. Point the archived RM84 suggestion at its entry in ROADMAP_0_16.
-Point the archived RM16 suggestion at its entry in ROADMAP.
+**Residuals**: RM813 (the ClinPGx oversized-field test depends on the CSV field limit an earlier
+test left behind) and RM814 (three document links at headings that moved).
 
 ## RM809 — a quote replaced by another keeps the old one's verdict, so a passage that is not in the paper is reported as found
 
@@ -3880,6 +3878,47 @@ tables on this machine (this repository's `data/`, just-module-creator, just-dna
 - **It runs on every table that carries two of the columns**, by a walk over the models, never a list.
 
 **Residual:** the 41 reversals it cannot see are rows with one such column only. No offline check can judge those.
+
+## RM812 — at a mirrored site with a further unwitnessed ALT, the insertion reads `unplaced` though both stated events are witnessed
+
+**Severity** low · **Status** open — **a minor, parked** (a residual of RM674, `docs/proposals/PROPOSAL_0_17.md` § 4; the pm, 2027-01-01: its own item, unparks when a real module states only the shared alleles at such a site) · **Owner** enricher (`placement.compare_placements`) · *related* RM674, RM449, RM533
+
+**What is wrong.** At rs746071566 the witnesses hold `A>M` and `M>A`, and Ensembl's insertion locus is `A>M,L` with `L`
+witnessed by nothing, so the insertion's verdict is `unplaced` and a module stating only `A` and `M` is filled on the
+deletion alone, where RM449's rule for two witnessed events would fill both and warn. This is what RM674 asked for as
+filed; RM674's decided design (the proposal's § 2) does not include it.
+
+**Why it is parked.** A trial reading the insertion's verdict over the stated alleles alone fills each row on both
+events with the 30 pairs and 12 triples still passing, but it needs a derived column carrying which ALTs were
+witnessed, and it changes what 6,565 real sites compile to, from one row to two opposite ones. No module in hand has
+such a site and nobody has reported one.
+
+**Gate.** A real module that states only the shared alleles at a site with a further, unwitnessed ALT. It can be met
+without shipping this: such a module shows itself by `rsid_genotype_reads_as_two_events`.
+
+## RM813 — the ClinPGx oversized-field test depends on the process-wide CSV field limit an earlier test left behind
+
+**Severity** low · **Status** open — **a patch, proposed** (a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** enricher tests · *related* RM808
+
+**What is wrong.** RM808's second build saw one ClinPGx test about an oversized CSV field fail once in a parallel run of
+the reference-example tests and pass in all ten tests of its file run serially. `csv.field_size_limit` is
+process-wide, so a test that builds a snapshot first and raises the limit changes what a later test in the same
+worker observes. Which test fails depends on how xdist distributes the files.
+
+**Repair.** The test sets the limit it asserts against (and restores it) through a fixture, so its outcome does not
+depend on the worker's history. Reproduce it first by running the snapshot-building test and this one in one process
+in that order.
+
+## RM814 — three document links point at headings that moved: RM789's worksheet, and the archived suggestions naming RM84 and RM16
+
+**Severity** low · **Status** open — **a patch, proposed** (a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** docs · *related* RM808, RM789, RM84, RM16
+
+**What is wrong.** The strict documentation build reports three unresolved anchors, as notices rather than failures:
+the RM789 index row links a worksheet heading by a slug the rendered heading does not have, and two archived consumer
+suggestions link RM84 and RM16 at entries that now live in `ROADMAP_0_16.md` and `ROADMAP.md`.
+
+**Repair.** Point each link at the heading as rendered, and find out why `schema/tests/test_doc_links.py` does not
+catch them (an anchor the link test cannot see is the finding, if so).
 
 # Not format scope
 
