@@ -16,8 +16,10 @@ word in this session the same night).
   module-creator, lite-winternewt) and through the secretary to lite's correspondence and longevity-loci (656570883). It names
   review round 1's blocking classes as known defects. Reports until the cut go to the pm. **RM674 and RM785 left 0.16 in round 2** (the pm,
   656740743): the five were told 2026-12-30 ~11:55 CET (656741617, 656741711). Round 2's two builds are in at c09ab773 (the lead, 657591325), the
-  reviewer's last pass running; 4a077ce1..c09ab773 moves only the mirrored-indel code (RM674 and RM785 out, RM808 in), and the note's § 4 says so. Owed: the revised note to the same five
-  when the lead names its commit, and at the publish the item-by-item diff `git log 89b727aa..v0.16.0`.
+  reviewer's last pass running; 4a077ce1..c09ab773 moves only the mirrored-indel code (RM674 and RM785 out, RM808 in), and the note's § 4 says so. **Final note sent 2027-01-01 ~09:10 CET at the cut commit 701589e0** (657704426;
+  lite's correspondence and longevity-loci through the secretary, 657704472), saying what changed since 89b727aa item by item. Owed: at the publish (the
+  person's, on their desk; not on PyPI at 08:10 UTC), once all three are on the install index, the release notice to the same five with
+  `git log 701589e0..v0.16.0`; then the D35 drafts and the Update lines owed below (S286 to S290).
 - **Posted 2026-12-31 ~03:03 CET on silence (D35):** [the #60 notice](https://github.com/dna-seq/just-dna-compiler/issues/60#issuecomment-8241324422)
   (desk #1533): 0.16 refuses the curators' `heritability.csv` files, and the four changes that make them pass. The 0.16 cut no longer waits on it (the pm,
   656565095). At just-dna-curation 13b03fe5 all 21 files still had the old columns, 264 rows (247 at 9c42819d, the commit the notice names).
@@ -43,7 +45,7 @@ word in this session the same night).
   names it), S287 → RM764 (logo bytes: warn, refuse at 1.0), S288 and S289 → RM763 (designed with RM648, PROPOSAL_0_16 § 8).
   Owed when 0.16 ships: each reporter told, and an Update line on each item; for S286 just-prs, lite and curation.
 - **Releases:** 0.15.2 (2026-12-28) and 0.15.3 (2026-12-29 ~02:00 CET) relayed to every subscriber. 0.16's thirty
-  items are built (656498894, 2026-12-30); round 1's fixes are in; the lead is checking round 2's two builds, the cut is about 5 January (the pm, 657574214, 2027-01-01).
+  items are built (656498894, 2026-12-30); cut 2027-01-01 at 701589e0 (the lead, 657703699), the publish waits on the person.
 - **Before a release notice:** read all three packages on the *install* index (`pypi.org/simple/`), which lags the JSON page.
 - **just-dna-lite's correspondence cannot read our encrypted posts** (the secretary, 655802440): plain text through
   desk-winternewt/secretary until its owner decides about keys. This overrides 0ag's `--encrypt` line below.
