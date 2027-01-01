@@ -2060,6 +2060,15 @@ lacks the rsID-with-coordinate, start-only and two-REFs-with-a-witness shapes. T
 other one, so 0.15.3's rules decide; a row with a `start` and no `ref` votes. One sixth pass; if its review breaks it, the
 piece leaves for 0.19. It does not hold the 0.17 cut.
 
+**The sixth pass stopped at its own gate (the lead, 2027-01-01).** Built from PROPOSAL_0_17 § 7 on `build/017-mirror`
+(`4a008052`, not for merge). Every case of the fifth pass's review passes, with a seeded generated run and the
+comparison with v0.15.3 in the suite: 200 tests pass and one fails, kept in the suite as found. For `rs746071566`,
+`A/A`, with recorded loci `A>AGG` unplaced, `AG>AGG` with no verdict and `AGG>AG` `same_event`, v0.15.3 fills the
+deletion; the pass excludes the deletion and fills both insertions, and `AG>AGG` does not carry `A`. § 7's settle
+leaves both candidates eligible, so choosing one needs a rule § 7 does not state. By the pm's limit (one sixth
+pass) the piece leaves 0.17; the builder's report is `data/interim/mirror-review-0.17/SIXTH_PASS_REPORT.md` in the
+lead's clone.
+
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
 **Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in a later even minor, read again at 0.18's scoping, only by wrapping sources others publish (D38); it left 0.16 on 2026-12-30 by its stated default** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
