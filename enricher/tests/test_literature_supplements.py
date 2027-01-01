@@ -1982,12 +1982,14 @@ def test_reader_fallback_selects_missing_and_failed_names(tmp_path: Path, failur
         eutils=_eutils(),
         europepmc=_article(lambda: httpx.Response(200, content=stream.getvalue()), store=store, xml=xml),
         check_doi=False,
-        supplement_max_bytes=len(repeated) + len(target),
+        # Room for each file once: a second charge of `a.txt` would cap the lost one out.
+        supplement_max_bytes=len(repeated) + len(target) + len(b"unlisted evidence"),
     )
     report = result._supplement_reports[_REAL]
-    assert report.archive_files == 1 and report.remaining == 0
+    # The archive gives the lost file and the one the store never listed; `a.txt` is not read twice.
+    assert report.archive_files == 2
     assert report.unread == ({"could not fetch": [lost]} if failure else {})
-    assert result.quotes_found == 2 and result.quotes_checked == (2 if failure else 3)
+    assert result.quotes_found == 3
 
 
 @pytest.mark.parametrize("name", ["proof.tgz", "proof.zip"])

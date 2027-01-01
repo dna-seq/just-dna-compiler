@@ -52,7 +52,7 @@ recheck earlier pins. Workbook comments, drawings with text, images, charts, emb
 files and PDF attachments now leave misses unchecked. Hits in readable text still count.
 The reader checks Office XML without building a tree and opens only stored or deflated
 ZIP members. After a complete PMC store listing with supplements, the Europe PMC ZIP
-supplies only missing or failed names. Coverage shortens escaped archive labels to at
+supplies every file but those already read from the store. Coverage shortens escaped archive labels to at
 most 160 characters. The stored counters and download limits keep their meanings.
 
 **Literature pins (RM809, RM810).** A module whose `literature.csv` predates 0.17 compiles with

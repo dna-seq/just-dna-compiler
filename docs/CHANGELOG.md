@@ -48,8 +48,9 @@ The literature pass displays at most 160 characters per escaped archive label. A
 
 ## 2027-01-01 — RM803: the Europe PMC fallback skips supplements already searched (a minor, for 0.17)
 
-After a complete PMC store listing with supplements, the pass opens only missing or failed
-names from the delivery ZIP. This leaves the remaining bytes and file slots for those files.
+After a complete PMC store listing with supplements, the pass no longer opens the files
+it already read from the store when it falls back to the delivery ZIP. This leaves the remaining bytes and file
+slots for the missing and failed ones, and for any file the store did not list.
 A hit can still settle a quote when a versioned object failed to download.
 
 ## 2027-01-01 — RM802: checking supplement XML no longer builds an element tree (a minor, for 0.17)

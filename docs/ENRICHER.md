@@ -6383,9 +6383,9 @@ with `includeInlineImage=false`, as does a listing with no supplements. The comp
 archive can settle a miss when it covers the article's links. If a later listing page
 fails, the pass still searches known versions and the archive for hits, leaving misses
 open. A missing JATS link or a failed object request also prompts an archive lookup.
-Since 0.17 (RM803), when the listing finished and supplied supplements, only ZIP entries
-whose basename matches a missing link or a failed request enter the search. Skipped entries
-cost no unpacked bytes or file slots. The ZIP itself must still fit the remaining download
+Since 0.17 (RM803), when the listing finished and supplied supplements, ZIP entries whose
+basename the store already gave are left out of the search, unless that request failed. Skipped
+entries cost no unpacked bytes or file slots. An entry the store never listed is still read. The ZIP itself must still fit the remaining download
 allowance. An unread versioned object still prevents settling a miss even if the ZIP has
 a file by the same name. A zero-byte
 file is `empty at the source`. Only transport errors, 5xx and 429 are retried. The listing

@@ -2429,14 +2429,14 @@ class _SupplementReport:
             return self._chunks(member.read, size=entry.file_size)
 
     def _zip_members(
-        self, archive: ZipFile, *, parent: str | None, wanted: set[str] | None = None
+        self, archive: ZipFile, *, parent: str | None, covered: set[str] | None = None
     ) -> Iterator[str]:
         # Europe PMC's ZIP delivers the same files as the store. Only the publisher's
         # archive consumes the nesting level. Count a container's files, not the wrapper.
         for entry in archive.infolist():
             label = entry.orig_filename
             name = f"{parent}/{label}" if parent else label
-            if label.endswith("/") or (wanted is not None and Path(entry.filename).name not in wanted):
+            if label.endswith("/") or (covered is not None and Path(entry.filename).name in covered):
                 continue
             regular = stat.S_IFMT(entry.external_attr >> 16) in (0, stat.S_IFREG) and not (
                 entry.external_attr & 0x10
@@ -2616,7 +2616,7 @@ class _SupplementReport:
             return
         # An older injected client may only know the archive. Never open a real transport
         # behind it. The standard client lends the store its injected stream for both legs.
-        wanted = None
+        covered = None
         if isinstance(epmc, EuropePmcClient) and (
             epmc.download_supplement == EuropePmcClient.download_supplement.__get__(epmc)
         ):
@@ -2644,8 +2644,10 @@ class _SupplementReport:
                     self.store_status = "no supplement files" if entries else "absent"
                 elif self.failed_downloads or names:
                     # Only a finished listing tells us which basenames are already covered.
-                    # Select before opening or counting members, never inside a publisher ZIP.
-                    wanted = self.failed_downloads.union(names)
+                    # Leave out what the store gave, before opening or counting members and never
+                    # inside a publisher ZIP. A member the store never listed is still read: a
+                    # file nobody opened cannot settle a quote as absent.
+                    covered = present - self.failed_downloads
                     self.store_status = "incomplete"
                 else:
                     self.store_status = "listed"
@@ -2672,7 +2674,7 @@ class _SupplementReport:
             for name in names:
                 if name not in present:
                     self._skip(name, "missing from archive")
-            yield from self._zip_members(archive, parent=None, wanted=wanted)
+            yield from self._zip_members(archive, parent=None, covered=covered)
 
 
 def _download_reason(exc: FulltextUnavailable) -> str:

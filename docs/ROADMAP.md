@@ -2494,8 +2494,10 @@ bytes and imposes no process-wide memory limit.
 **Proposed.** After a finished listing, read from the ZIP only the names still missing or failed.
 
 **Built (2027-01-01, on the `0.17` branch).** After a finished store listing with supplements,
-the fallback selects missing JATS basenames and failed downloads before counting or opening
-ZIP entries. The full archive remains eligible after an interrupted or empty listing.
+the fallback leaves out the files the store already gave, before counting or opening ZIP
+entries, and reads the rest: the names still missing, the failed downloads, and any member the
+store never listed (the lead, at the read of the build: skipping an unlisted member settled a
+quote present only there as absent). The full archive remains eligible after an interrupted or empty listing.
 A replacement hit does not erase a gap for an unread version. Download limits are unchanged.
 
 **Residuals** none
