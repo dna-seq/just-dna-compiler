@@ -41,6 +41,29 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-01 — RM804: coverage shortens long archive names (a minor, for 0.17)
+
+The literature pass displays at most 160 characters per escaped archive label. A final
+`…` marks a shortened name. The reader still opens the member by its full name.
+
+## 2027-01-01 — RM803: the Europe PMC fallback skips supplements already searched (a minor, for 0.17)
+
+After a complete PMC store listing with supplements, the pass opens only missing or failed
+names from the delivery ZIP. This leaves the remaining bytes and file slots for those files.
+A hit can still settle a quote when a versioned object failed to download.
+
+## 2027-01-01 — RM802: checking supplement XML no longer builds an element tree (a minor, for 0.17)
+
+The pass checks Office XML in chunks and reads Word text as it parses. It opens only stored
+and deflated ZIP members, including inside Office files, so a decoder cannot inflate an
+unbounded bzip2 block on Python releases affected by that behaviour.
+
+## 2027-01-01 — RM800: coverage reports unread workbook parts and PDF attachments (a minor, for 0.17)
+
+Workbook comments, text in drawings, images, charts, embedded files and PDF attachments
+now leave unmatched quotes unchecked. Hits from cells and page text still count. Run
+`literature --rederive` to repeat an earlier search.
+
 ## 2027-01-01 — RM810: title quotes are reported per study row, including offline (a minor, for 0.17)
 
 The literature pass saves the PubMed title even when the full-text request fails.

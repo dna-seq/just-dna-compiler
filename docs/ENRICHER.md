@@ -6382,8 +6382,12 @@ distinguishes all three. Each sends the pass to Europe PMC's `supplementaryFiles
 with `includeInlineImage=false`, as does a listing with no supplements. The complete
 archive can settle a miss when it covers the article's links. If a later listing page
 fails, the pass still searches known versions and the archive for hits, leaving misses
-open. A missing JATS link or a failed object request also prompts an archive lookup. An unread versioned object
-still prevents settling a miss even if the ZIP has a file by the same name. A zero-byte
+open. A missing JATS link or a failed object request also prompts an archive lookup.
+Since 0.17 (RM803), when the listing finished and supplied supplements, only ZIP entries
+whose basename matches a missing link or a failed request enter the search. Skipped entries
+cost no unpacked bytes or file slots. The ZIP itself must still fit the remaining download
+allowance. An unread versioned object still prevents settling a miss even if the ZIP has
+a file by the same name. A zero-byte
 file is `empty at the source`. Only transport errors, 5xx and 429 are retried. The listing
 and each object get separate download deadlines. An injected archive-only implementation
 keeps its existing route.
@@ -6453,6 +6457,8 @@ ZIP inside it also gets one level. An archive inside the publisher archive stays
 under `nested archive`. Each regular member goes to the same document reader separately.
 A quote cannot cross a file boundary. Names such as `tables.tgz/../results.csv` are labels
 only. Control characters are escaped and duplicate names are read in archive order.
+Since 0.17 (RM804), each displayed label takes at most 160 characters after escaping,
+including a final `…` when shortened. Matching and reading use the full name.
 The pass skips tar directories and ZIP names ending in `/` without recording a gap (RM788).
 Links, devices and sparse tar entries remain unread under `not a regular file`.
 
@@ -6466,6 +6472,13 @@ under `file count cap` and `size cap`. If the stream runs out of bytes before la
 headers can be read, only the archive and any known affected file can be named.
 An encrypted, damaged or unsupported ZIP or a damaged tar leaves an `unreadable archive`
 gap. Text already read still counts.
+
+**ZIP methods and XML memory (RM802, 0.17).** The delivery ZIP, publisher ZIPs and
+Office documents accept only stored and deflated members for reading. Other methods
+can expand a block beyond the requested read size on some Python versions. Such a
+member leaves an `unreadable file` gap. The XML check reads chunks without building
+a tree, and the Word reader collects text as it goes. The byte allowance measures
+file content. It does not set a process memory limit for the parsers or extracted text.
 
 Across those archives, PDF workers share 60 seconds of startup and 60 seconds
 of extraction per article, measured on a monotonic clock. Once either runs out, later
@@ -6482,10 +6495,13 @@ and formula views ignore each sheet's declared `<dimension>` (RM789). A range th
 early no longer hides cells, and one that extends to column XFD no longer pads every row
 to that width. Macro-enabled `.xlsm` files remain under `unsupported type`.
 
-**Known issue in 0.16, filed for 0.17.** The pass neither reads nor reports as unread
-workbook cell comments, text boxes, images, charts, embedded files or files attached to
-a PDF. An otherwise complete search records a quote found only there as absent. The 0.17
-work will report these gaps. Among 132 workbooks and 87 PDFs from 50 cited articles,
+**Unread workbook and PDF content (RM800, 0.17).** The pass reports cell comments
+(including threaded comments), drawings containing text such as text boxes, images,
+charts and embedded files under `XLSX content left unread`, with a total and example
+part names. Files attached to a PDF give `PDF attachments left unread`. Neither reader
+searches those parts. A hit in cells or page text still counts. An unmatched quote
+stays unchecked, even if the rest of the search finished. Use `literature --rederive`
+to revisit an earlier complete search. Among 132 workbooks and 87 PDFs from 50 cited articles,
 one workbook had an image and one a chart. None had cell comments, text in drawings
 or a cell lost to the declared range. No PDF had an attachment.
 

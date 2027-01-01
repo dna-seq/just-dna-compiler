@@ -69,9 +69,9 @@ from io import BytesIO, RawIOBase, StringIO
 from multiprocessing.connection import wait as wait_for
 from pathlib import Path
 from time import monotonic
-from typing import Protocol, TypedDict, runtime_checkable
+from typing import IO, Protocol, TypedDict, runtime_checkable
 from urllib.parse import quote
-from zipfile import BadZipFile, ZipFile, ZipInfo
+from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
 import httpx
 from just_dna_compiler.compiler import load_citing_rows, load_csv_rows, table_citations
@@ -1894,15 +1894,15 @@ def _ask_fulltext(
     return None, aggregate_reason(unanswered) if unanswered else "absent"
 
 
-class _NoDtd(ET.TreeBuilder):
+class _NoDtd:
     """Stop at the declaration, before expanding any user-defined entity (including UTF-16)."""
 
     def doctype(self, name: str, pubid: str | None, system: str | None) -> None:
         raise ET.ParseError
 
 
-def _safe_xml(data: bytes) -> ET.Element:
-    return ET.fromstring(data, parser=ET.XMLParser(target=_NoDtd()))
+class _ListingTree(_NoDtd, ET.TreeBuilder):
+    """Only the separately bounded store listing needs an element tree."""
 
 
 class _PmcStoreUnavailable(FulltextUnavailable):
@@ -1919,7 +1919,7 @@ _ARTICLE_EXTENSIONS = frozenset({".pdf", ".txt", ".xml", ".json"})
 
 
 def _store_page(data: bytes, prefix: str) -> tuple[dict[str, int], str | None]:
-    root = _safe_xml(data)
+    root = ET.fromstring(data, parser=ET.XMLParser(target=_ListingTree()))
     if root.tag.rsplit("}", 1)[-1] != "ListBucketResult" or root.findtext("{*}Prefix") != prefix:
         raise _PmcStoreUnavailable
     truncated = root.findtext("{*}IsTruncated")
@@ -2034,8 +2034,26 @@ _PDF_TIMEOUT = 60.0
 def _pdf_text(data: bytes) -> tuple[str, str | None]:
     with PdfReader(BytesIO(data)) as pdf:
         pages = [page.extract_text() for page in pdf.pages]
-    missing = sum(not page.strip() for page in pages)
-    return " ".join(pages), f"no text layer on {missing} of {len(pages)} pages" if missing else None
+        # The attachment list walks the name tree without inflating the files. A
+        # page can also carry a file annotation outside that tree.
+        attached = (
+            next(pdf.attachment_list, None) is not None
+            or "/AF" in pdf.root_object
+            or any(
+                "/AF" in page
+                or any(
+                    annotation.get_object().get("/Subtype") == "/FileAttachment"
+                    for annotation in page.annotations or ()
+                )
+                for page in pdf.pages
+            )
+        )
+    gaps = []
+    if missing := sum(not page.strip() for page in pages):
+        gaps.append(f"no text layer on {missing} of {len(pages)} pages")
+    if attached:
+        gaps.append("PDF attachments left unread")
+    return " ".join(pages), "; ".join(gaps) or None
 
 
 _WORD_NAMESPACES = frozenset(
@@ -2049,39 +2067,150 @@ _OFFICE_FILES = frozenset({".xlsx", ".docx"})
 _READABLE_FILES = _OFFICE_FILES | frozenset({".txt", ".csv", ".tsv", ".pdf"})
 
 
-def _word_text(node: ET.Element, namespace: str, omitted: set[str]) -> Iterator[str]:
-    """Read the final view. A style change can split even a single word across runs."""
-    tag = node.tag.removeprefix(namespace)
-    if tag in {"del", "delText", "moveFrom", "instrText", "delInstrText"}:
-        # Deleted and moved-from text is absent. Fields contribute their displayed results only.
-        return
-    if tag == "t":
-        yield node.text or ""
-        return
-    if tag in {"tab", "br", "cr", "ptab"}:
-        yield " "
-    elif tag == "noBreakHyphen":
-        yield "‑"
-    elif tag in {"altChunk", "object", "sym", "subDoc"}:
-        omitted.add(tag)
-    elif tag.endswith("}AlternateContent"):
+def _open_member(archive: ZipFile, entry: ZipInfo) -> IO[bytes]:
+    # Some supported zipfile versions expand bzip2 blocks without an output
+    # limit even on a short read. Check the method before constructing a decoder.
+    if entry.compress_type not in (ZIP_STORED, ZIP_DEFLATED):
+        raise BadZipFile
+    return archive.open(entry)
+
+
+def _check_part(member: IO[bytes], *, target: _NoDtd) -> None:
+    """Feed XML in chunks so checking an Office part never builds a disposable tree."""
+    parser: ET.XMLParser[None] = ET.XMLParser(target=target)
+    while block := member.read(_CHUNK):
+        parser.feed(block)
+    parser.close()
+
+
+class _DrawingXml(_NoDtd):
+    """DrawingML runs and legacy VML text boxes, excluding anchor coordinates."""
+
+    def __init__(self) -> None:
+        self.inside = 0
+        self.has_text = False
+
+    def start(self, tag: str, attrs: dict[str, str]) -> None:
+        local = tag.rsplit("}", 1)[-1]
+        if local in {"t", "textbox"}:
+            self.inside += 1
+        if local == "textpath" and attrs.get("string", "").strip():
+            self.has_text = True
+
+    def data(self, text: str) -> None:
+        if self.inside and text.strip():
+            self.has_text = True
+
+    def end(self, tag: str) -> None:
+        if tag.rsplit("}", 1)[-1] in {"t", "textbox"}:
+            self.inside -= 1
+
+
+class _WordXml(_NoDtd):
+    """Stream the final view. A style change can split even a single word across runs."""
+
+    def __init__(self, name: str, *, omitted: set[str]) -> None:
+        self.name = name
+        self.omitted = omitted
+        self.text = StringIO()
+        self.namespace = ""
+        self.depth = 0
+        self.skip = 0
+        self.in_text = False
+        self.body = False
+        self.story = False
         # Word commonly stores a modern and a fallback drawing for the very same text box.
-        # Read one representation, preferring the first one that actually carries Word text.
-        for choice in node:
-            if choice.find(f".//{namespace}t") is not None:
-                yield from _word_text(choice, namespace, omitted)
-                return
-        omitted.add("AlternateContent")
-        return
-    elif tag.endswith(("}oMath", "}t", "}textpath")):
-        omitted.add(tag.rsplit("}", 1)[-1])
-        return
-    if tag == "p":
-        yield " "
-    for child in node:
-        yield from _word_text(child, namespace, omitted)
-    if tag == "p":
-        yield " "
+        # Keep the first choice carrying Word text, rolling back text and gaps from empty choices.
+        self.alternates: list[tuple[int, int, int, set[str]]] = []
+        self.runs = 0
+
+    def start(self, tag: str, attrs: dict[str, str]) -> None:
+        self.depth += 1
+        if self.depth == 1:
+            uri, _, local = tag.rpartition("}")
+            self.namespace = uri + "}"
+            word = uri.removeprefix("{") in _WORD_NAMESPACES
+            if self.name == "word/document.xml":
+                if not word or local != "document":
+                    raise ValueError
+            else:
+                self.story = word and local in _WORD_STORIES and self.name.startswith("word/")
+            return
+        local = tag.removeprefix(self.namespace)
+        if self.skip:
+            # Selection depends on the presence of a Word run, even when the
+            # final view excludes it (for example, a tracked deletion).
+            if self.alternates and local == "t":
+                self.runs += 1
+            return
+        if not self.story:
+            if self.name != "word/document.xml":
+                self.in_text = tag.endswith("}t")
+            elif self.depth == 2 and local == "body" and not self.body:
+                self.body = self.story = True
+            return
+        if (
+            self.alternates
+            and self.depth == self.alternates[-1][0] + 1
+            and self.runs > self.alternates[-1][1]
+        ):
+            self.skip = self.depth
+            return
+        if local in {"del", "delText", "moveFrom", "instrText", "delInstrText"}:
+            # Deleted and moved-from text is absent. Fields contribute their displayed results only.
+            self.skip = self.depth
+        elif local == "t":
+            self.in_text = True
+            self.runs += 1
+        elif local in {"p", "tab", "br", "cr", "ptab"}:
+            self.text.write(" ")
+        elif local == "noBreakHyphen":
+            self.text.write("‑")
+        elif local in {"altChunk", "object", "sym", "subDoc"}:
+            self.omitted.add(local)
+        elif local.endswith("}AlternateContent"):
+            self.alternates.append((self.depth, self.runs, self.text.tell(), self.omitted))
+            self.omitted = set()
+        elif local.endswith(("}oMath", "}t", "}textpath")):
+            self.omitted.add(local.rsplit("}", 1)[-1])
+            self.skip = self.depth
+
+    def data(self, text: str) -> None:
+        if self.in_text and not self.skip:
+            if self.story:
+                self.text.write(text)
+            else:
+                self.omitted.add(self.name)
+
+    def end(self, tag: str) -> None:
+        if self.skip:
+            if self.depth == self.skip:
+                self.skip = 0
+        elif self.story:
+            if tag == self.namespace + "p":
+                self.text.write(" ")
+            if self.alternates:
+                depth, runs, position, previous = self.alternates[-1]
+                if self.depth == depth + 1 and self.runs == runs:
+                    self.text.seek(position)
+                    self.text.truncate()
+                    self.omitted.clear()
+                if self.depth == depth:
+                    self.alternates.pop()
+                    if self.runs == runs:
+                        previous.add("AlternateContent")
+                    else:
+                        previous.update(self.omitted)
+                    self.omitted = previous
+            if self.body and self.depth == 2:
+                self.story = False
+        self.in_text = False
+        self.depth -= 1
+
+
+def _office_gap(reason: str, *, omitted: set[str]) -> str:
+    parts = examples(sorted(map(_display_name, omitted)))
+    return f"{reason} ({len(omitted)}): {parts}"
 
 
 def _docx_text(data: bytes) -> tuple[str, str | None]:
@@ -2098,27 +2227,20 @@ def _docx_text(data: bytes) -> tuple[str, str | None]:
                 if name.startswith(("word/media/", "word/embeddings/")) and not name.endswith("/"):
                     omitted.add(name)
                 continue
-            root = _safe_xml(package.read(name))
-            uri, _, tag = root.tag.rpartition("}")
-            ns = uri + "}"
-            word = uri.removeprefix("{") in _WORD_NAMESPACES
-            if name == "word/document.xml":
-                body = root.find(ns + "body")
-                if not word or tag != "document" or body is None:
-                    raise ValueError
-                root = body
-            elif not (word and tag in _WORD_STORIES and name.startswith("word/")):
-                if name.startswith(
-                    ("word/comments.", "word/charts/", "word/diagrams/", "word/embeddings/")
-                ) or any(element.tag.endswith("}t") and element.text for element in root.iter()):
-                    omitted.add(name)
-                continue
-            stories.append("".join(_word_text(root, ns, omitted)))
-    gap = f"DOCX content left unread ({len(omitted)}): {examples(sorted(omitted))}" if omitted else None
+            target = _WordXml(name, omitted=omitted)
+            with _open_member(package, package.getinfo(name)) as member:
+                _check_part(member, target=target)
+            if name == "word/document.xml" and not target.body:
+                raise ValueError
+            if target.body or target.story:
+                stories.append(target.text.getvalue())
+            elif name.startswith(("word/comments.", "word/charts/", "word/diagrams/", "word/embeddings/")):
+                omitted.add(name)
+    gap = _office_gap("DOCX content left unread", omitted=omitted) if omitted else None
     return " ".join(stories), gap
 
 
-def _checked_workbook(data: bytes) -> bytes:
+def _checked_workbook(data: bytes, *, omitted: set[str]) -> bytes:
     """Check every XML part before either workbook view opens the package."""
     # The article allowance has already reserved the expanded size. Store the checked
     # bytes without compression so the two views never inflate a member a second time.
@@ -2128,14 +2250,22 @@ def _checked_workbook(data: bytes) -> bytes:
         if len(set(names)) != len(names):
             raise ValueError
         for name in names:
-            part = package.read(name)
+            with _open_member(package, package.getinfo(name)) as member:
+                part = member.read()
+            if not name.endswith("/") and name.startswith(
+                ("xl/comments", "xl/threadedComments/", "xl/media/", "xl/charts/", "xl/embeddings/")
+            ):
+                omitted.add(name)
             # Relationships can select a sheet by path regardless of its suffix. Check
             # XML under other names too (including byte order marks and UTF-16), while
             # leaving binary parts such as printer settings alone.
             if name.lower().endswith((".xml", ".rels", ".vml")) or part.lstrip(b" \t\r\n\x00").startswith(
                 (b"<", b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff")
             ):
-                _safe_xml(part)
+                target = _DrawingXml() if name.startswith("xl/drawings/") else _NoDtd()
+                _check_part(BytesIO(part), target=target)
+                if isinstance(target, _DrawingXml) and target.has_text:
+                    omitted.add(name)
             stored.writestr(name, part)
     return checked.getvalue()
 
@@ -2148,7 +2278,8 @@ def _supplement_text(
     if suffix == ".docx":
         return _docx_text(data)
     if suffix == ".xlsx":
-        data = _checked_workbook(data)
+        omitted: set[str] = set()
+        data = _checked_workbook(data, omitted=omitted)
         # The value-only view cannot distinguish an uncached formula from an empty cell.
         # Walk the formula view alongside it, without evaluating any workbook expressions.
         cells: list[str] = []
@@ -2167,6 +2298,9 @@ def _supplement_text(
                             cells.append(str(value))
                         elif cell.data_type == "f":
                             gap = "formula without a cached value"
+        if omitted:
+            detail = _office_gap("XLSX content left unread", omitted=omitted)
+            gap = f"{gap}; {detail}" if gap else detail
         return " ".join(cells), gap
     if suffix == ".pdf":
         try:
@@ -2191,7 +2325,16 @@ _CHUNK = 64 * 1024
 
 def _display_name(name: str) -> str:
     """Archive labels are never filesystem paths. Escape controls, including bidi overrides."""
-    return "".join(ch if ch.isprintable() else ascii(ch)[1:-1] for ch in name)
+    # Bound the escaped result and the work to produce it, even for a long tar label.
+    limit = 160
+    label = ""
+    for index, ch in enumerate(name):
+        token = ch if ch.isprintable() else ascii(ch)[1:-1]
+        # Leave room for the ellipsis without splitting a control escape.
+        if len(label) + len(token) > limit - int(index + 1 < len(name)):
+            return label + "…"
+        label += token
+    return label
 
 
 class _TarStream(RawIOBase):
@@ -2246,7 +2389,7 @@ class _SupplementReport:
     pending_preprint_files: bool = False
     store_status: str = ""
     versions: list[str] = field(default_factory=list)
-    store_download_failed: bool = False
+    failed_downloads: set[str] = field(default_factory=set)
     archive_files: int = 0
     pdf_budget: _PdfBudget = field(default_factory=_PdfBudget)
 
@@ -2279,19 +2422,21 @@ class _SupplementReport:
         # container a second time. Reject large members before opening even a single page.
         if entry.file_size > self.remaining:
             raise _OverCap
-        with archive.open(entry) as member:
+        with _open_member(archive, entry) as member:
             # Reserve before inflating. A CRC failure can consume the last chunk without
             # returning it to us, and must not refund that work to another member.
             self.remaining -= entry.file_size
             return self._chunks(member.read, size=entry.file_size)
 
-    def _zip_members(self, archive: ZipFile, *, parent: str | None) -> Iterator[str]:
+    def _zip_members(
+        self, archive: ZipFile, *, parent: str | None, wanted: set[str] | None = None
+    ) -> Iterator[str]:
         # Europe PMC's ZIP delivers the same files as the store. Only the publisher's
         # archive consumes the nesting level. Count a container's files, not the wrapper.
         for entry in archive.infolist():
             label = entry.orig_filename
             name = f"{parent}/{label}" if parent else label
-            if label.endswith("/"):
+            if label.endswith("/") or (wanted is not None and Path(entry.filename).name not in wanted):
                 continue
             regular = stat.S_IFMT(entry.external_attr >> 16) in (0, stat.S_IFREG) and not (
                 entry.external_attr & 0x10
@@ -2363,7 +2508,7 @@ class _SupplementReport:
                 self.remaining -= len(data)
         except FulltextUnavailable as exc:
             if isinstance(exc, (_PmcStoreUnavailable, _OutOfTime)):
-                self.store_download_failed = True
+                self.failed_downloads.add(Path(name).name)
             self._skip(name, _download_reason(exc))
             return
         except Exception:
@@ -2398,7 +2543,7 @@ class _SupplementReport:
             self._skip(name, "unreadable file")
             return
         if gap:
-            self._skip(name, _display_name(gap))
+            self._skip(name, gap)
         if not text.strip():
             if not gap:
                 self._skip(name, "unreadable file")
@@ -2471,6 +2616,7 @@ class _SupplementReport:
             return
         # An older injected client may only know the archive. Never open a real transport
         # behind it. The standard client lends the store its injected stream for both legs.
+        wanted = None
         if isinstance(epmc, EuropePmcClient) and (
             epmc.download_supplement == EuropePmcClient.download_supplement.__get__(epmc)
         ):
@@ -2496,7 +2642,10 @@ class _SupplementReport:
             if not self.store_status:  # The listing finished, including its last page.
                 if not files:
                     self.store_status = "no supplement files" if entries else "absent"
-                elif self.store_download_failed or names:
+                elif self.failed_downloads or names:
+                    # Only a finished listing tells us which basenames are already covered.
+                    # Select before opening or counting members, never inside a publisher ZIP.
+                    wanted = self.failed_downloads.union(names)
                     self.store_status = "incomplete"
                 else:
                     self.store_status = "listed"
@@ -2523,7 +2672,7 @@ class _SupplementReport:
             for name in names:
                 if name not in present:
                     self._skip(name, "missing from archive")
-            yield from self._zip_members(archive, parent=None)
+            yield from self._zip_members(archive, parent=None, wanted=wanted)
 
 
 def _download_reason(exc: FulltextUnavailable) -> str:

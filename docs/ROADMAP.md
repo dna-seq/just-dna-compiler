@@ -2455,6 +2455,13 @@ It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the
 
 **Not a gap, by the pm's ruling.** A PDF page with both text and an image: 52 of the 87 PDFs have one in their first 60 pages, so most searches would stay open over logos and figures. That a table printed as an image is not read is a documented limit.
 
+**Built (2027-01-01, on the `0.17` branch).** Coverage names workbook comments (including
+threaded comments), drawings with text, media, charts, embedded files and PDF attachments
+as unread. Hits still count and misses stay unchecked. The reader does not extract those
+parts or flag images on PDF pages that also have text.
+
+**Residuals** none
+
 ## RM801 — reading an article's supplements has no time budget outside packed PDFs, and each file from PMC's store has its own download clock
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L4 without its wide sheet; placed by the pm, 2026-12-30) · **Owner** enricher (`literature`) · *related* RM767, RM670, RM789 (whose build named this as its residual)
@@ -2471,6 +2478,13 @@ It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the
 
 **Proposed.** A document type check that builds no tree, and one helper that opens an archive's member, used by `_member`, `_docx_text` and `_checked_workbook`. The reviewer proposes that the helper refuse any method but stored and deflate.
 
+**Built (2027-01-01, on the `0.17` branch).** The Office XML check and Word extraction
+stream without an element tree. One opener admits only stored and deflated members in
+delivery and publisher ZIPs and both Office readers. The allowance still measures file
+bytes and imposes no process-wide memory limit.
+
+**Residuals** none
+
 ## RM803 — falling back to Europe PMC searches and charges the files already read from PMC's store a second time
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L7; placed by the pm, 2026-12-30) · **Owner** enricher (`literature`) · *related* RM767
@@ -2479,6 +2493,13 @@ It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the
 
 **Proposed.** After a finished listing, read from the ZIP only the names still missing or failed.
 
+**Built (2027-01-01, on the `0.17` branch).** After a finished store listing with supplements,
+the fallback selects missing JATS basenames and failed downloads before counting or opening
+ZIP entries. The full archive remains eligible after an interrupted or empty listing.
+A replacement hit does not erase a gap for an unread version. Download limits are unchanged.
+
+**Residuals** none
+
 ## RM804 — an archive member's name is printed whole in the coverage sentence, whatever its length
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L8; placed by the pm, 2026-12-30) · **Owner** enricher (`literature._display_name`) · *related* RM767, RM774
@@ -2486,6 +2507,12 @@ It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the
 **What happens.** Run by the reviewer: a 5,023-byte `.tgz` holding one file with a 5 MB name gave a coverage sentence of 5,000,348 characters, which the pass logs. It is new in 0.16.
 
 **Proposed.** `_display_name` shortens a long name.
+
+**Built (2027-01-01, on the `0.17` branch).** The reader caps an escaped label at 160
+characters including a final ellipsis when shortened. It keeps the whole name for
+matching, type detection and reading. The cap applies per name, not to the whole report.
+
+**Residuals** none
 
 ## RM805 — `heritability.csv` cannot say whether its range is a confidence interval or a spread across studies
 

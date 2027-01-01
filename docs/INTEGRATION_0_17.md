@@ -47,6 +47,14 @@ The enricher exposes the counts as `LiteratureResult.title_comparison`.
 
 ### Behaviour changes
 
+**Supplement searches (RM800, RM802, RM803, RM804).** Run `literature --rederive` to
+recheck earlier pins. Workbook comments, drawings with text, images, charts, embedded
+files and PDF attachments now leave misses unchecked. Hits in readable text still count.
+The reader checks Office XML without building a tree and opens only stored or deflated
+ZIP members. After a complete PMC store listing with supplements, the Europe PMC ZIP
+supplies only missing or failed names. Coverage shortens escaped archive labels to at
+most 160 characters. The stored counters and download limits keep their meanings.
+
 **Literature pins (RM809, RM810).** A module whose `literature.csv` predates 0.17 compiles with
 `quote_counter_stale` (digest missing) and `quote_is_title` ("title unknown") until the literature
 pass has run online once. Nothing else about it changes. Run with full text enabled to check
@@ -89,4 +97,4 @@ None yet.
 
 ## 3. Known issues
 
-INTEGRATION_0_16 § 3's items placed in 0.17 (RM674, RM800) stand until they merge.
+INTEGRATION_0_16 § 3's RM674 stands until it merges.

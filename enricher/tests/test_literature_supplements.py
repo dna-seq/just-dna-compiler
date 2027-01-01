@@ -1,16 +1,18 @@
 """RM496. Recorded article responses with in-memory files at Europe PMC's supplement route."""
 
+import base64
 import gzip
 import logging
 import multiprocessing
 import re
 import stat
 import tarfile
+import tracemalloc
 from collections.abc import Callable, Iterator
 from functools import partial
 from io import BytesIO
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZIP_LZMA, ZipFile, ZipInfo
 
 import httpx
 import pytest
@@ -1480,7 +1482,7 @@ def test_store_object_time_limit_asks_archive(tmp_path: Path, monkeypatch: pytes
         _study(tmp_path, "archive answer", "missing"),
         eutils=_eutils(),
         europepmc=_article(
-            lambda: httpx.Response(200, content=_zip({"a.txt": b"archive answer"})), store=store
+            lambda: httpx.Response(200, content=_zip({"slow.txt": b"archive answer"})), store=store
         ),
         check_doi=False,
     )
@@ -1790,3 +1792,244 @@ def test_packed_zip_budget_names_every_known_file() -> None:
     report = literature._SupplementReport(remaining=len(data))
     assert not list(report._read("proof.zip", lambda: data))
     assert report.unread == {"size cap": [f"proof.zip/{key}" for key in files]}
+
+
+class _Pixel(openpyxl.drawing.image.Image):
+    """Supply a 1x1 PNG directly to the workbook writer without requiring Pillow."""
+
+    def __init__(self) -> None:
+        self.width = self.height = 1
+        self.format = "png"
+
+    def _data(self) -> bytes:
+        return base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        )
+
+
+def _illustrated_book(kind: str) -> bytes:
+    stream = BytesIO()
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet["A1"] = "visible evidence"
+    if kind == "comment":
+        sheet["A1"].comment = openpyxl.comments.Comment("hidden evidence", "author")
+    elif kind == "chart":
+        chart = openpyxl.chart.BarChart()
+        chart.title = "hidden evidence"
+        sheet.add_chart(chart, "C2")
+    elif kind == "image":
+        sheet.add_image(_Pixel(), "C2")
+    book.save(stream)
+    return stream.getvalue()
+
+
+def _attached_pdf() -> bytes:
+    writer = pypdf.PdfWriter()
+    writer.add_page(pypdf.PdfReader(BytesIO(_pdf("visible evidence"))).pages[0])
+    writer.add_attachment("notes.txt", b"hidden evidence")
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("suffix", sorted(literature._READABLE_FILES))
+def test_reader_gaps_by_file_type(tmp_path: Path, suffix: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    name = "table" + suffix
+    if suffix == ".xlsx":
+        data = _illustrated_book("comment")
+        reason = "XLSX content left unread (1): xl/comments/comment1.xml"
+    elif suffix == ".pdf":
+        monkeypatch.setattr(literature, "multiprocessing", multiprocessing.get_context("spawn"))
+        data = _attached_pdf()
+        reason = "PDF attachments left unread"
+    elif suffix == ".docx":
+        parts = _word_files()
+        parts["word/comments.xml"] = _word_part("comments", _paragraph("hidden evidence"))
+        data = _zip(parts)
+        reason = "DOCX content left unread (1): word/comments.xml"
+    else:
+        # Plain text and delimited files have no separate parts. A bad encoding
+        # withholds the whole file, while its readable neighbour still counts.
+        data = b"\xffhidden evidence"
+        reason = "unreadable file"
+    files = {name: data, "other.txt": b"other evidence"}
+    hit = {".xlsx": "visible evidence", ".pdf": "visible evidence", ".docx": "boxed phrase"}.get(
+        suffix, "other evidence"
+    )
+    result = enrich_literature(
+        _study(tmp_path, hit, "hidden evidence"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=_zip(files))),
+        check_doi=False,
+    )
+    assert result.unread_supplements == {_REAL: {reason: [name]}}
+    assert reason in result.coverage and result.rows[0].quote_source == "fulltext"
+    assert result.quotes_found == result.quotes_checked == result.quotes_unchecked == 1
+
+
+@pytest.mark.parametrize("kind,part", [("image", "xl/media/image1.png"), ("chart", "xl/charts/chart1.xml")])
+def test_reader_illustrations(kind: str, part: str) -> None:
+    text, gap = literature._supplement_text("book.xlsx", _illustrated_book(kind))
+    assert text == "visible evidence"
+    assert gap == f"XLSX content left unread (1): {part}"
+
+
+@pytest.mark.parametrize(
+    "part,content",
+    [
+        ("xl/comments1.xml", b"<comments>hidden evidence</comments>"),
+        ("xl/threadedComments/threadedComment1.xml", b"<ThreadedComments>hidden evidence</ThreadedComments>"),
+        ("xl/embeddings/notes.bin", b"hidden evidence"),
+        (
+            "xl/drawings/drawing1.xml",
+            b'<a:txBody xmlns:a="urn:drawing"><a:t>hidden evidence</a:t></a:txBody>',
+        ),
+        ("xl/drawings/text.vml", b"<xml><textbox><div>hidden evidence</div></textbox></xml>"),
+    ],
+)
+def test_reader_workbook_parts_with_formula(part: str, content: bytes) -> None:
+    with ZipFile(BytesIO(_xlsx("=1+2"))) as book:
+        files = {name: book.read(name) for name in book.namelist()}
+    files[part] = content
+    text, gap = literature._supplement_text("book.xlsx", _zip(files))
+    assert not text
+    assert gap == f"formula without a cached value; XLSX content left unread (1): {part}"
+
+
+@pytest.mark.parametrize("suffix", [".xlsx", ".docx"])
+def test_reader_xml_peak(suffix: str) -> None:
+    # Many tiny empty elements cost much more as a tree than as bytes.
+    if suffix == ".xlsx":
+        with ZipFile(BytesIO(_xlsx("visible evidence"))) as book:
+            files = {name: book.read(name) for name in book.namelist()}
+        files["xl/unused.xml"] = b"<root>" + b"<p/>" * 100_000 + b"</root>"
+    else:
+        files = {
+            "word/document.xml": _word_part(
+                "document", "<w:body>" + "<w:p/>" * 100_000 + _paragraph("visible evidence") + "</w:body>"
+            )
+        }
+    data = _zip(files)
+    tracemalloc.start()
+    try:
+        text, gap = literature._supplement_text("proof" + suffix, data)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert text.strip() == "visible evidence" and gap is None
+    expanded = sum(map(len, files.values()))
+    assert peak < 8 * expanded
+
+
+@pytest.mark.parametrize("method", [ZIP_BZIP2, ZIP_LZMA])
+@pytest.mark.parametrize("route", ["delivery", "publisher", "xlsx", "docx"])
+def test_reader_zip_methods(tmp_path: Path, method: int, route: str) -> None:
+    files = {"notes.txt": b"hidden evidence"}
+    if route == "xlsx":
+        with ZipFile(BytesIO(_xlsx("hidden evidence"))) as book:
+            files = {name: book.read(name) for name in book.namelist()}
+    elif route == "docx":
+        files = {
+            "word/document.xml": _word_part("document", f"<w:body>{_paragraph('hidden evidence')}</w:body>")
+        }
+    stream = BytesIO()
+    with ZipFile(stream, "w", compression=method) as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    data = stream.getvalue()
+    if route != "delivery":
+        data = _zip({"proof." + ("zip" if route == "publisher" else route): data})
+    result = enrich_literature(
+        _study(tmp_path, "hidden evidence"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=data)),
+        check_doi=False,
+    )
+    assert "unreadable file" in result.coverage
+    assert result.quotes_checked == result.quotes_found == 0
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_reader_fallback_selects_missing_and_failed_names(tmp_path: Path, failure: bool) -> None:
+    known = f"{_PMC}.1/a.txt"
+    lost = f"{_PMC}.2/lost.txt"
+    repeated = b"store evidence " * 200
+    target = b"archive evidence " * 100
+    files = {known: repeated}
+    if failure:
+        files[lost] = target
+
+    def store(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/":
+            return _listing(files)
+        return (
+            httpx.Response(404) if request.url.path == "/" + lost else httpx.Response(200, content=repeated)
+        )
+
+    xml = _FULLTEXT_XML.replace(
+        "</article>",
+        '<supplementary-material xmlns:xlink="http://www.w3.org/1999/xlink">'
+        '<media xlink:href="lost.txt"/></supplementary-material></article>',
+    )
+    stream = BytesIO()
+    with ZipFile(stream, "w", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("a.txt", repeated)
+        archive.writestr("unlisted.txt", b"unlisted evidence")
+        archive.writestr("folder/lost.txt", target)
+    result = enrich_literature(
+        _study(tmp_path, "store evidence", "archive evidence", "unlisted evidence"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=stream.getvalue()), store=store, xml=xml),
+        check_doi=False,
+        supplement_max_bytes=len(repeated) + len(target),
+    )
+    report = result._supplement_reports[_REAL]
+    assert report.archive_files == 1 and report.remaining == 0
+    assert report.unread == ({"could not fetch": [lost]} if failure else {})
+    assert result.quotes_found == 2 and result.quotes_checked == (2 if failure else 3)
+
+
+@pytest.mark.parametrize("name", ["proof.tgz", "proof.zip"])
+def test_reader_caps_escaped_labels(tmp_path: Path, name: str) -> None:
+    label = "abc\n" + "z" * 5000 + ".bin"
+    files = {name: _pack(name, {label: b"unsupported"})}
+    result = enrich_literature(
+        _study(tmp_path, "missing evidence"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=_zip(files))),
+        check_doi=False,
+    )
+    shown = (name + r"/abc\n" + "z" * 5000)[:159] + "…"
+    assert result.unread_supplements == {_REAL: {"unsupported type": [shown]}}
+    assert f"unsupported type (1): {shown}" in result.coverage
+
+
+def test_reader_preserves_word_alternate_selection() -> None:
+    # The first choice has layout and an object, but no Word text. Neither
+    # that gap nor the paragraph break may leak into the selected spelling.
+    content = (
+        '<w:body xmlns:mc="urn:compatibility"><w:p><w:r><w:t>evid</w:t></w:r>'
+        "<mc:AlternateContent><mc:Choice><w:p><w:object/></w:p></mc:Choice>"
+        "<mc:Choice><w:r><w:t>ence</w:t></w:r></mc:Choice>"
+        "<mc:Fallback><w:r><w:t>duplicate</w:t></w:r></mc:Fallback></mc:AlternateContent></w:p></w:body>"
+    )
+    data = _zip({"word/document.xml": _word_part("document", content)})
+    text, gap = literature._supplement_text("notes.docx", data)
+    assert text.strip() == "evidence" and gap is None
+
+
+def test_reader_attachment_and_scan_both_reported() -> None:
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(width=500, height=500)
+    attachment = writer.add_attachment("notes.txt", b"hidden evidence")
+    # An annotation need not also occur in the document's name tree.
+    del writer.root_object["/Names"]
+    annotation = writer.add_annotation(0, {"/Subtype": "/FileAttachment", "/Rect": [0, 0, 10, 10]})
+    annotation[pdf_objects.NameObject("/FS")] = attachment.pdf_object
+    out = BytesIO()
+    writer.write(out)
+    assert literature._pdf_text(out.getvalue()) == (
+        "",
+        "no text layer on 1 of 1 pages; PDF attachments left unread",
+    )
