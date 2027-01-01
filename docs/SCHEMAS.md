@@ -3223,8 +3223,7 @@ are compiler-filled `pl.List(RESOLUTION_LOCUS_DTYPE)` in `locus_index` order. Ne
   settle, an offline run; `unplaced` — some ALT has no placement by the witness, which may hold the
   others, so the row has one witness only). A multi-allelic row whose witness holds only the allele a
   module is about reads `unplaced` (RM493: HFE's `rs1800562` at G>A,T, ClinVar G>A only); the per-ALT
-  answer cannot be recovered from that grouped row. Since 0.16 the enricher writes separate
-  rows for the ALTs of a checked multi-ALT locus containing a mirrored indel (RM674). `ensembl` is Ensembl
+  answer is formed and then discarded, so no reader can recover it from the row. `ensembl` is Ensembl
   REST, the snapshot's own authority: its `same_event` is self-consistent rather than independent, and
   the row still has one independent witness only. Both empty means nobody was asked: none was loaded,
   the row's own link is ClinVar's, or REST could not be reached. Two columns, not

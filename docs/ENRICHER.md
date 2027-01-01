@@ -1922,28 +1922,6 @@ are identical, when both are substitutions with the same trimmed spelling, when 
 **undecided** and counted, which is what a run without reference bases gets for an indel respelling. ClinVar-GKM's own
 ids are VRS 2.1.1 and ours 2.0, so its VCF spelling is minted here rather than its id compared.
 
-Since 0.16 (RM674), when an insertion and deletion exchange REF and ALT at one position,
-`compare_placements` splits each checked multi-ALT locus containing that exchange before
-assigning verdicts. Call `PlacementCheck.pieces(rsid, locus)` and pass each returned piece to
-`PlacementCheck.keeps` and `PlacementCheck.row_columns`. The original locus still answers for the
-whole group. With no witness asked, or away from a mirror, the tuple contains the original locus.
-The complete set of alleles still accounts for each witness's evidence before the split.
-
-Enrichment checks whether the **whole source locus** hosts the genotype before choosing
-pieces (RM785). `PlacementCheck.pieces_for_calls(rsid, locus, constraints=...)`
-returns the pieces named by individual calls, including the whole group when a call
-spans pieces. An unsplit locus stays whole. For a split with no exact ALT selection,
-`None` asks the caller to check hosting on each piece. A call naming ALTs in
-different pieces keeps the original locus with its group verdict, subject to the same
-dispute check. At rs746071566, if ClinVar witnesses only the shorter insertion and its
-reverse, `AGGAGTC/AGGAGTCGGAGTC` keeps `A>AGGAGTC,AGGAGTCGGAGTC` as `unplaced`.
-The witness confirms only one of the two ALTs. Separate `variants.csv` rows sharing the
-key can each select a piece of that locus. When the same key also has a spanning
-call, the table keeps those pieces alongside the group. Each retains its own verdict.
-Only at a mirrored position can another variant row's fill turn a hosting refusal
-into a warning under `strict`. At an ordinary position, even under the same rsID,
-enrichment still selects loci using the first row's genotype.
-
 - **A disagreement withholds the locus.** The locus holding the disputed allele is not written; a locus
   of the same rsID nobody disputes still is. When every locus is withheld, an rsID-only subject stays
   unresolved (so `strict` refuses, and its sentence names the disagreement rather than asking for a
@@ -8761,10 +8739,10 @@ If Ensembl also lists the reverse change at the same position, `draft-clinpgx` u
 the same placement check as offline `enrich` (RM536). Select local snapshots with
 `--clinvar-cache PATH` and `--clinvar-gkm-cache PATH`, or pass `clinvar_cache` and
 `clinvar_gkm_cache` to `draft_pharm_variants`. Omitted paths use the usual cache lookup.
-The drafter keeps carriers only when the deletion is `same_event` and the swapped insertion
-is not. At rs746071566 both witnesses hold `AGGAGTC>A` and `A>AGGAGTC`. Both read
-`same_event`, so the drafter refuses the carriers. The longer insertion `A>AGGAGTCGGAGTC`
-alone reads `unplaced`. A shift needing reference sequence stays `undecided`
+The drafter keeps carrier rows only when the deletion's locus is `same_event` and the
+mirrored insertion's locus is not. Every ALT counts. At rs746071566 both witnesses
+hold the deletion and its mirror, but neither holds the second insertion ALT, so the
+insertion locus is `unplaced`. A shift needing reference sequence stays `undecided`
 in the drafter. The warning names the verdict and witnesses, distinguishes agreement
 on both loci and gives the cache options when no witness could be asked.
 Witnesses supply no cell in `pharm_variants.csv`. Only `enrich` credits them, at the
@@ -8773,9 +8751,9 @@ Witnesses supply no cell in `pharm_variants.csv`. Only `enrich` credits them, at
 On `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, 114 candidate
 carrier rows at 27 rsIDs have a matching deletion. Without witnesses the drafter adds
 52 carrier rows at 14 rsIDs. With `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`,
-three of the 13 mirrored sites pass, nine have an `unplaced` deletion and one has both
-events witnessed. That brings the total to 76 carrier rows at 17 rsIDs. The 32 skipped
-annotations would yield 38 rows because one annotation can name several drugs.
+four of the 13 mirrored sites pass and nine have an `unplaced` deletion locus.
+That brings the total to 82 carrier rows at 18 rsIDs. The warning counts 28 skipped
+annotations, which would yield 32 rows because one annotation can name several drugs.
 Re-drafting changes `content_signature` when it appends rows.
 
 At CFTR F508del (`rs113993960`), ClinPGx's `CTT` rotates to `TCT` in `7:117559590 ATCT>A`.

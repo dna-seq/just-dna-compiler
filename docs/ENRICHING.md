@@ -156,11 +156,6 @@ unresolved. `resolution.csv`'s `placement_witness` and `placement_verdict` recor
 what they said. ClinVar-GKM is read from `--clinvar-gkm-cache`, `$JUST_DNA_CLINVAR_GKM_CACHE` or the lane under the cache
 base, and never downloaded by `enrich`.
 
-From 0.16 a checked insertion and its reverse deletion get separate verdicts even when
-one shares a row with another ALT. Run `enrich --rederive` to revisit earlier placements.
-At rs746071566 both events are witnessed. Review any previously drafted ClinPGx carriers
-and state the intended coordinate and REF if the call is ambiguous.
-
 ### After the 0.8 snapshot switch
 
 0.8 moved the Ensembl lane to a new snapshot, and a table you already have keeps the old answers until

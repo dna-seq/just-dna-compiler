@@ -68,7 +68,6 @@ from pathlib import Path
 
 from just_dna_compiler.compiler import load_overlay
 from just_dna_compiler.resolution import LocusSpelling
-from just_dna_format.alleles import is_unobservable_allele, split_genotype
 from just_dna_format.keys import key_allele, key_compared, key_int
 from just_dna_format.overrides import overlay_key
 
@@ -221,50 +220,6 @@ class PlacementCheck:
     not_checked: str | None = None
     _loci_of: dict[str, list[LocusSpelling]] = field(default_factory=dict, repr=False)
 
-    _splits: dict[tuple[str, LocusSpelling], tuple[ResolvedLocus, ...]] = field(
-        default_factory=dict, repr=False
-    )
-
-    def pieces(self, rsid: str, locus: ResolvedLocus) -> tuple[ResolvedLocus, ...]:
-        """The loci to pass to keeps and row_columns, one per ALT for a checked multi-ALT mirror."""
-        return self._splits.get((rsid, locus_key(locus)), (locus,))
-
-    def pieces_for_calls(
-        self, rsid: str, locus: ResolvedLocus, *, constraints: Sequence[str | None]
-    ) -> tuple[ResolvedLocus, ...] | None:
-        """Return the pieces named by individual calls and the group for any spanning call.
-
-        An unsplit locus stays whole. None requests loose hosting when no call
-        names an ALT exactly in the source frame (RM785).
-        """
-        pieces = self.pieces(rsid, locus)
-        if len(pieces) == 1:
-            return pieces
-        ref = key_allele("ref", locus.get("ref") or "")
-        alts = [key_allele("alts", p.get("alts") or "") for p in pieces]
-        whole = False
-        named: set[str] = set()
-        for constraint in constraints:
-            if constraint is None:
-                continue
-            called = {
-                key_allele("allele", a) for a in split_genotype(constraint) if not is_unobservable_allele(a)
-            }
-            called.discard(ref)
-            if not called.issubset(alts):
-                continue
-            # As for a left-alignment split (RM270), ALTs in one call need the group
-            # verdict. Separate rows can each name their own piece under the shared key.
-            if len(called) > 1:
-                whole = True
-            else:
-                named.update(called)
-        if not named and not whole:
-            # A reference-only call picks no ALT. A different frame still needs the hosting filter.
-            return None
-        selected = tuple(p for p, alt in zip(pieces, alts, strict=True) if alt in named)
-        return (*selected, locus) if whole else selected
-
     @property
     def contested(self) -> list[str]:
         """The rsIDs with at least one disputed placement, sorted — the record's findings."""
@@ -349,9 +304,6 @@ def compare_placements(
     independently** (dbSNP for a snapshot placement, `_UPSTREAM_OF`): its disagreement withholds like any
     other, and its agreement leaves the rsID in the one-witness count.
 
-    A checked locus containing an allele and a sibling ALT splits when the reverse change
-    is also placed at this position. Read the verdicts on each of `PlacementCheck.pieces`.
-
     **Withheld per locus, judged per allele.** A locus holding a disputed allele is not written; a
     locus of the same rsID nobody disputes still is, so one contested allele does not cost the module
     a placement both authorities agree on. A written row reads `same_event` only when every one of
@@ -362,6 +314,7 @@ def compare_placements(
     scope = asked_about or {}
     for rsid in sorted(placed):
         loci = placed[rsid]
+        check._loci_of[rsid] = [locus_key(locus) for locus in loci]
         authority = authority_of.get(rsid) or ""
         if authority:
             check.placed_by.add(authority)
@@ -377,18 +330,6 @@ def compare_placements(
         # authority `A>AC` and `A>AT`, `A>AC` is a counterpart of `A>AT` by kind and length, and judging
         # it against `A>AT` read "a different allele" as a disagreement, which RM267 decided it is not.
         ours_all = alleles_of(loci)
-        # Keep the complete set for RM448 accounting. Only the verdict and withholding unit
-        # changes: a sibling ALT cannot speak for the allele exchanged with a deletion (RM674).
-        if asked and any("," in (lo.get("alts") or "") for lo in loci):
-            swaps = {Allele(a.chrom, a.start, a.alt, a.ref) for a in ours_all if len(a.ref) != len(a.alt)}
-            for locus in loci:
-                alts = locus.get("alts") or ""
-                if "," in alts and not swaps.isdisjoint(alleles_of([locus])):
-                    check._splits[rsid, locus_key(locus)] = tuple(
-                        {**locus, "alts": alt.strip()} for alt in alts.split(",")
-                    )
-        pieces = [piece for locus in loci for piece in check.pieces(rsid, locus)]
-        check._loci_of[rsid] = [locus_key(piece) for piece in pieces]
         # Every (placed allele, witness counterpart) pair judged once, read twice: to account for the
         # witness's alleles and to judge each placed allele.
         judged: dict[tuple[Allele, Allele], bool | None] = {
@@ -402,7 +343,7 @@ def compare_placements(
             for witness in asked
         }
         per_locus: dict[LocusSpelling, list[bool | None | str]] = {}
-        for locus in pieces:
+        for locus in loci:
             # A second spelling of the same locus must never overwrite a disputed allele.
             verdicts = per_locus.setdefault(locus_key(locus), [])
             for allele in alleles_of([locus]):
@@ -429,12 +370,6 @@ def compare_placements(
                             )
                         )
                 verdicts.append(_allele_verdict(answers))
-        # A caller asking about the unsplit input still gets its conservative whole-row answer.
-        # Do not judge the alleles twice or include this projection in the all-withheld test.
-        for locus in loci:
-            split = check._splits.get((rsid, locus_key(locus)))
-            if split:
-                per_locus[locus_key(locus)] = [v for piece in split for v in per_locus[locus_key(piece)]]
         if witnessed_by:
             check.subjects += 1
             if authority:

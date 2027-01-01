@@ -31,7 +31,7 @@ from just_dna_format.alleles import (
 )
 from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedError, CodedWarning
-from just_dna_format.keys import KeyVariant, key_allele, key_variant
+from just_dna_format.keys import key_allele, key_variant
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
@@ -190,15 +190,8 @@ def _resolve_from_table(
     authored_rows = {(v.variant_key, v.genotype) for v in variants if v.chrom is not None and v.variant_key}
     # A site can host several authored genotypes. Report their final fills together (RM481).
     mirrors: dict[tuple[str, str | None, int | None], dict[str, _MirroredFill]] = {}
-    # RM785: only at a recorded mirror does the severity of a hosting rejection depend on
-    # the key's final fills, including kept undecided readings. A witness is not a
-    # hosting verdict, and an undecided reading discarded at a mirror is not a fill.
-    rejections: dict[KeyVariant, dict[int, list[str]]] = {}
-    emitted: dict[KeyVariant, set[int]] = {}
-    genotypes: dict[KeyVariant, list[str]] = {}
     for v in variants:
-        key = key_variant(v.variant_key or "")
-        rows = resolution.get(key)
+        rows = resolution.get(key_variant(v.variant_key or ""))
         loci = usable_loci(rows, genome_build)
 
         if v.rsid is not None and v.chrom is None:
@@ -222,22 +215,12 @@ def _resolve_from_table(
                 patched.append(v.model_copy(update=_coord_update(loci[0])))
             else:
                 usable, rejected, undecided = _hostable_loci(loci, v.genotype)
-                genotypes.setdefault(key, []).append(v.genotype)
-                by_locus = rejections.setdefault(key, {})
-                for locus in rejected:
-                    by_locus.setdefault(id(locus), []).append(v.genotype)
-                # A spanning call can put a whole insertion beside its individual ALTs
-                # (RM785). Choose the representation of that same event before comparing
-                # opposite directions: a padded call may already have excluded the deletion.
-                if any(lo.alts and "," in lo.alts for lo in usable):
-                    usable = _select_group_or_pieces(v.genotype, usable, recorded=loci)
                 usable, site_fills = _settle_mirrored_spellings(
                     v.genotype, usable, authored_rows, genome_build
                 )
                 for (chrom, start), fill in site_fills.items():
                     mirrors.setdefault((v.rsid, chrom, start), {})[v.genotype] = fill
                 kept_ids = {id(lo) for lo in usable}
-                emitted.setdefault(key, set()).update(kept_ids)
                 undecided = [lo for lo in undecided if id(lo) in kept_ids]
                 for locus in undecided:
                     # Kept, and said out loud. This tier cannot re-anchor an indel (that needs the
@@ -252,6 +235,35 @@ def _resolve_from_table(
                             f"{v.rsid}: whether {locus.chrom}:{locus.start} {locus.ref}>{locus.alts} can "
                             f"host the authored genotype {v.genotype} could not be decided here — "
                             f"{undecided_reason(v.genotype, locus.ref, locus.alts)}. The locus is kept.",
+                        )
+                    )
+                for locus in rejected:
+                    # Dropping a locus makes the emitted table smaller than the injected one, so the
+                    # round-trip cannot reproduce it — strict must refuse rather than silently prune.
+                    caveat = spelling_caveat(locus.ref, locus.alts)
+                    refusal = (
+                        f"{v.rsid}: locus {locus.chrom}:{locus.start} {locus.ref}>{locus.alts} "
+                        f"cannot host the authored genotype {v.genotype}. Dropping it makes the "
+                        f"compile non-reproducible from the injected table; fix the genotype or the "
+                        f"table, or compile without strict.{caveat}"
+                    )
+                    ladders.append(
+                        LadderFinding(
+                            CodedWarning(
+                                "locus_cannot_host_genotype",
+                                locus_cannot_host(
+                                    v.rsid,
+                                    locus=f"{locus.chrom}:{locus.start}",
+                                    ref=locus.ref,
+                                    alts=locus.alts,
+                                    genotype=v.genotype,
+                                    instead=(
+                                        "rather than emitted as a row asserting an allele it does not have"
+                                    ),
+                                    caveat=caveat,
+                                ),
+                            ),
+                            refusal=refusal,
                         )
                     )
                 if site_fills and not usable:
@@ -303,9 +315,9 @@ def _resolve_from_table(
                         # The ordinal counts within `usable`, i.e. after `_hostable_loci` dropped any
                         # locus that positively contradicts the genotype — not within the injected
                         # table's own `locus_index`, which `_sorted_loci` only *orders* by. The two
-                        # can differ even under strict when another genotype uses the skipped locus.
-                        # Reverse recovers the table from resolution_loci (RM364) and can recompute
-                        # the expansion ordinal by encounter order, keeping the round trip fixed.
+                        # coincide under `strict`, where a dropped locus is a refusal, and that is
+                        # also exactly what `reverse_module` recomputes by encounter order, so the
+                        # round trip is a fixed point either way.
                         update["locus_index"] = index
                         update["locus_count"] = len(usable)
                         patched.append(v.model_copy(update=update))
@@ -338,53 +350,6 @@ def _resolve_from_table(
             if v.rsid is not None and v.chrom is not None and loci:
                 _verify(v, loci, ladders)
             patched.append(v)
-
-    for authored_key, rejected_calls in rejections.items():
-        if not rejected_calls:
-            continue
-        # Look before hosting: the rejected spelling itself may supply one direction.
-        # A different position of this rsID still follows the ordinary strict rule.
-        recorded = usable_loci(resolution[authored_key], genome_build)
-        mirrored = _mirrored_sites(recorded)
-        for locus in recorded:
-            calls = rejected_calls.get(id(locus))
-            if not calls:
-                continue
-            description = calls[0] if len(calls) == 1 else f"set ({len(calls)} calls: {_examples(calls)})"
-            caveat = spelling_caveat(locus.ref, locus.alts)
-            message = locus_cannot_host(
-                authored_key,
-                locus=f"{locus.chrom}:{locus.start}",
-                ref=locus.ref,
-                alts=locus.alts,
-                genotype=description,
-                instead="rather than emitted as a row asserting an allele it does not have",
-                caveat=caveat,
-            )
-            at_mirror = (locus.chrom, locus.start) in mirrored
-            if at_mirror and id(locus) in emitted[authored_key]:
-                message += " The locus is retained because another variants.csv row under this key fills it."
-                warnings.append(CodedWarning("locus_cannot_host_genotype", message))
-                continue
-            # Dropping a locus makes the emitted table smaller than the injected one, so the
-            # round-trip cannot reproduce that fill — strict must refuse rather than silently prune.
-            # A call that lost a mirror tie need not contradict the locus. Name it separately.
-            all_calls = genotypes[authored_key]
-            missing = ""
-            if at_mirror and len(calls) != len(all_calls):
-                missing = (
-                    f" No variants.csv row fills it after mirror selection "
-                    f"({len(all_calls)} calls: {_examples(all_calls)})."
-                )
-            refusal = (
-                f"{authored_key}: locus {locus.chrom}:{locus.start} {locus.ref}>{locus.alts} "
-                f"cannot host the authored genotype {description}.{missing} Dropping it makes the "
-                f"compile non-reproducible from the injected table; fix the genotype or the "
-                f"table, or compile without strict.{caveat}"
-            )
-            ladders.append(
-                LadderFinding(CodedWarning("locus_cannot_host_genotype", message), refusal=refusal)
-            )
 
     if no_rsid:
         warnings.append(
@@ -1573,40 +1538,6 @@ class _MirroredFill:
     claimed_keys: list[str]
 
 
-def _select_group_or_pieces(
-    genotype: str, loci: list[ResolutionRow], *, recorded: list[ResolutionRow]
-) -> list[ResolutionRow]:
-    """Prefer a named piece for one ALT and its group for a call spanning several."""
-    called = {key_allele("allele", a) for a in split_genotype(genotype) if not is_unobservable_allele(a)}
-    dropped: set[int] = set()
-    for group in loci:
-        if not group.ref or not group.alts or "," not in group.alts or not group.placement_verdict:
-            continue
-        site = [lo for lo in recorded if (lo.chrom, lo.start) == (group.chrom, group.start)]
-        if not _fills_both_events(site):
-            continue
-        alts = {key_allele("alts", a) for a in group.alts.split(",")}
-        named = called - {key_allele("ref", group.ref)}
-        if not named or not named <= alts:
-            continue
-        for piece in loci:
-            if (piece.chrom, piece.start, piece.ref) != (group.chrom, group.start, group.ref):
-                continue
-            if piece.alts and key_allele("alts", piece.alts) in named:
-                dropped.add(id(group if len(named) == 1 else piece))
-    return [lo for lo in loci if id(lo) not in dropped]
-
-
-def _mirrored_sites(
-    loci: Iterable[ResolutionRow],
-) -> dict[tuple[str | None, int | None], list[ResolutionRow]]:
-    """Group opposite events at one position, within a single resolution key."""
-    by_site: dict[tuple[str | None, int | None], list[ResolutionRow]] = {}
-    for lo in loci:
-        by_site.setdefault((lo.chrom, lo.start), []).append(lo)
-    return {site: rows for site, rows in by_site.items() if _fills_both_events(rows)}
-
-
 def _settle_mirrored_spellings(
     genotype: str,
     usable: list[ResolutionRow],
@@ -1616,26 +1547,20 @@ def _settle_mirrored_spellings(
     """Return the fill candidates after witness and coordinate claims, and each mirror's final reading."""
     # Each spelling must host the genotype on its own. A compound het in a padded frame may need
     # both loci to host it and already names both events (RM449).
-    mirrors = _mirrored_sites(lo for lo in usable if hosting_verdict(genotype, lo.ref, lo.alts) is not False)
+    by_site: dict[tuple[str | None, int | None], list[ResolutionRow]] = {}
+    for lo in usable:
+        if hosting_verdict(genotype, lo.ref, lo.alts) is not False:
+            by_site.setdefault((lo.chrom, lo.start), []).append(lo)
+    mirrors = {
+        site: loci
+        for site, loci in by_site.items()
+        if {"insertion", "deletion"} <= {_indel_direction(lo) for lo in loci}
+    }
     if not mirrors:
         return usable, {}
 
-    # RM785: a witness places an event, not the genotype. A loose indel match must
-    # never displace a spelling that actually contains every observable allele.
-    # Only ties between exact readings (or no exact reading) need the witness.
-    called = {key_allele("allele", a) for a in split_genotype(genotype) if not is_unobservable_allele(a)}
     dropped: set[int] = set()
-    for site, loci in mirrors.items():
-        exact = [
-            lo
-            for lo in loci
-            if called
-            and called <= {a.strip().upper() for a in (lo.ref or "", *(lo.alts or "").split(",")) if a}
-        ]
-        if exact:
-            exact_ids = {id(lo) for lo in exact}
-            dropped.update(id(lo) for lo in loci if id(lo) not in exact_ids)
-            mirrors[site] = loci = exact
+    for loci in mirrors.values():
         witnessed = [lo for lo in loci if lo.placement_verdict == PLACED_SAME_EVENT]
         if witnessed:
             witnessed_ids = {id(lo) for lo in witnessed}
@@ -1659,7 +1584,6 @@ def _settle_mirrored_spellings(
     fills = {
         site: _MirroredFill(loci, [lo for lo in loci if id(lo) not in dropped], claimed.get(site, []))
         for site, loci in mirrors.items()
-        if _fills_both_events(loci) or site in claimed
     }
     return [lo for lo in usable if id(lo) not in dropped], fills
 

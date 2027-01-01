@@ -38,7 +38,7 @@ from just_dna_enricher.enrich.releases import table_releases as orchestration_ta
 from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv
 from just_dna_enricher.ensembl import EnsemblResolver
 from just_dna_enricher.eutils import EutilsClient, EutilsSettings
-from just_dna_enricher.events import Allele, no_mint, same_event
+from just_dna_enricher.events import Allele, same_event
 from just_dna_enricher.licensing import sources_path
 from just_dna_enricher.lookup import LookupClients
 from just_dna_enricher.net import PacingGate
@@ -1590,55 +1590,3 @@ def test_the_allele_both_place_reads_same_event_when_the_locus_holds_it_alone() 
     assert check.disagreements == []
     assert check.row_columns("rs1452575772", placed["rs1452575772"][0]) == ("clinvar", "same_event")
     assert check.row_columns("rs1452575772", placed["rs1452575772"][1]) == ("clinvar", "unplaced")
-
-
-@pytest.mark.parametrize(
-    ("short", "long", "expected"),
-    [
-        ("exact", "absent", ("same_event", "unplaced")),
-        ("absent", "shifted", ("unplaced", "undecided")),
-        ("exact", "shifted", ("same_event", "undecided")),
-        ("shifted", "exact", ("undecided", "same_event")),
-        ("absent", "exact", ("unplaced", "same_event")),
-    ],
-)
-def test_mirror_siblings_are_judged_separately(short: str, long: str, expected: tuple[str, str]) -> None:
-    rsid = "rs746071566"
-    deletion: ResolvedLocus = {"chrom": "13", "start": 48037782, "ref": "AGGAGTC", "alts": "A"}
-    insertion: ResolvedLocus = {**deletion, "ref": "A", "alts": "AGGAGTC,AGGAGTCGGAGTC"}
-    parts: list[ResolvedLocus] = [{**insertion, "alts": alt} for alt in ("AGGAGTC", "AGGAGTCGGAGTC")]
-    witness = [deletion]
-    for part, state in zip(parts, (short, long), strict=True):
-        if state != "absent":
-            witness.append({**part, "start": 48037783 if state == "shifted" else 48037782})
-    check = compare_placements(
-        {rsid: [deletion, insertion]},
-        {rsid: "ensembl"},
-        {"clinvar": {rsid: witness}},
-        mint=no_mint,
-        read_window=None,
-    )
-    assert tuple(check.row_columns(rsid, part)[1] for part in parts) == expected
-    assert check.row_columns(rsid, deletion) == ("clinvar", "same_event")
-    assert check.undecided == ([rsid] if "undecided" in expected else [])
-    # A caller still asking about the original group gets the conservative whole-row answer.
-    aggregate = "undecided" if "undecided" in expected else "unplaced"
-    assert check.row_columns(rsid, insertion) == ("clinvar", aggregate)
-
-
-def test_disputed_mirror_sibling_does_not_withhold_the_swap() -> None:
-    rsid = "rs113993960"
-    deletion: ResolvedLocus = {"chrom": "7", "start": 117559590, "ref": "ATCT", "alts": "A"}
-    substitution: ResolvedLocus = {**deletion, "alts": "GTCA"}
-    insertion: ResolvedLocus = {**deletion, "ref": "A", "alts": "ATCT"}
-    check = compare_placements(
-        {rsid: [{**deletion, "alts": "A,GTCA"}, insertion]},
-        {rsid: "ensembl"},
-        {"clinvar": {rsid: [deletion, {**substitution, "start": 117559591, "ref": "TCTT"}]}},
-        mint=no_mint,
-        read_window=None,
-    )
-    assert not check.keeps(rsid, {**deletion, "alts": "A,GTCA"})
-    assert not check.keeps(rsid, substitution)
-    assert check.keeps(rsid, deletion) and check.row_columns(rsid, deletion)[1] == "same_event"
-    assert check.contested == [rsid] and not check.withheld

@@ -344,7 +344,7 @@ _UNPLACED_WORDS: dict[str, str] = {
     "off_primary": "resolution.csv provides no primary GRCh38 placement. Run enrich --rederive.",
     "incomplete": "resolution.csv gives an incomplete coordinate. Supply both chrom and start.",
     "not_found": "resolution.csv records not_found. Check the rsID or author its coordinates.",
-    "rejected": "the compiler rejected every locus for the genotype{pointer}.",
+    "rejected": "the compiler rejected every locus for the genotype (see the refusal above).",
     "claimed": (
         "authored coordinate rows already claim every matching event. "
         "Check whether the rsID row duplicates those rows."
@@ -440,12 +440,6 @@ def unplaced_refusal(
     for arm in sorted(groups, key=tuple(_UNPLACED_WORDS).index):
         words = _UNPLACED_WORDS[arm]
         labels = sorted(groups[arm])
-        if arm == "rejected":
-            # A sibling genotype may have filled every locus (RM785). Only point
-            # to a preceding locus refusal when no sibling was placed for these keys.
-            placed = {key_rsid(v.rsid) for v in variants if v.rsid and v.chrom is not None}
-            sibling = any(key_rsid(label) in placed for label in labels)
-            words = words.format(pointer="" if sibling else " (see the refusal above)")
         count, examples = len(labels), _examples(labels)
         if len(groups) > 1 and arm not in {"snapshot", "history"}:
             causes.append(f"{count} variant(s) ({examples}): {words}")
