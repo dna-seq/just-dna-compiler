@@ -2613,7 +2613,10 @@ the RM789 index row links a worksheet heading by a slug the rendered heading doe
 suggestions link RM84 and RM16 at entries that now live in `ROADMAP_0_16.md` and `ROADMAP.md`.
 
 **Repair.** Point each link at the heading as rendered, and find out why `schema/tests/test_doc_links.py` does not
-catch them (an anchor the link test cannot see is the finding, if so).
+catch them (an anchor the link test cannot see is the finding, if so). Found at the 0.16.0 cut (the lead,
+2027-01-01): for RM789 the two sluggers differ. The heading holds `<dimension>`, which the link test's GitHub-style slug
+keeps as `dimension` and the site's slug drops, so the link as written passes the test and fails on the site, and the
+link as rendered does the reverse. A heading without the angle brackets satisfies both.
 
 ## RM815 — how many real quote misses the archive reader settles is unmeasured: the S290 archives were never run through it
 
