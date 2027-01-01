@@ -2145,7 +2145,7 @@ archive readers remain outside the decision.
 **Residuals** RM770
 ## RM674 — the placement witness judges a multi-ALT mirror locus whole, so a swapped allele both witnesses hold reads `unplaced`
 
-**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: 0.16, allele-level verdicts; found by the review of RM533's round 3, filed by the lead 2026-12-24) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
+**Severity** low · **Status** open — **a minor, decided: 0.17** (taken out of 0.16 after review round 2, the pm, 2026-12-30; design first; its acceptance test is `enricher/tests/test_mirror_matrix.py`; round 2's Classes 1, 3 and 4 are its evidence) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
 
 **What is wrong.** At rs746071566 ClinVar and ClinVar-GKM both hold `13:48037782 AGGAGTC>A` and `A>AGGAGTC`, so the
 witnesses place both events. Ensembl's insertion locus is `A>AGGAGTC,AGGAGTCGGAGTC`, and its second ALT is witnessed
@@ -2163,17 +2163,16 @@ Measured on the four snapshots RM533 names: the per-ALT reading would refuse rs7
 RM673 covers the case where a later witness release leaves them unplaced. The per-ALT split changes a verdict every reader
 of `compare_placements` shares, so it gets its own measurement over the whole snapshot, not a late round of 0.14.
 
-**Built (2026-12-29, on the `0.16` branch).** The placement check supplies separate ALTs at checked mirrors. The ClinPGx
-drafter refuses carriers at rs746071566. Enrichment writes both witnessed events and the unplaced
-longer insertion separately, so the existing compiler settle leaves ambiguous positional calls unfilled.
-No change to ordinary multi-ALT sites or automatic rewrite of recorded rows. Across all 25 files of
-`ensembl-variation-2026_07_13-vep116.0`, using `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`
-as the drafter does (no sequence or mint), 6,772 distinct (rsID, chromosome, start) sites changed
-from `unplaced` to `same_event` for at least one ALT. At 6,565 the swapped allele itself changed.
-No other verdict pair changed. The scan compared the 25,139 rsIDs with both length directions on
-one chromosome and a record in either witness. Without either condition no mirror verdict can change.
-
-**Residuals** none.
+**Review round 2 at rs746071566** (`A` is the reference, `M` the shorter insertion and `L` the longer).
+**Class 1.** Sibling genotypes could take opposite reference alleles under one key, or enrichment could
+write a locus no row filled. Both modes refused all six orders of `A/A, A/L, L/L`, including the two
+starting with `A/L` that 0.15.3 accepts.
+**Class 3.** The first row alone could decide which ALTs survived for `pharm_variants.csv` and
+`haplotypes.csv`. After `A/L`, a drug response for `A/M` or a haplotype carrying `M` could land on
+`A>L` without a warning.
+**Class 4.** When no deletion survived, the compiler could fill both an insertion group and one
+of its own ALTs. In either order, `A/L` and `M/L` produced four weights rows instead of two,
+including an `M/L` row on `A>L`.
 
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
@@ -3468,7 +3467,7 @@ and documented in the upgrade note.
 
 ## RM785 — a mirrored multi-ALT locus is split before it is asked whether it hosts the genotype, so an allele the genotype names is dropped with no finding
 
-**Severity** medium · **Status** open — **a minor, decided: 0.16** (review round 1, species S3; placed by the pm, 2026-12-30: blocks the cut) · **Owner** enricher (`enrich.orchestration`) + compiler (`resolution._settle_mirrored_spellings`) · *related* RM674, RM270, RM449
+**Severity** medium · **Status** open — **a minor, decided: 0.17** (superseded by RM674, the pm, 2026-12-30) · **Owner** enricher (`enrich.orchestration`) + compiler (`resolution._settle_mirrored_spellings`) · *related* RM674, RM270, RM449
 
 **What happens.** Since RM674 `PlacementCheck.pieces` splits a multi-ALT locus, and enrichment then asks each piece alone whether it hosts the genotype. A genotype naming two of the ALTs has no single piece, and the loose indel rule accepts the wrong one. RM270's `_filled_pieces` has the rule for this (the locus is written whole), but now only ever receives a locus that is already split. Run by the reviewer on both versions, with rs746071566 as `AGGAGTC>A` and `A>AGGAGTC,AGGAGTCGGAGTC`, a ClinVar witness holding the first two events, and the genotype `AGGAGTC/AGGAGTCGGAGTC`:
 
@@ -3484,6 +3483,9 @@ The homozygous genotype `AGGAGTCGGAGTC/AGGAGTCGGAGTC` was already wrong in 0.15.
 **Why it holds the cut.** It is a silent loss 0.16 brings to a module 0.15.3 handles.
 
 **Repair, as placed.** Hosting is asked of the whole locus, then it is split. Called ALTs that fall in two pieces keep the locus whole (RM270's rule), and an exact spelling is preferred to a witnessed sibling, which closes the homozygous case too. The guard: for every genotype over a mirror's alleles, every called allele is the `ref` or an ALT of a written locus. One sentence in INTEGRATION_0_16 for what is not a defect: `A/AGGAGTC` in `variants.csv` filled one row (the deletion) in 0.15.3 and fills two opposite events in 0.16, `strict` passing with a warning.
+
+The four passes of RM785 were reverted in 0.16 after round 2 found refusals of valid 0.15.3 modules,
+silent fills on loci missing a called allele and duplicate fills at the same site.
 
 ## RM786 — `other_assembly` is counted as a withholding reason beside a good placement, so a fully placed rsID is reported as partially withheld
 

@@ -91,9 +91,6 @@ In `draft-model-terms` use `--long-class-column HEADER`, repeat `--long-class CL
 order and bind both `--column rsid=HEADER` and `--column coefficient=HEADER`. Supply
 `--reference-class`, `--class-sign` and `--intercept-row`. Keep `--class-column` for wide input.
 
-**RM674.** Read `PlacementCheck.pieces(rsid, locus)` before asking which pieces to keep
-and what verdict to write. Asking about the original locus still returns the group verdict.
-
 `just_dna_format.trait_facts.HeritabilityRow` and `ConditionFactRow` model the optional authored
 `heritability.csv` and `condition_facts.csv` (RM648 and RM763). Their new `vocab` sets appear
 above. Neither CSV can form a module alone. Each adds its own parquet and contributes to
@@ -149,11 +146,6 @@ markers and groups, no `variants.csv`, and it round-trips under `strict`
   needs a `statistic` (RM775). Name the trait for a match other than `same` and identify the source
   of a withheld count (RM777). The compiler checks section names only where an annotation table can
   use them (RM778). Both tables store negative zero as zero (RM779).
-
-- **RM674.** A checked multi-ALT mirror can produce several resolution rows. The ClinPGx
-  drafter skips carriers when both swapped alleles are witnessed, including rs746071566.
-  An append leaves existing carriers in place. Review their event and spell out its
-  chromosome, start and REF when the rsID and genotype alone leave the event ambiguous.
 
 - **RM744.** Coordinate queries from `resolution.csv` now skip and count GRCh38 loci off the primary
   assembly. Check previously generated sidecars for retained off-primary rows before publishing.
@@ -239,11 +231,6 @@ earlier 0.16 verdicts. The first row could leave a sibling without a verdict or 
 term without its chromosome. A bare key or a key recording a whole list could also let
 an edit pass after the only agreeing allele was removed. Ordinary enrichment keeps the old key.
 
-**RM674.** Run `enrich --rederive` with the witness snapshots and recompile to replace
-old whole-locus verdicts at mirrored indels. Ordinary enrichment keeps recorded rows.
-A previously unique positional fill can become ambiguous. Check the
-`unplaced_mirrored_genotype` finding before publishing.
-
 **`manifest.stats` tier maps (found by RM761's example).** A module with neither a variant row nor
 a gene-bearing table used to publish `clin_sig_counts` and `clin_sig_variant_counts` as `{}`, where
 every `VALID_CLIN_SIG` member is promised as a key. Recompiled under 0.16 it carries every tier at
@@ -277,6 +264,9 @@ zero. A reader that treated an absent key as zero sees no difference; one that t
 
 INTEGRATION_0_15 § 3's two items that waited for 0.16 (RM748, RM750) are fixed on this branch.
 
+**Mirrored indels (RM674, placed in 0.17).** At a mirrored indel site, a homozygous
+longer insertion can be filled on the deletion's locus, as in 0.15.3.
+
 **Supplement searches in 0.16 (RM800, placed in 0.17).** The pass skips workbook cell comments,
 text boxes, images, charts and embedded files, and files attached to PDFs, without naming
 them as unread. An otherwise complete search records a quote present only there as absent.
@@ -288,3 +278,13 @@ in drawings or a cell lost to the worksheet range. No PDF had an attachment.
 is outside the search and will not be reported as a gap. Of the 87 PDFs, 52 had a page
 with both text and an image in the first 60 pages. Even a logo would keep a search open
 under such a rule, affecting most of those PDFs.
+
+## 4. What changed since the preview
+
+RM674 and RM785 are out of 0.16 after review round 2. Splitting the mirror could put a
+row on a locus without its allele, duplicate a fill or cause both compile modes to
+refuse a module that 0.15.3 accepts.
+
+If a preview build of 0.16 enriched your `resolution.csv`, run `enrich --rederive` with
+the witness snapshots available and recompile. For the other changes since the preview
+at `89b727aa`, see the entries marked RM775 to RM790.
