@@ -10,7 +10,7 @@ pipeline, the resolution matrix and the warning-text catalogue a consumer greps.
 my_module/
 ├── module_spec.yaml     the header: title, name, genome_build, species, defaults
 ├── variants.csv         one CSV per table kind — only the kinds you use
-├── weights.csv
+├── studies.csv
 ├── meta.csv             optional (since 0.8): statements about rows of the other tables
 ├── resolution.csv       injected by the enricher, not authored by hand
 └── licensing.csv        who the data came from and what you may do with it
@@ -69,6 +69,9 @@ page by construction; they are built rather than committed, so these are absolut
 | `resolution.csv` | [tables/resolution/](https://just-dna.life/just-dna-compiler/tables/resolution/) |
 | `meta.csv` (since 0.8) | [tables/meta/](https://just-dna.life/just-dna-compiler/tables/meta/) |
 | `model_organisms.csv` (since 0.8) | [tables/model_organisms/](https://just-dna.life/just-dna-compiler/tables/model_organisms/) |
+| `heritability.csv` (since 0.16) | [tables/heritability/](https://just-dna.life/just-dna-compiler/tables/heritability/) |
+| `condition_facts.csv` (since 0.16) | [tables/condition_facts/](https://just-dna.life/just-dna-compiler/tables/condition_facts/) |
+| `ancestry_markers.csv` (since 0.16) | [tables/ancestry_markers/](https://just-dna.life/just-dna-compiler/tables/ancestry_markers/) |
 
 Each carries a `#columns` anchor for the column list alone. The pages are named for the **current**
 spelling, so `sources.csv`'s page is `tables/licensing/`.
@@ -413,9 +416,10 @@ is in [INTEGRATION_0_15.md](history/INTEGRATION_0_15.md) § 1.
 
 - **`breed`** on `studies.csv`: the breeds a non-human study's animals came from, as the paper names
   them. Separate several with `;` or `|`, never a comma, which many breed names contain.
-- **`sv_extents.csv`**: how exactly a paper placed one symbolic allele of a `variants.csv` row, as a
-  range of starts, a range of lengths, and whether a larger call covering the allele counts. It compiles
-  to `sv_extents.parquet`. `requirements sv_extents.csv` lists which columns go together.
+- **`sv_extents.csv`**: how exactly a paper placed one symbolic allele of a `variants.csv` row (or, since
+  0.16, of a `haplotypes.csv` row), as a range of starts, a range of lengths, and whether a larger call
+  covering the allele counts. It compiles to `sv_extents.parquet`. `requirements sv_extents.csv` lists
+  which columns go together.
 
 On a copy of `reference_examples/fgf5_dog_long_hair`, the first study row got `breed` = `corgi`, the
 abstract's word. It compiles under `--strict`, `studies.parquet` carries the cell as a list
@@ -439,10 +443,10 @@ chrM,8470,<DEL:4977>,8470,8482
 The parquet carries the row's cells, with `chrM` folded to `MT`, and adds the `variant_key` of the row the
 extent describes (`MT:8470:N:<DEL:4977>`), with `variant_chrom` and `variant_start`. `content_signature` moves. `reverse`
 writes the table back, with `chrom` as `MT`, and recompiling it reproduces the `digest`. Two more edits
-show the checks. An extent naming `<DEL:5000>`, an allele no variant row carries, warns:
+show the checks. An extent naming `<DEL:5000>`, an allele no row of the module carries, warns:
 
 ```text
-  warning: sv_extents.csv: 1 row(s) name an allele no variants.csv row carries at that variant, so they describe nothing the module matches: MT:8470 <DEL:5000>. Check the allele's spelling and length against the variant row's alts, and the rsid or chrom + start.
+  warning: sv_extents.csv: 1 row(s) name an allele no variants.csv or haplotypes.csv row carries at that variant, so they describe nothing the module matches: MT:8470 <DEL:5000>. Check the allele's spelling and length against the variant's alts, genotype or effect_allele or the haplotype's allele, and the rsid or chrom + start.
 ```
 
 A range that leaves out the row's own start is refused:
@@ -451,6 +455,11 @@ A range that leaves out the row's own start is refused:
   error: sv_extents.csv line 2 []: Value error, the start range 8480-8482 leaves out the row's own start 8470
   error codes: row_rejected=1
 ```
+
+Since 0.16 an extent can describe an allele that only `haplotypes.csv` states. On another copy, the
+deletion's `variants.csv` row was replaced by a `haplotypes.csv` row defining the same `<DEL:4977>` at
+m.8470. The same extent compiles under `--strict` without the warning, and its `variant_chrom` and
+`variant_start` come from the haplotype row.
 
 The cross-table refusals are in [COMPILER § The structural-variant extent table](COMPILER.md#the-structural-variant-extent-table-015-rm688--checked-against-the-variant-rows),
 the rule a consumer applies to a sample's call in
@@ -463,9 +472,154 @@ For frequencies, put `ancestry_markers.csv` and `ancestry_groups.csv` beside the
 For PCA, pair `ancestry_loadings.csv` with `ancestry_axes.csv`. Without markers, include
 `ancestry_people.csv` and the groups table too. With people, supply a singular value on every axis.
 Before publishing, check the source terms for use of the reference people and record them in
-`sources.csv`. Check reference alleles against the assembly for both site tables. Add
+`licensing.csv`. Check reference alleles against the assembly for both site tables. Add
 `ancestry_parameters.csv` only for panel-specific settings. An older compiler can ignore files
 it does not recognize, so use 0.16 or later even when the directory also contains a familiar table.
+
+`scaffold` adds the files a panel cannot do without, and says why:
+
+```bash
+just-dna-compiler scaffold ./panel --kind ancestry_loadings.csv
+```
+
+```text
+  note: ancestry_axes.csv added. ancestry_loadings.csv needs ancestry_axes.csv.
+  note: ancestry_people.csv added. ancestry_loadings.csv needs ancestry_people.csv or ancestry_markers.csv.
+  note: ancestry_groups.csv added. ancestry_people.csv needs ancestry_groups.csv.
+  created: module_spec.yaml
+  created: ancestry_loadings.csv
+  created: ancestry_axes.csv
+  created: ancestry_people.csv
+  created: ancestry_groups.csv
+panel: 5 created, 0 left untouched
+```
+
+`reference_examples/gnomad_ancestry_panel` is a frequency panel and a whole module: markers, groups and
+the licence table, with no `variants.csv`.
+
+```bash
+just-dna-compiler compile reference_examples/gnomad_ancestry_panel ./gnomad_panel --strict
+```
+
+```text
+compiled: gnomad_panel
+digest: sha256:2ebc0cf26c7fa75cfa8fe19a9d9c9ae94aa919c72f685020c8e29e78d38df7a0
+content_signature: sha256:aac09a8011ca4294f88e05bf0311ecb14ffe9ff18722793f4f70f92bbee4d409
+resolution_mode: None  fully_resolved: True (over 0 variant row(s))
+```
+
+The zero variant rows are expected: a panel's sites are not variants the module reports on, so nothing is
+resolved and nothing is counted in `manifest.stats`. The output holds `ancestry_markers.parquet`,
+`ancestry_groups.parquet` and `sources.parquet`, and reversing and recompiling it reproduces the
+`digest`. On a copy with `ancestry_groups.csv` removed, `validate` refuses:
+
+```text
+  error: ancestry_markers.csv needs ancestry_groups.csv.
+  error codes: ancestry_groups_missing=1
+```
+
+The file combinations and every `ancestry_` refusal are in
+[COMPILER § Ancestry panels](COMPILER.md#ancestry-panels-016-rm761) and its
+[error codes](COMPILER.md#error-codes-014-rm378), the columns in
+[SCHEMAS § Ancestry reference panels](SCHEMAS.md#ancestry-reference-panels-016-rm761), and the reader's
+side in [Use a compiled module](CONSUMING.md#reading-an-ancestry-panel-016).
+
+## Cited facts about a section in 0.16
+
+Two optional tables carry published figures about a whole report section rather than about a variant.
+Neither makes a module by itself.
+
+- **`heritability.csv`**: a share, a range, a limit or a stated absence for a trait.
+- **`condition_facts.csv`**: one population figure for a condition (a prevalence, an incidence, an age),
+  or the reason there is none.
+
+Each row names its section in `category`, the same cell the annotation rows use. On a scratch copy of
+`reference_examples/grch37_build`, whose variant rows all have `category` = `metabolic`, `heritability.csv`
+held one twin or family estimate for LDL:
+
+```text
+category,status,trait,kind,low,high,pmid
+Lipids,estimated,LDL,twin_or_family,0.655,0.655,30498476
+```
+
+and `condition_facts.csv` one prevalence:
+
+```text
+category,status,kind,value,unit,pmid
+Osteoarthritis,estimated,prevalence,12720,per_100000,31650125
+```
+
+`compile --strict` passes, writes `heritability.parquet` and `condition_facts.parquet`, and moves
+`content_signature`. `reverse` writes both tables back and the recompile reproduces the `digest`. No
+variant row belongs to either section, so each table draws a warning, among the ones the example draws
+anyway:
+
+```text
+  warning: heritability.csv: 1 unused category name(s) (e.g. Lipids). Check the spelling against the module's annotation rows.
+  warning: condition_facts.csv: 1 unused category name(s) (e.g. Osteoarthritis). Check the spelling against the module's annotation rows.
+```
+
+With the LDL row's `category` written as `metabolic`, its warning is gone. A figure that cites nothing is
+refused. Without the `pmid`, the prevalence row gives:
+
+```text
+  error: condition_facts.csv line 2 []: Value error, a condition figure needs a source or a citation (pmid or pmid NONE with doi)
+  error codes: row_rejected=1
+```
+
+What each `kind`, `status` and `interval` means is in
+[SCHEMAS § Cited facts about a section](SCHEMAS.md#cited-facts-about-a-section-016-rm648-and-rm763), and the
+compiler's checks in [COMPILER § Section facts](COMPILER.md#section-facts-016-rm648-and-rm763).
+
+## What 0.16 newly refuses or warns about
+
+**Under `--strict` only**, a second `variants.csv` row that states a wrong ALT. An indel inside a repeat can
+be written at more than one position, and the enricher records which ALTs it found to be the table's event at
+the coordinate the author wrote. 0.15.3 could apply the first row's verdict to every row at that coordinate.
+0.16 applies it only to the ALTs it covers. Here two rows give `rs761191455` at `13:48041104 G`, the first
+with ALT `GG` and the second with `GA`, in a scratch module whose `resolution.csv` places the variant at
+`13:48041103 T>TG` and records agreement for `GG`:
+
+```text
+  error: strict resolution: rs761191455 authored as 13:48041104:G, but the resolution table maps it to ['13:48041103:T'] (reference disagreement). … The table records agreement for GG at this coordinate, but not for GA. Re-deriving judges this ALT against the reference again, and a wrong ALT stays refused. Correct the ALT if it does not spell the table's event.
+  error codes: rsid_coordinate_disagrees=1
+```
+
+Re-deriving the table left the refusal in place. Correcting the second row's ALT to `GG` cleared it.
+Without `--strict` the module compiles and the disagreement is a warning. The whole case is in
+[INTEGRATION_0_16.md](INTEGRATION_0_16.md#corrected-derivations).
+
+**In both modes**, a private file that has the name of a new table. Before 0.16 a `heritability.csv` of your own
+notes was left out of the artifact with a notice. Now it is read as the table, and refused if its columns differ:
+
+```text
+  error: heritability.csv line 2 [category]: Field required
+  error: heritability.csv line 2 [status]: Field required
+  error: heritability.csv line 2 [my_notes]: Extra inputs are not permitted
+  error codes: row_rejected=3
+```
+
+Rename the file. The eight names are in [INTEGRATION_0_16.md](INTEGRATION_0_16.md#behaviour-changes).
+
+**A warning in both modes**, a logo whose first bytes are not those of its extension. A JPEG header saved as
+`logo.png` still ships and moves neither hash, and 1.0 will refuse it:
+
+```text
+  warning: logo.png is not a PNG according to its leading bytes. Even matching leading bytes do not show that the rest of the file decodes. Replace the logo. Version 1.0 will refuse this mismatch.
+```
+
+A logo that cannot be read at all is refused, in either mode and before anything is written
+(`logo_unreadable`).
+
+**A warning in both modes**, derived rows from a source that does not cover the module's organism. On a copy of
+`reference_examples/fgf5_dog_long_hair` with a human `gene_metrics.csv` put beside it:
+
+```text
+  warning: gene_metrics.csv contains derived rows of another species. 1 source(s) (e.g. gnomad) do not cover module taxon 9615. Check the species and remove stale rows before publishing.
+```
+
+The compiler removes nothing. The complete list of changes is in
+[INTEGRATION_0_16.md](INTEGRATION_0_16.md#behaviour-changes).
 
 ## Author a prediction model by hand
 
@@ -482,7 +636,27 @@ The row cites PMID 35195259. Leave its conclusion empty because the consumer sti
 For `link=multinomial_logit`, give each class its own outcome row with the same `model_terms[model=X]`
 selector. Leave `versus` empty on the reference class and name it in `versus` on each other class. Copy each
 non-reference class’s coefficients under its phenotype, including its intercept as a `covariate=constant`
-term without a locus. The reference class has no terms. See the [authored model shapes](SCHEMAS.md#published-prediction-models-012).
+term without a locus. The reference class has no terms.
+
+Since 0.16 an additive score (`link=identity`) that is not bound to a Catalog score can also carry one
+`covariate=constant` row beside its locus terms, for a score the paper starts at a number other than zero.
+The 0.15 compiler refuses such a module, and so do readers on `just-prs` 0.12.8 or earlier
+([INTEGRATION_0_16.md](INTEGRATION_0_16.md#old-reader-breaks)).
+
+See the [authored model shapes](SCHEMAS.md#published-prediction-models-012).
+
+A published area under the ROC curve goes in `score_references.csv` as `statistic=auc` (since 0.16). For a
+multinomial model it is reported per class, so the row names the class in `phenotype`. On a scratch copy of
+`reference_examples/hirisplex`, a row for `hirisplex_eye` without one is refused:
+
+```text
+  error: score_references.csv model 'hirisplex_eye': auc needs a phenotype declared for this model in meta.csv, found None.
+  error codes: score_auc_phenotype_unmatched=1
+```
+
+With `phenotype=brown`, one of that model's outcomes in `meta.csv`, it compiles under `--strict`. For an
+additive score, leave `phenotype` empty. The rules are in
+[SCHEMAS § Published prediction models](SCHEMAS.md#published-prediction-models-012).
 
 Review stubs before compiling. Leaving a counted allele undecided in a scratch copy produced this refusal:
 
@@ -533,7 +707,7 @@ The [scored-model warning catalogue](COMPILER.md#scored-models-012-rm542) gives 
   "compilation": {
     "compile_success": true,
     "compiled_by": null,
-    "compiler_version": "just-dna-compiler 0.15.0",
+    "compiler_version": "just-dna-compiler 0.16.0",
     "toolchain": {"polars": "2.2.0", "python": "3.14.8"},
     "warnings": ["…"]
   }

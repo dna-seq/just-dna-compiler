@@ -53,8 +53,9 @@ offline.
 
 </div>
 
-Coming from 0.14? [Integrating 0.15](history/INTEGRATION_0_15.md) lists what changed, surface by surface, and
-the order to upgrade in. Still on 0.13? Read [Integrating 0.14](history/INTEGRATION_0_14.md) first, on 0.12
+Coming from 0.15? [Integrating 0.16](INTEGRATION_0_16.md) lists what changed, surface by surface, with a
+list per kind of consumer. Still on 0.14? Read [Integrating 0.15](history/INTEGRATION_0_15.md) first, on 0.13
+[Integrating 0.14](history/INTEGRATION_0_14.md) before that, on 0.12
 [Integrating 0.13](history/INTEGRATION_0_13.md) before that, on 0.11
 [Integrating 0.12](history/INTEGRATION_0_12.md) before that, on 0.10
 [Integrating 0.11](history/INTEGRATION_0_11.md) before that, on 0.9
@@ -69,7 +70,7 @@ This site documents the *format* those stages target.
 
 To learn by copying, [`reference_examples/`](https://github.com/dna-seq/just-dna-compiler/tree/main/reference_examples)
 collects worked modules — star alleles, repeat expansions, mitochondrial heteroplasmy, a PAR boundary,
-a GRCh37 build — each with a README naming the case it exercises.
+a GRCh37 build, an ancestry reference panel — each with a README naming the case it exercises.
 
 ## See it work
 
