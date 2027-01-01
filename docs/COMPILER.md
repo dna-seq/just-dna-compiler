@@ -1322,6 +1322,29 @@ a row can change shape. Everything below follows from one rule:
 `resolution_signature`. Reverse writes `rs10455872` in the derived `resolution.csv`, just as
 it does for a cache miss rebuilt from the manifest (RM507).
 
+### Choosing a direction at a mirrored indel (0.17, RM674 and RM785)
+
+At a position with both an insertion and a deletion, `validate` and `compile` first collect the
+alleles stated under the rsID across the module. Rows without a coordinate contribute their
+genotypes in `variants.csv` and `pharm_variants.csv`, their defining alleles in `haplotypes.csv`
+and their effect alleles in `model_terms.csv`. Missing statements, `*` and symbolic alleles
+contribute nothing. For each direction, the loci at that position must spell every contributing
+allele exactly under one REF. If just one direction does, only that direction of the mirror is
+eligible for all siblings, even when a witness favours the other. If both do or neither does,
+the existing frame, hosting and witness rules still apply.
+
+For example, at rs746071566 both directions spell `A/AGGAGTC`. Adding a sibling that calls
+`AGGAGTCGGAGTC` places both on the whole insertion `A>AGGAGTC,AGGAGTCGGAGTC`. An authored
+coordinate still claims its own event during expansion (RM449). Reverse retains the full
+recorded loci so the next compile can repeat the choice.
+
+`just_dna_compiler.resolution.mirror_exclusions(loci, *, claims)` takes an ordered sequence of
+`LocusSpelling` tuples per canonical rsID and an iterable of authored
+`(rsid, chrom, start, allele_statement)` tuples. It returns the zero-based indices to exclude
+per affected key. Enrichment supplies all claims even for a selected `--rederive` and asks
+before discarding disputed placements. If the only eligible placement is disputed, the rsID
+stays unresolved.
+
 ### Scope: the SNP core plus the three positional tables (RM43, 0.6)
 
 **Resolution applies to `variants.csv` and to the three positional 0.4 kinds** —
@@ -1462,6 +1485,8 @@ previews the fill on copies of the `PharmVariantRow` objects. Pass the module's 
 `ResolutionRow` objects in file order. The function normalizes and indexes their keys and
 returns the `unplaced_mirrored_genotype` `CodedWarning` or `None`. It leaves both inputs
 unchanged. Off GRCh38 the compiler skips the fill and the preview returns `None`.
+Since 0.17 the optional keyword `claims` takes the same module-wide statements as
+`mirror_exclusions`. Omitting it limits the preview to the supplied drug rows.
 
 `PositionalFill.mirrored` records the rows filled by the witness. Validation and compilation
 report one finding per affected table, with the total and examples naming the site and spellings.

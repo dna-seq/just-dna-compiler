@@ -31,7 +31,7 @@ from just_dna_format.alleles import (
 )
 from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedError, CodedWarning
-from just_dna_format.keys import key_allele, key_variant
+from just_dna_format.keys import KeyVariant, key_allele, key_compared, key_variant
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
@@ -162,6 +162,7 @@ def _resolve_from_table(
     genome_build: str,
     *,
     withdrawals_checked: bool,
+    chosen_sites: "_ChosenSites | None" = None,
 ) -> ResolutionOutcome:
     if genome_build != "GRCh38":
         msg = skipped_cross_build(what="Resolution-table fill", genome_build=genome_build)
@@ -175,6 +176,8 @@ def _resolve_from_table(
     ladders: list[LadderFinding] = []
     errors: list[str] = []
     patched: list[VariantRow] = []
+    if chosen_sites is None:  # Standalone resolver: only the supplied variants can vote.
+        resolution, chosen_sites = _mirror_candidates(resolution, genome_build, claims=_row_claims(variants))
     # Coordinate-authored rows the table knows no rsID for. Collected rather than reported per row:
     # `reference_examples/pathogenic_clinvar/` produced 26 of these, which buried the nine expansion
     # warnings and the duplicate-citation finding in the same run. It is also the *expected* state for a
@@ -216,7 +219,11 @@ def _resolve_from_table(
             else:
                 usable, rejected, undecided = _hostable_loci(loci, v.genotype)
                 usable, site_fills = _settle_mirrored_spellings(
-                    v.genotype, usable, authored_rows, genome_build
+                    v.genotype,
+                    usable,
+                    authored_rows,
+                    genome_build,
+                    chosen=chosen_sites.get(key_variant(v.rsid)),
                 )
                 for (chrom, start), fill in site_fills.items():
                     mirrors.setdefault((v.rsid, chrom, start), {})[v.genotype] = fill
@@ -1518,15 +1525,111 @@ PLACED_UNDECIDED = "undecided"
 UNDECIDED_PHRASE = "could not decide whether either is the same event"
 
 
-def _indel_direction(locus: ResolutionRow) -> str | None:
+def mirror_exclusions(
+    loci: Mapping[str, Sequence[LocusSpelling]],
+    *,
+    claims: Iterable[tuple[str | None, str | None, int | None, str | None]],
+) -> dict[str, set[int]]:
+    """Indices of whole loci ruled out by one direction spelling the module's alleles (RM674).
+
+    Supply each subject's ordered loci before witness filtering and every authored
+    (rsid, chrom, start, allele statement) before subject deduplication. Only a row
+    without a coordinate votes. A tie or no exact cover leaves the old hosting,
+    frame and witness rules alone.
+    """
+    if not loci:
+        return {}
+    stated: dict[KeyVariant, set[str]] = {}
+    for rsid, chrom, start, statement in claims:
+        if not rsid or chrom is not None or start is not None or not statement:
+            continue
+        key = key_variant(rsid)
+        if key not in loci or len(loci[key]) < 2:
+            continue
+        stated.setdefault(key, set()).update(
+            key_allele("allele", a)
+            for a in split_genotype(statement)
+            if a and not is_unobservable_allele(a) and not is_symbolic_allele(a)
+        )
+
+    excluded: dict[str, set[int]] = {}
+    for key, alleles in stated.items():
+        if not alleles:
+            continue
+        sites: dict[tuple[str, int], dict[str, list[int]]] = {}
+        for i, (chrom, start, ref, alts) in enumerate(loci[key]):
+            if chrom is None or start is None:
+                continue
+            direction = _indel_direction(ref, alts)
+            if direction:
+                site = (key_compared("chrom", chrom), start)
+                sites.setdefault(site, {}).setdefault(direction, []).append(i)
+        for directions in sites.values():
+            if len(directions) != 2:
+                continue
+            covers = []
+            for direction, indices in directions.items():
+                by_ref: dict[str, set[str]] = {}
+                for i in indices:
+                    _, _, ref, alts = loci[key][i]
+                    base = key_allele("ref", ref or "")
+                    by_ref.setdefault(base, {base}).update(
+                        key_allele("alts", a) for a in (alts or "").split(",")
+                    )
+                if any(alleles <= group for group in by_ref.values()):
+                    covers.append(direction)
+            if len(covers) == 1:
+                for direction, indices in directions.items():
+                    if direction != covers[0]:
+                        excluded.setdefault(key, set()).update(indices)
+    return excluded
+
+
+_ChosenSites = dict[str, set[tuple[str | None, int | None]]]
+
+
+def _mirror_candidates(
+    table: dict[str, list[ResolutionRow]],
+    genome_build: str,
+    *,
+    claims: Iterable[tuple[str | None, str | None, int | None, str | None]],
+) -> tuple[dict[str, list[ResolutionRow]], _ChosenSites]:
+    """Narrow the placement view only. Reverse and the signature need the full recorded facts."""
+    if not table or genome_build != "GRCh38":
+        return table, {}
+    groups = {key: usable_loci(rows, genome_build) for key, rows in table.items() if len(rows) > 1}
+    if not groups:
+        return table, {}
+    excluded = mirror_exclusions(
+        {key: [(r.chrom, r.start, r.ref, r.alts) for r in rows] for key, rows in groups.items()},
+        claims=claims,
+    )
+    if not excluded:
+        return table, {}
+    candidates = table.copy()
+    chosen: _ChosenSites = {}
+    for key, indices in excluded.items():
+        removed = [groups[key][i] for i in indices]
+        chosen[key] = {(lo.chrom, lo.start) for lo in removed}
+        candidates[key] = [lo for lo in table[key] if lo not in removed]
+    return candidates, chosen
+
+
+def _row_claims(rows: Iterable[BaseModel]) -> Iterable[tuple[str | None, str | None, int | None, str | None]]:
+    for row in rows:
+        if names_locus(row):
+            yield getattr(row, "rsid", None), _chrom(row), _start(row), _stated_allele(row)
+
+
+def _indel_direction(ref: str | None, alts: str | None) -> str | None:
     """`insertion` when every ALT is longer than `ref`, `deletion` when every ALT is shorter, else `None`."""
-    ref = (locus.ref or "").strip()
-    alts = [a.strip() for a in (locus.alts or "").split(",") if a.strip()]
-    if not ref or not alts:
+    ref = (ref or "").strip()
+    tokens = [a.strip() for a in (alts or "").split(",") if a.strip()]
+    if not ref or not tokens:
         return None
-    if all(len(a) > len(ref) for a in alts):
+    if all(len(a) > len(ref) for a in tokens):
         return "insertion"
-    if all(len(a) < len(ref) for a in alts):
+    if all(len(a) < len(ref) for a in tokens):
         return "deletion"
     return None
 
@@ -1543,6 +1646,8 @@ def _settle_mirrored_spellings(
     usable: list[ResolutionRow],
     authored_rows: set[tuple[str, str]],
     genome_build: str,
+    *,
+    chosen: set[tuple[str | None, int | None]] | None = None,
 ) -> tuple[list[ResolutionRow], dict[tuple[str | None, int | None], _MirroredFill]]:
     """Return the fill candidates after witness and coordinate claims, and each mirror's final reading."""
     # Each spelling must host the genotype on its own. A compound het in a padded frame may need
@@ -1554,9 +1659,9 @@ def _settle_mirrored_spellings(
     mirrors = {
         site: loci
         for site, loci in by_site.items()
-        if {"insertion", "deletion"} <= {_indel_direction(lo) for lo in loci}
+        if {"insertion", "deletion"} <= {_indel_direction(lo.ref, lo.alts) for lo in loci}
     }
-    if not mirrors:
+    if not mirrors and not (chosen and authored_rows):
         return usable, {}
 
     dropped: set[int] = set()
@@ -1573,11 +1678,14 @@ def _settle_mirrored_spellings(
     if authored_rows and len(candidates) > 1:
         for lo in candidates:
             site = (lo.chrom, lo.start)
-            if site in mirrors:
+            # A direction picked from the module still belongs to a mirror.
+            # Only a coordinate claim, never a witness, can narrow it further.
+            if site in mirrors or (chosen and site in chosen):
                 key = _expansion_key(lo, genome_build)
                 if (key, genotype) in authored_rows:
                     # A substitution at the mirror may have a VRS key that names no position.
                     label = f"{key} ({lo.chrom}:{lo.start})" if key.startswith("ga4gh:") else key
+                    mirrors.setdefault(site, by_site.get(site, [lo]))
                     claimed.setdefault(site, []).append(label)
                     dropped.add(id(lo))
 
@@ -1655,7 +1763,7 @@ def _mirrored_finding(rsid: str, site: str, fills: dict[str, _MirroredFill]) -> 
 
 
 def _fills_both_events(filled: list[ResolutionRow]) -> bool:
-    return {"insertion", "deletion"} <= {_indel_direction(lo) for lo in filled}
+    return {"insertion", "deletion"} <= {_indel_direction(lo.ref, lo.alts) for lo in filled}
 
 
 def _placement_reason(loci: list[ResolutionRow]) -> tuple[str, str, str]:

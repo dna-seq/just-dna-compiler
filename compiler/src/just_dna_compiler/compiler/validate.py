@@ -130,6 +130,7 @@ from just_dna_compiler.compiler.scoring import _check_scoring
 from just_dna_compiler.compiler.subjects import (
     RESOLUTION_SUBJECT_KEYS,
     ModuleSubjects,
+    _module_candidates,
     _StudyIndex,
     module_subjects,
 )
@@ -829,7 +830,6 @@ def _validate_spec(
         not_fully_read.add("resolution.csv")
     if injected.deferred is not None:
         deferred_unmatched["resolution.csv"] = injected.deferred
-    membership_table = injected.table
     for injected_row in injected.rows:
         resolution_by_build.setdefault(injected_row.genome_build, []).append(injected_row)
     for csv_name, model in ((name, model) for name, _parquet, model in _FACT_TABLES):
@@ -1104,6 +1104,10 @@ def _validate_spec(
             studies_path, StudyRow, "studies.csv", genome_build=declared_build
         )
     authored_survivors = _apply_symbolic_drops(variants, would_drop.get("variants.csv", set()))
+    recorded_table = injected.table
+    membership_table, chosen_sites = _module_candidates(
+        recorded_table, declared_build, authored={"variants.csv": authored_survivors, **survivors}
+    )
     other_warnings: list[str] = []
     other_refusals: list[str] = []
     if membership_table and declared_build == "GRCh38":
@@ -1127,7 +1131,7 @@ def _validate_spec(
                 refused.setdefault(table_name, set()).add(index)
 
         other_refusals = withdrawn_key_refusals(
-            indices, membership_table, declared_build, warnings=other_warnings, _on_refusal=_record_withdrawal
+            indices, recorded_table, declared_build, warnings=other_warnings, _on_refusal=_record_withdrawal
         )
         other_warnings.extend(_other_ambiguous_warnings(citations, membership_table, declared_build))
     # The loader already excludes malformed rows. A composite definition cannot be dropped
@@ -1355,7 +1359,7 @@ def _validate_spec(
             studies,
             citing_kinds,
             kept,
-            [row for rows in membership_table.values() for row in rows],
+            injected.rows,
             declared_build,
             not_fully_read=not_fully_read,
         )
@@ -1446,6 +1450,7 @@ def _validate_spec(
             declared_build,
             table_present=injected.present,
             _withdrawals_checked=True,
+            _chosen_sites=chosen_sites,
             strict=strict,
         )
         all_errors.extend(resolved.refusals)

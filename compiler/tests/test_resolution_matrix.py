@@ -28,7 +28,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, content_signature, reverse_module, validate_spec
-from just_dna_compiler.resolution import resolve_from_table, usable_loci
+from just_dna_compiler.resolution import LocusSpelling, mirror_exclusions, resolve_from_table, usable_loci
 from just_dna_format.base import derive_variant_key
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import VariantRow
@@ -103,6 +103,16 @@ _PRIMARY_AND_ALT = Case(
 _OFF_PRIMARY_ONLY = Case("rsid only, off primary only", _CALLS, _ALT, stable=True, strict_refuses=True)
 
 CASES: list[Case] = [
+    # RM674: the longer NUDT15 repeat picks the whole insertion for both siblings,
+    # while the deletion must still survive in resolution_loci for reverse.
+    Case(
+        "one direction for two genotypes at a mirrored multi-ALT site",
+        "rs746071566,,,,,A/AGGAGTC,risk,c\nrs746071566,,,,,A/AGGAGTCGGAGTC,risk,c\n",
+        _row("rs746071566", "rs746071566", 13, 48037782, "AGGAGTC", "A")
+        + _row("rs746071566", "rs746071566", 13, 48037782, "A", '"AGGAGTC,AGGAGTCGGAGTC"', 1),
+        stable=True,
+        strict_refuses=False,
+    ),
     _PRIMARY_AND_ALT,
     _OFF_PRIMARY_ONLY,
     # ── the four authored shapes, cleanly resolved: all stable, all compile in strict ──────────
@@ -687,3 +697,90 @@ def test_ambiguous_warning_is_a_property_of_the_module(
     row["rsid_alternates"] = ""
     _write_loci(spec, [row])
     assert compile_module(spec, tmp_path / "empty").warnings == first.warnings
+
+
+def test_coordinate_claim_at_a_narrowed_mirror_with_a_second_position(tmp_path: Path) -> None:
+    # The shared genotype would expand onto the authored insertion and collide.
+    # Its sibling picks that direction, but the coordinate still gets the first site.
+    rsid = "rs746071566"
+    start = 48037782
+    short, long = "AGGAGTC", "AGGAGTCGGAGTC"
+    alts = f'"{short},{long}"'
+    case = Case(
+        "coordinate at a chosen mirror",
+        f"{rsid},,,,,A/{short},risk,shared\n{rsid},,,,,{long}/{long},risk,long\n"
+        f",13,{start},A,{alts},A/{short},risk,coordinate\n",
+        _row(rsid, rsid, 13, start, short, "A")
+        + _row(rsid, rsid, 13, start, "A", alts, 1)
+        + _row(rsid, rsid, 13, start + 5000, "A", alts, 2),
+        stable=True,
+        strict_refuses=False,
+    )
+    spec = _spec(tmp_path, case)
+    result = compile_module(spec, tmp_path / "first", strict=True)
+    assert result.success and result.manifest, result.errors
+    weights = pl.read_parquet(tmp_path / "first" / "weights.parquet")
+    assert sorted(weights.select("start", "ref").rows()) == [
+        (pos, "A") for pos in (start, start, start + 5000, start + 5000)
+    ]
+    assert any("which picks that event" in w for w in result.warnings)
+    rev = reverse_module(tmp_path / "first", tmp_path / "rev")
+    second = compile_module(rev, tmp_path / "second", strict=True)
+    assert second.success and second.manifest, second.errors
+    assert result.manifest.artifact.digest == second.manifest.artifact.digest
+    assert content_signature(rev) == content_signature(spec)
+
+
+def test_mirror_direction_requires_one_reference() -> None:
+    rsid = "rs746071566"
+    short, long = "AGGAGTC", "AGGAGTCGGAGTC"
+
+    def locus(ref: str, alts: str) -> ResolutionRow:
+        return ResolutionRow(
+            variant_key=rsid,
+            rsid=rsid,
+            chrom="13",
+            start=48037782,
+            ref=ref,
+            alts=alts,
+            genome_build="GRCh38",
+            source="manual",
+            status="resolved",
+        )
+
+    calls = [VariantRow(rsid=rsid, genotype=f"{a}/{a}", state="risk", conclusion="c") for a in ("A", long)]
+    # The two insertion refs must never pool their alleles to tie the deletion.
+    loci = [locus("A", short), locus(short, long), locus(long, f"A,{short}")]
+    outcome = resolve_from_table(calls, {rsid: loci})
+    assert [(v.ref, v.genotype) for v in outcome.variants] == [(long, v.genotype) for v in calls]
+    # With both directions incomplete the witness-free expansion stands.
+    loci[-1] = locus(short, "A")
+    outcome = resolve_from_table(calls, {rsid: loci})
+    assert {(v.ref, v.alts, v.genotype) for v in outcome.variants} == {
+        (lo.ref, lo.alts, call.genotype) for lo in loci for call in calls
+    }
+
+
+def test_only_coordinate_free_observed_alleles_choose_a_direction() -> None:
+    rsid = "rs746071566"
+    short, long = "AGGAGTC", "AGGAGTCGGAGTC"
+    site = ("13", 48037782)
+    loci: list[LocusSpelling] = [
+        (*site, short, "A"),
+        (*site, "A", short),
+        (*site, "A", long),
+        ("13", site[1] + 5000, short, "A"),
+    ]
+    claims = [
+        (rsid, *site, "C/C"),
+        (rsid, None, None, None),
+        (rsid, None, None, "*"),
+        (rsid, None, None, "<DEL:6>"),
+        (rsid, None, None, f"A/{short}"),
+    ]
+    assert mirror_exclusions({rsid: loci}, claims=claims) == {}
+    # Two ALT records with one ref may supply the answer together. The
+    # second position is not a mirror and must not lose its deletion.
+    assert mirror_exclusions(
+        {rsid: loci}, claims=[*claims, (rsid.upper(), None, None, f"*|{long.lower()}")]
+    ) == {rsid: {0}}

@@ -21,7 +21,9 @@ from just_dna_compiler.compiler.tables import TABLE_KINDS, _model_rows, _Tables
 from just_dna_compiler.compiler.variant_checks import _check_build_coordinates, _CoordinateTable
 from just_dna_compiler.resolution import (
     _chrom,
+    _mirror_candidates,
     _positional_outcome,
+    _row_claims,
     _start,
     names_locus,
     resolve_positional_rows,
@@ -86,6 +88,8 @@ def unplaced_mirrored_genotypes(
     pharm_rows: Sequence[PharmVariantRow],
     resolution_rows: Iterable[ResolutionRow],
     genome_build: str,
+    *,
+    claims: Iterable[tuple[str | None, str | None, int | None, str | None]] | None = None,
 ) -> CodedWarning | None:
     """Preview the positional fill on copies and report unplaced mirrored calls (RM673).
 
@@ -95,6 +99,9 @@ def unplaced_mirrored_genotypes(
     if genome_build != DEFAULT_GENOME_BUILD:
         return None
     table = _by_key(_canonical_rows(resolution_rows))
+    table, _ = _mirror_candidates(
+        table, genome_build, claims=_row_claims(pharm_rows) if claims is None else claims
+    )
     copies = [row.model_copy() for row in pharm_rows]
     resolve_positional_rows(copies, table, genome_build)
     return _unplaced_mirrored_genotypes(copies, table, genome_build)
@@ -240,16 +247,15 @@ def _apply_positional_resolution(
     for csv_name, rows in positional:
         if not rows:
             continue
+        report = resolve_positional_rows(rows, resolution_table, genome_build) if applied else None
         if applied and csv_name == "pharm_variants.csv":
-            # The preview judges the fill, so it runs only where the fill does.
-            finding = unplaced_mirrored_genotypes(
-                pharm_rows=_model_rows(rows, PharmVariantRow),
-                resolution_rows=(locus for loci in resolution_table.values() for locus in loci),
-                genome_build=genome_build,
+            # The preview judges only an applied fill. Here we have that fill
+            # already, including decisions a pharm-only preview cannot make.
+            finding = _unplaced_mirrored_genotypes(
+                _model_rows(rows, PharmVariantRow), resolution_table, genome_build
             )
             if finding is not None:
                 warnings.append(finding)
-        report = resolve_positional_rows(rows, resolution_table, genome_build) if applied else None
         if csv_name == "haplotypes.csv" and (report is None or report.ref_gaps):
             # Coordinates are checked after the fill, which may supply the missing half.
             refused = refused_haplotypes.union(

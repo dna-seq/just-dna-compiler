@@ -48,6 +48,7 @@ from just_dna_compiler.compiler.variant_checks import (
 from just_dna_compiler.compiler.vrs_checks import _verify_vrs_ids, _vrs_coverage_warnings
 from just_dna_compiler.ladder import route
 from just_dna_compiler.resolution import (
+    _ChosenSites,
     _examples,
     _hostable_loci,
     _off_primary,
@@ -232,6 +233,7 @@ def resolve_variants(
     table_present: bool,
     strict: bool,
     _withdrawals_checked: bool = False,
+    _chosen_sites: _ChosenSites | None = None,
 ) -> ResolvedVariants:
     """Apply the active table to `variants`, or say once whether it was empty or missing.
 
@@ -240,7 +242,13 @@ def resolve_variants(
     """
     if table:
         # Both commands check all original subject keys together. A standalone call still checks its own.
-        outcome = _resolve_from_table(variants, table, genome_build, withdrawals_checked=_withdrawals_checked)
+        outcome = _resolve_from_table(
+            variants,
+            table,
+            genome_build,
+            withdrawals_checked=_withdrawals_checked,
+            chosen_sites=_chosen_sites,
+        )
         strict_refusals, warnings = outcome.channels(strict=strict)
         return ResolvedVariants(
             variants=outcome.variants,

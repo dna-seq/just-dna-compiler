@@ -152,6 +152,7 @@ from just_dna_compiler.compiler.resolution_step import (
 from just_dna_compiler.compiler.subjects import (
     MODULE_LOCUS_TABLES,
     RESOLUTION_SUBJECT_KEYS,
+    _module_candidates,
     _StudyIndex,
     module_subjects,
 )
@@ -468,7 +469,10 @@ def compile_module(
     if injected.deferred is not None:
         compile_deferred["resolution.csv"] = injected.deferred
     resolution_rows: list[ResolutionRow] = injected.rows
-    resolution_table: dict[str, list[ResolutionRow]] = injected.table
+    recorded_table = injected.table
+    resolution_table, chosen_sites = _module_candidates(
+        recorded_table, config.genome_build, authored={"variants.csv": variants, **kind_rows}
+    )
     resolution_sources: list[str] = []
     resolution_sig: str | None = None
     # 0/0 for a module with no active resolution table: no allele identities were attempted, which is a
@@ -543,6 +547,7 @@ def compile_module(
                 config.genome_build,
                 table_present=injected.present,
                 _withdrawals_checked=True,
+                _chosen_sites=chosen_sites,
                 strict=strict,
             )
             variants = resolved.variants
@@ -1010,7 +1015,15 @@ def compile_module(
     vrs_ids = VrsIds.of(resolution_rows, config.genome_build) if resolve_with_ensembl else VrsIds()
     # SNP core: weights/annotations only when the module actually has variants.
     weights_df = (
-        _build_weights(variants, config, studies, vrs_ids, resolution=placements, table_read=table_read)
+        _build_weights(
+            variants,
+            config,
+            studies,
+            vrs_ids,
+            resolution=placements,
+            recorded_resolution=recorded_table,
+            table_read=table_read,
+        )
         if variants
         else None
     )
@@ -1029,7 +1042,7 @@ def compile_module(
     studies_df = (
         # Gated like every resolution read: under `--no-resolve` the table was not read, so neither
         # a proxy's loci (RM331) nor the study lead's (RM604) may reach the artifact.
-        _build_studies(studies, module_name, placements, config.genome_build, variant_keys=variant_keys)
+        _build_studies(studies, module_name, recorded_table, config.genome_build, variant_keys=variant_keys)
         if studies
         else None
     )
@@ -1060,7 +1073,7 @@ def compile_module(
             # from the table's answer rather than from the row's own cells. Gated like every resolution
             # read, and NOT on the fill having applied: a row the fill left alone is the reason for it.
             table_df = with_resolution_loci(
-                table_df, placements or {}, config.genome_build, table_read=table_read
+                table_df, recorded_table, config.genome_build, table_read=table_read
             )
         table_df.write_parquet(output_dir / parquet_name, compression=compression)
         table_rows[parquet_name] = table_df.height

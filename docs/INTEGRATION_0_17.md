@@ -41,9 +41,17 @@ both sides are compared; `neutral`, `unknown`, `contested` and an empty cell tak
 pathogenic for one trait and protective against another, and its message says so. Nothing is filled or changed: a module that
 compiled before compiles to the same bytes and digests, with the warning added to its summary.
 
+**One direction per rsID at a mirrored indel (RM674, RM785).** When a row gains a longer allele
+that only the insertion spells, its siblings can move from the deletion to the insertion, even
+across tables. Enrichment and compilation use the whole module's allele statements, including
+on a selected `--rederive`. A disputed insertion cannot send those rows back to the deletion.
+
 ### Corrected derivations
 
-None yet.
+At rs746071566 a recompile can move `AGGAGTCGGAGTC/AGGAGTCGGAGTC` from the deletion to the
+whole insertion (RM674, RM785). The filled `ref` and `alts` in weights, drug and haplotype rows
+and any VRS identifiers selected from the locus can therefore change, as can `artifact.digest`.
+Score terms retain their authored ALTs. The authored `content_signature` is unchanged.
 
 ## 2. Per-consumer check / change lists
 
@@ -51,4 +59,4 @@ None yet.
 
 ## 3. Known issues
 
-INTEGRATION_0_16 § 3's items placed in 0.17 (RM674, RM800) stand until they merge.
+RM800 from INTEGRATION_0_16 § 3 stands until it merges.

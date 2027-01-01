@@ -36,7 +36,14 @@ from just_dna_format.vocab import MULTI_SEP
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.tables import TABLE_KINDS, study_coordinate_key
-from just_dna_compiler.resolution import _rsid_supplier, names_locus, usable_loci
+from just_dna_compiler.resolution import (
+    _ChosenSites,
+    _mirror_candidates,
+    _row_claims,
+    _rsid_supplier,
+    names_locus,
+    usable_loci,
+)
 
 #: The injected `resolution.csv`, keyed by `variant_key` as every compile path holds it.
 ResolutionTable = Mapping[str, Sequence[ResolutionRow]]
@@ -81,6 +88,17 @@ RESOLUTION_SUBJECT_KEYS: dict[str, str] = {
     **dict.fromkeys(MODULE_LOCUS_TABLES, "variant_key"),
     "studies.csv": "proxy_rsid",
 }
+
+
+def _module_candidates(
+    table: dict[str, list[ResolutionRow]],
+    genome_build: str,
+    *,
+    authored: Mapping[str, Sequence[BaseModel]],
+) -> tuple[dict[str, list[ResolutionRow]], _ChosenSites]:
+    """Collect before any positional fill, from the same surviving rows in both commands."""
+    rows = (row for name in MODULE_LOCUS_TABLES for row in authored.get(name, ()))
+    return _mirror_candidates(table, genome_build, claims=_row_claims(rows))
 
 
 @dataclass(frozen=True)

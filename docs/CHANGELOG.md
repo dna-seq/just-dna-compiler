@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-01 — RM674: sibling rows at a mirrored indel agree on the event that spells their alleles (a minor, for 0.17)
+
+At rs746071566 a longer insertion could land on the deletion, or the same calls in a different
+order could fail under `strict`. Enrichment and compilation now choose one direction when only
+one spells all the module's alleles under one reference. The insertion keeps both ALTs, including
+when a genotype calls both of them (RM785). A longer allele in one table can move a sibling in
+another. Recompiling a recorded table can therefore change the filled alleles and artifact digest.
+Reverse keeps the recorded loci and the authored content signature holds.
+
 ## 2027-01-01 — RM811: validate and compile warn about opposite signs on one row (a minor, for 0.17)
 
 A row could say `risk` in `state` and `protective` in `direction` without a warning. Both commands now

@@ -19,6 +19,7 @@ from just_dna_compiler.resolution import (
     LocusSpelling,
     contradiction_reason,
     hosting_verdict,
+    mirror_exclusions,
     placed_withdrawals,
     site_verdicts,
     undecided_reason,
@@ -816,8 +817,19 @@ def _warn_spellable_deletions(
     return records, "no_reference" if unread else None
 
 
+def _mirror_claims(
+    subjects: Iterable[Subject],
+) -> Iterable[tuple[str | None, str | None, int | None, str | None]]:
+    return ((v.rsid, v.chrom, v.start, v.constraint) for v in subjects)
+
+
 def _check_mirrored_placements(
-    spec_dir: Path, rows: list[ResolutionRow], genome_build: str, *, result: EnrichmentResult
+    spec_dir: Path,
+    rows: list[ResolutionRow],
+    genome_build: str,
+    *,
+    result: EnrichmentResult,
+    authored: list[Subject],
 ) -> None:
     """Preview the compiler's positional fill on the proposed table, before any file commits."""
     path = spec_dir / "pharm_variants.csv"
@@ -831,7 +843,7 @@ def _check_mirrored_placements(
         raise EnrichmentError(f"pharm_variants.csv is invalid: {errors[0]}")
     asserted = overlaid_input_rows(spec_dir, "resolution.csv", rows, error=EnrichmentError)
     finding = unplaced_mirrored_genotypes(
-        pharm_rows=pharm, resolution_rows=asserted, genome_build=genome_build
+        pharm_rows=pharm, resolution_rows=asserted, genome_build=genome_build, claims=_mirror_claims(authored)
     )
     result.unplaced_mirrored = finding
     if finding is None:
@@ -1829,7 +1841,26 @@ def _run_enrichment(
             # Witnesses were loaded and held no counterpart for anything placed: a comparison over zero
             # subjects is a skip with the one-witness count as its sentence, never a `ran` 0 of 0.
             placement.not_checked = "nothing_to_check"
+    # RM674: the witness judges the source's whole answer, but cannot choose an
+    # event missing an allele. Ask before removing disputed loci, using even the
+    # siblings lost to deduplication or outside the re-derivation selection.
+    excluded = mirror_exclusions(
+        {
+            rsid: [locus_key(lo) for lo in rsid_to_loci[rsid]]
+            for rsid in fresh_rsids
+            if genome_build == "GRCh38" and len(rsid_to_loci[rsid]) > 1
+        },
+        claims=_mirror_claims(authored_rows),
+    )
+    coordinate_sites = {
+        (key_compared("chrom", row.chrom), key_int(row.start))
+        for row in variants
+        if excluded and row.chrom is not None and row.start is not None
+    }
     disputed = set(placement.withheld)
+    for rsid, omitted in excluded.items():
+        if not any(placement.keeps(rsid, lo) for i, lo in enumerate(rsid_to_loci[rsid]) if i not in omitted):
+            disputed.add(rsid)
     # A disputed subject whose overlay states a whole placement is not unresolved any more: the compile
     # applies the author's answer. Read-only (RM136); the finding is still counted in the record.
     answered = answered_placements(spec_dir)
@@ -2035,7 +2066,12 @@ def _run_enrichment(
             # evidence would invent a selection the row never made.
             # A locus holding an allele two authorities place as different events is not written
             # (RM267); the rest of the rsID's loci are, and `disputed` above caught the all-withheld case.
-            all_loci = [lo for lo in rsid_to_loci.get(v.rsid, []) if placement.keeps(v.rsid, lo)]
+            omitted = excluded.get(v.rsid, set())
+            all_loci = [
+                lo
+                for i, lo in enumerate(rsid_to_loci.get(v.rsid, []))
+                if i not in omitted and placement.keeps(v.rsid, lo)
+            ]
             # Everything the links offered for the rsID this run, before any of the filters below narrow
             # it: what the rows written here record as `source_loci` when they place less (RM387).
             offered = [
@@ -2163,6 +2199,17 @@ def _run_enrichment(
                 loci, twins = select_par_representative(loci, build=genome_build)
                 par_twins_dropped.extend(
                     (v.rsid, str(t.get("chrom")), int(t.get("start") or 0)) for t in twins
+                )
+            if omitted and coordinate_sites and len(loci) > 1:
+                # An expansion re-keys onto coordinates. Preserve the evidence
+                # that a claimed site was mirrored, or RM449 cannot recognise
+                # the collision at compile time. These rows are recorded facts,
+                # excluded again from fill candidates before the join.
+                claimed_sites = coordinate_sites.intersection(locus_key(lo)[:2] for lo in loci)
+                loci.extend(
+                    lo
+                    for i, lo in enumerate(rsid_to_loci[v.rsid])
+                    if i in omitted and locus_key(lo)[:2] in claimed_sites and placement.keeps(v.rsid, lo)
                 )
             if loci:
                 if v.chrom is not None and verify_written_only:
@@ -3474,7 +3521,7 @@ def _run_enrichment(
             )
         )
 
-    _check_mirrored_placements(spec_dir, out, genome_build, result=result)
+    _check_mirrored_placements(spec_dir, out, genome_build, result=result, authored=authored_rows)
 
     drafted_superseded = _split_by_layer(dataset_currency.behind)[0] if dataset_currency is not None else []
     if mode == "strict" and dataset_currency is not None and drafted_superseded:

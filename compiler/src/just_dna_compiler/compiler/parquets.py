@@ -87,6 +87,7 @@ def _build_weights(
     vrs: VrsIds | None = None,
     *,
     resolution: ResolutionTable | None = None,
+    recorded_resolution: ResolutionTable | None = None,
     table_read: bool = False,
 ) -> pl.DataFrame:
     """Build the weights.parquet DataFrame from validated variant rows, the locus-level columns
@@ -99,6 +100,8 @@ def _build_weights(
     module_name = config.module.name
     records: list[dict[str, _Cell]] = []
     index = _StudyIndex(studies or [], resolution, config.genome_build)
+    # A mirror decision narrows the study join, but reverse must see both directions.
+    carried_table = recorded_resolution if recorded_resolution is not None else resolution or {}
     vrs = vrs or VrsIds()
     #: Per record, the key the table files it under and what reverse's cell rebuild would write (RM364).
     authored_keys: list[str] = []
@@ -213,7 +216,7 @@ def _build_weights(
                 # which hold the author's coordinate wherever the fill left the row alone. Last. ──
                 "resolution_loci": (
                     loci := resolution_loci(
-                        authored_key, resolution or {}, config.genome_build, table_read=table_read
+                        authored_key, carried_table, config.genome_build, table_read=table_read
                     )
                 ),
             }

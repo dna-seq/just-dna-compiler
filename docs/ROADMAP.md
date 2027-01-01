@@ -2040,6 +2040,15 @@ starting with `A/L` that 0.15.3 accepts.
 of its own ALTs. In either order, `A/L` and `M/L` produced four weights rows instead of two,
 including an `M/L` row on `A>L`.
 
+**Built (2027-01-01, on the `0.17` branch).** Enrichment, validation and compilation use one
+direction for the rsID when only that direction spells the module's stated alleles under one REF.
+The choice precedes dispute filtering and includes every sibling on a selected `--rederive`.
+Coordinate claims survive expansion, and reverse retains the recorded loci. Ties and incomplete
+matches keep the existing rules. The witness still judges whole loci (per-ALT verdicts are RM812).
+
+**Residuals** to file: list `mirror_exclusions` and the preview's `claims` keyword in the 0.17
+integration note's public names section.
+
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
 **Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in a later even minor, read again at 0.18's scoping, only by wrapping sources others publish (D38); it left 0.16 on 2026-12-30 by its stated default** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
@@ -2305,6 +2314,13 @@ The homozygous genotype `AGGAGTCGGAGTC/AGGAGTCGGAGTC` was already wrong in 0.15.
 
 The four passes of RM785 were reverted in 0.16 after round 2 found refusals of valid 0.15.3 modules,
 silent fills on loci missing a called allele and duplicate fills at the same site.
+
+**Built (2027-01-01, on the `0.17` branch).** RM674 keeps the multi-ALT insertion whole for
+both `M/L` and `L/L`, including when a sibling states only the shared alleles. The matrix checks
+each filled call and both round-trip identities on fresh and previously recorded placements.
+There is no per-genotype split or new key, and separate positions keep their prior behaviour (RM807).
+
+**Residuals** none.
 
 ## RM791 — a `period_prevalence` row with no `population` loses its period, and nothing says so
 
