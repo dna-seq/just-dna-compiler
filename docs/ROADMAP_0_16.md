@@ -192,6 +192,13 @@ insertion is filled on the deletion), a known issue in INTEGRATION_0_16.
 
 **No third round.** The same reviewer re-runs its scripts on the result and reads those two diffs, beside CI and the full acceptance. Only something worse than 0.15.3 still blocks.
 
+**That last read (2027-01-01, on c09ab773).** The removal is clean: every round-2 script equals 0.15.3. RM808 closed only part of class 2. Of the reviewer's 108 probe cases, 14 compile under `strict` in 0.15.3 and are refused in 0.16:
+
+- **10 block.** The row leaves `alts` blank at a respelled coordinate, and a scoring term of the same rsID gets a verdict at another coordinate key. RM808 gets a second pass, done when these cases equal 0.15.3.
+- **4 stay refused (the pm).** A second `variants.csv` row states a wrong ALT at the row's own coordinate. 0.15.3 passed it on the other row's verdict, which is the leak RM747 and RM783 were made to close, and the author can repair it by correcting the cell. This is the one intended difference from 0.15.3. INTEGRATION_0_16 names it, and the suite asserts all four as refused. It holds only for a row that was judged and found to disagree: a row nobody judged is the first case and blocks.
+
+The reviewer then re-runs the probe matrix on the second pass and reads that diff alone.
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).
