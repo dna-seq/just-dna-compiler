@@ -50,6 +50,7 @@ PREFLIGHT_ONLY: frozenset[str] = frozenset(
         "_check_phenotype_classes",
         "_check_population_without_ancestry",
         "_check_qual_floor_on_reference_evidence",
+        "_check_row_signs",
         "_check_scoring",
         "_check_study_effect_directions",
         "_check_trait_facts",

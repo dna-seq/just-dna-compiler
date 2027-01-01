@@ -13,6 +13,24 @@ Feature: The spec directory and the cells inside it
   are silently dropped and the compile is green.
 
   # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _check_row_signs
+  @code:state_direction_disagree @actionable @both_modes
+  Scenario: the legacy state and the direction disagree on one genotype
+    Given a variants.csv row stating risk in state and protective in direction
+    When the module is validated or compiled
+    Then a warning says "state and direction give opposite signs"
+    And both cells keep their values
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _check_row_signs
+  @code:clin_sig_opposite_sign @actionable @both_modes
+  Scenario: a clinical call and a protective effect may describe different traits
+    Given a diplotypes.csv row stating pathogenic in clin_sig and protective in direction
+    When the module is validated or compiled
+    Then a warning says "clin_sig and other cells give opposite signs"
+    And it asks the author to confirm the combination even under strict
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
   # anchor: _check_misspelled_tables
   @code:table_file_near_miss @actionable @both_modes
   Scenario: a mistyped table name, one small edit from a real one

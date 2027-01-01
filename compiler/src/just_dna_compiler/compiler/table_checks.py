@@ -11,6 +11,7 @@ from pathlib import Path
 from just_dna_format.alleles import NUCLEOTIDES
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import MeasureBinRow, format_group_key, validate_bins
+from just_dna_format.derive import benign_from_clin_sig, pathogenic_from_clin_sig
 from just_dna_format.findings import CodedError, CodedRefusal, CodedWarning, restate
 from just_dna_format.keys import (
     KeyAllele,
@@ -38,9 +39,15 @@ from just_dna_format.pgx import (
 )
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key
 from just_dna_format.sources import SourceRow
-from just_dna_format.spec import StudyRow, VariantRow, citation_key, cited_as
+from just_dna_format.spec import VALID_STATES, StudyRow, VariantRow, citation_key, cited_as
 from just_dna_format.spelling import gene_key, module_taxon, source_taxa
-from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RECOMMENDED_PHENOTYPE_CLASSES
+from just_dna_format.vocab import (
+    EFFECT_MEASURE_NULLS,
+    RECOMMENDED_PHENOTYPE_CLASSES,
+    VALID_CLIN_SIG,
+    VALID_DIRECTIONS,
+    match_vocab,
+)
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.subjects import (
@@ -56,10 +63,12 @@ from just_dna_compiler.compiler.tables import (
     _TABLE_DUPE_KEYS,
     _TABLE_KIND_CSVS,
     AUTHORED_NON_KIND_TABLES,
+    TABLE_KINDS,
     _fact_rows,
     _key_fields,
     _model_rows,
     _RowKey,
+    _Tables,
     key_is_canonical,
     same_row,
 )
@@ -1161,6 +1170,111 @@ def _examples(groups: list[str], limit: int = 3, *, separator: str = "; ") -> st
     shown = separator.join(groups[:limit])
     extra = len(groups) - limit
     return f"e.g. {shown}" + (f" (+{extra} more)" if extra > 0 else "")
+
+
+# RM811. Follow the weight convention (protective positive). Keep the unsigned members
+# explicit so the vocabulary walk catches an addition even if it would never fire a warning.
+_SIGN_VOCABS = {"state": VALID_STATES, "direction": VALID_DIRECTIONS, "clin_sig": VALID_CLIN_SIG}
+_EFFECT_SIGNS: dict[str, int | None] = {
+    member: sign
+    for member, sign in (("protective", 1), ("risk", -1), ("neutral", None))
+    if member in VALID_STATES and member in VALID_DIRECTIONS
+}
+_SIGNS: dict[str, dict[str, int | None]] = {
+    "state": {**_EFFECT_SIGNS, "significant": None, "alt": None, "ref": None},
+    "direction": {**_EFFECT_SIGNS, "unknown": None, "contested": None},
+    "clin_sig": {
+        **{call: -1 for call in VALID_CLIN_SIG if pathogenic_from_clin_sig(call) is True},
+        **{call: 1 for call in VALID_CLIN_SIG if benign_from_clin_sig(call) is True},
+        "risk_factor": -1,
+        "protective": 1,
+        "uncertain_significance": None,
+        "drug_response": None,
+        "association": None,
+        "affects": None,
+        "conflicting": None,
+        "not_provided": None,
+        "other": None,
+    },
+}
+_CLINICAL_FLAGS = ("pathogenic", "benign")
+_SIGN_COLUMNS = frozenset((*_SIGN_VOCABS, *_CLINICAL_FLAGS))
+_AUTHORED_MODELS: tuple[tuple[str, type[BaseModel]], ...] = (
+    (VARIANTS_CSV, VariantRow),
+    ("studies.csv", StudyRow),
+    *((name, model) for name, _, model in TABLE_KINDS),
+    *((table.csv, table.model) for table in AUTHORED_NON_KIND_TABLES),
+)
+_SIGN_TABLES = {
+    csv_name: model
+    for csv_name, model in _AUTHORED_MODELS
+    if len(_SIGN_COLUMNS.intersection(model.model_fields)) >= 2
+}
+
+
+def _stated_sign(row: BaseModel, field: str) -> int | None:
+    value = getattr(row, field, None)
+    if field in _CLINICAL_FLAGS:
+        # Denying one classification does not assert the other.
+        return _SIGNS["clin_sig"][field] if value is True else None
+    if not isinstance(value, str) or not value:
+        return None
+    member = match_vocab(value.casefold(), _SIGN_VOCABS[field])
+    return _SIGNS[field][member] if member is not None else None
+
+
+def _sign_example(row: BaseModel, index: int, fields: Sequence[str]) -> str:
+    label = f"row {index}"
+    if isinstance(row, VariantRow):
+        label += f" ({row.variant_key} genotype {row.genotype})"
+    elif hasattr(row, "_KEY_FIELDS"):
+        label += "".join(
+            f" {key}={getattr(row, key)}" for key in _key_fields(row) if getattr(row, key) is not None
+        )
+    return f"{label}: " + ", ".join(f"{name}={getattr(row, name)!r}" for name in fields)
+
+
+def _check_row_signs(tables: _Tables) -> list[str]:
+    """Compare the original authored rows once, regardless of locus expansion. Never infer a sign.
+
+    One example per row and reason, even when the clinical call opposes several cells.
+    The clinical question can involve two traits, so both findings stay advisory in strict mode.
+    """
+    warnings: list[str] = []
+    for name in sorted(_SIGN_TABLES):
+        effects: list[str] = []
+        clinical: list[str] = []
+        for index, row in enumerate(tables.get(name, ()), start=1):
+            state = _stated_sign(row, "state")
+            direction = _stated_sign(row, "direction")
+            if state is not None and direction is not None and state != direction:
+                effects.append(_sign_example(row, index, ("state", "direction")))
+            call = _stated_sign(row, "clin_sig")
+            if call is None:
+                continue
+            opposed = [field for field, sign in (("state", state), ("direction", direction)) if sign == -call]
+            opposed.extend(flag for flag in _CLINICAL_FLAGS if _stated_sign(row, flag) == -call)
+            if opposed:
+                clinical.append(_sign_example(row, index, ("clin_sig", *opposed)))
+        if effects:
+            warnings.append(
+                CodedWarning(
+                    "state_direction_disagree",
+                    f"{name}: state and direction give opposite signs in {len(effects)} row(s) "
+                    f"({_examples(effects)}). Check which direction you intended.",
+                )
+            )
+        if clinical:
+            warnings.append(
+                CodedWarning(
+                    "clin_sig_opposite_sign",
+                    f"{name}: clin_sig and other cells give opposite signs in {len(clinical)} row(s) "
+                    f"({_examples(clinical)}). This can be true. A variant pathogenic for one trait may "
+                    "protect against another, as in sickle-cell carriers protected against malaria. "
+                    "Confirm that the row means this.",
+                )
+            )
+    return warnings
 
 
 def _check_variant_without_study(variants: list[VariantRow], study_index: _StudyIndex) -> list[str]:

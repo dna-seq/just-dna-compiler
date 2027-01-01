@@ -141,6 +141,7 @@ from just_dna_compiler.compiler.table_checks import (
     _check_misspelled_tables,
     _check_phenotype_classes,
     _check_population_without_ancestry,
+    _check_row_signs,
     _check_study_effect_directions,
     _check_variant_without_study,
     _cross_validate_haplotype_definitions,
@@ -1713,16 +1714,14 @@ def _validate_spec(
     stats.update(module_stats(variants, gene_bearing))
     all_warnings.extend(_check_composite_gene_cells(variants, gene_bearing))
     # RM366. Authored cells only, so the compile inherits the finding from this pre-flight.
-    all_warnings.extend(
-        _check_half_stated_pairs(
-            {
-                "variants.csv": variants,
-                "studies.csv": studies,
-                **loaded_kinds,
-                **{table.csv: non_kind[table.csv][0] for table in AUTHORED_NON_KIND_TABLES},
-            }
-        )
-    )
+    authored_tables: _Tables = {
+        "variants.csv": variants,
+        "studies.csv": studies,
+        **loaded_kinds,
+        **{table.csv: non_kind[table.csv][0] for table in AUTHORED_NON_KIND_TABLES},
+    }
+    all_warnings.extend(_check_half_stated_pairs(authored_tables))
+    all_warnings.extend(_check_row_signs(authored_tables))
 
     return (
         ValidationResult(

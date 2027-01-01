@@ -192,6 +192,8 @@ detectable without any reference. This is where most real authoring bugs are cau
 | `faf95 ≤` the group's own AF | a CI lower bound sits below its point estimate | warning |
 | `oe_lof_lower ≤ oe_lof ≤ loeuf` | an estimate lies inside its own interval | warning |
 | `obs_lof / exp_lof == oe_lof` | the same quantity, stored three ways | warning |
+| `state` ↔ `direction` | opposite answers about the same effect on one row | warning in both modes |
+| `clin_sig` ↔ `state`, `direction`, `pathogenic` or `benign` | opposite signs on one row may describe different traits | warning in both modes |
 | direction ↔ weight sign | two encodings of one claim | warning |
 | `p_value` string ↔ the mantissa/exponent pair | two encodings of one number | warning / error in `strict` |
 | MT/Y two-allele genotype | ploidy contradicts the contig | warning |
@@ -2465,6 +2467,25 @@ the concrete form of the standing rule: never derive an emitted row or a manifes
 
 ## Warning texts a consumer keys on
 
+### Opposite signs on one row (0.17, RM811)
+
+| Code | Pinned fragment | What to check |
+|---|---|---|
+| `state_direction_disagree` | “state and direction give opposite signs” | Which effect did the author intend for this genotype? |
+| `clin_sig_opposite_sign` | “clin_sig and other cells give opposite signs” | Check the call against the stated effect and any affirmative legacy flags. A variant pathogenic for one trait can protect against another. Confirm that the row means this. |
+
+The preflight checks every authored table with at least two of these columns. It compares
+`risk` with `protective` across `state` and `direction`. For the comparison with `clin_sig`,
+`pathogenic`, `likely_pathogenic` and `risk_factor` fall on the risk side, and `benign`,
+`likely_benign` and `protective` on the other. A true `pathogenic` or `benign` flag states
+that sign for comparison with `clin_sig`. A false flag does not establish its opposite.
+Other values, including `neutral`, `unknown`, `contested` and empty cells, supply no sign.
+
+Validate and compile warn once per table and code, even under `strict`. Each warning counts
+affected rows and shows up to three examples in authored order with the conflicting values.
+A row counts once for a clinical call even if several cells oppose it. No value is inferred
+or changed. The enricher’s comparison with ClinVar is independent.
+
 ### Species and assembly (0.14, RM652 and RM666)
 
 Validate and compile use the same checks before creating the output directory. The format
@@ -2613,6 +2634,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   `rsid_coordinate_disagrees`, `rsid_placements_disagree`, `locus_hosting_undecidable`,
   `locus_cannot_host_genotype`, `rsid_no_hosting_locus`
 - **VRS** — `vrs_id_unverifiable`, `vrs_coverage_incomplete`, `vrs_version_differs`
+- **opposite signs on one row** — `state_direction_disagree`, `clin_sig_opposite_sign`
 - **`variants.csv` coherence** — `weight_sign_disagrees_with_effect`, `genotype_allele_not_at_locus`,
   `effect_allele_not_at_locus`, `genotype_coverage_gap`, `conclusion_names_other_genotype`,
   `qual_floor_on_reference_evidence`,

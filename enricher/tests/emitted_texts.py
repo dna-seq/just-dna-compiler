@@ -415,6 +415,16 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "test_draft_read_errors.py",
     ),
     Carried("just_dna_compiler.compiler.load", "cannot be read as CSV", "test_draft_read_errors.py"),
+    Carried(
+        "just_dna_compiler.compiler.table_checks",
+        "state and direction give opposite signs",
+        "../../compiler/tests/test_row_signs.py",
+    ),
+    Carried(
+        "just_dna_compiler.compiler.table_checks",
+        "clin_sig and other cells give opposite signs",
+        "../../compiler/tests/test_row_signs.py",
+    ),
     Text("concordance", "Wrote the clinical-significance concordance record"),
     Text("concordance", "is present but unreadable"),
     Text("concordance", "dropped calls from unconsulted authorities", "test_concordance_dropped_calls.py"),

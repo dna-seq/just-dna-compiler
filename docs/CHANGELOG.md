@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-01 — RM811: validate and compile warn about opposite signs on one row (a minor, for 0.17)
+
+A row could say `risk` in `state` and `protective` in `direction` without a warning. Both commands now
+report `state_direction_disagree` for that conflict and `clin_sig_opposite_sign` when a clinical call
+opposes a stated effect or an affirmative `pathogenic` or `benign` flag. The clinical combination can
+be intentional when the traits differ. Both findings stay warnings under `strict`. They change no
+cells or digests. Older readers that enforce the closed warning vocabulary reject either new code
+in `warnings_summary`.
+
 ## 2027-01-01 — RM814: the index link to RM789 opens its entry on the documentation site (a patch, for 0.16.1)
 
 The index row of RM789 linked a heading holding `<dimension>` in angle brackets. The repository's link test keeps that word in the

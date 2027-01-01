@@ -1,0 +1,54 @@
+# Integrating 0.17 — what changed against the 0.16 surfaces
+
+**A preview, in progress.** Opened with the `0.17` branch on 2027-01-01, the day 0.16.0 was cut. It grows as each item
+merges (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6) and is complete only at the 0.17 cut; until then a section here can
+still change. It is written in the shape of [INTEGRATION_0_16.md](INTEGRATION_0_16.md), for the consumers named there.
+
+**What 0.17 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), scoped in
+[ROADMAP_0_17.md](ROADMAP_0_17.md). Everything 0.16 changed is in [INTEGRATION_0_16.md](INTEGRATION_0_16.md) and is not
+repeated here.
+
+**Versions on the branch.** All three packages stay at 0.16.0 until one needs a surface of another's that no published
+version carries; the cut moves all three by one number.
+
+## 1. The surface delta
+
+### Old-reader breaks
+
+The table is checked against the closed vocabularies of 0.16.0 (the `v0.16.0` tag) by
+`schema/tests/test_old_reader_breaks.py`, so it lists every new closed member of `just-dna-format`.
+
+| Closed vocabulary and field binding | New member |
+| --- | --- |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM811) | `state_direction_disagree` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM811) | `clin_sig_opposite_sign` |
+
+A reader on 0.16 that validates a manifest or a verification document carrying either code in a warnings summary rejects it.
+
+`VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
+it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
+
+### New public names and fields
+
+None yet.
+
+### Behaviour changes
+
+**A row whose own cells disagree about the sign is warned about (RM811).** `validate` and `compile` warn, in both modes and
+never as an error, when one row states opposite signs: `state` against `direction` (`state_direction_disagree`), or `clin_sig`
+against `state`, `direction` or an affirmative `pathogenic` or `benign` flag (`clin_sig_opposite_sign`). Only cells stated on
+both sides are compared; `neutral`, `unknown`, `contested` and an empty cell take no part. The second can be true, a variant
+pathogenic for one trait and protective against another, and its message says so. Nothing is filled or changed: a module that
+compiled before compiles to the same bytes and digests, with the warning added to its summary.
+
+### Corrected derivations
+
+None yet.
+
+## 2. Per-consumer check / change lists
+
+None yet.
+
+## 3. Known issues
+
+INTEGRATION_0_16 § 3's items placed in 0.17 (RM674, RM800) stand until they merge.

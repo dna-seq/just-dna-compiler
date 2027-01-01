@@ -11,8 +11,8 @@ import pytest
 from just_dna_compiler.compiler.table_checks import _KNOWN_SPEC_FILES
 
 _ROOT = Path(__file__).resolve().parents[2]
-_TAG = "v0.15.0"
-_NOTE = _ROOT / "docs/INTEGRATION_0_16.md"
+_TAG = "v0.16.0"
+_NOTE = _ROOT / "docs/INTEGRATION_0_17.md"
 
 
 def test_upgrade_note_names_new_csv_files(tmp_path: Path, release_tags: list[str]) -> None:

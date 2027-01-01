@@ -2572,7 +2572,12 @@ tables on this machine (this repository's `data/`, just-module-creator, just-dna
 - **Only cells that are stated on both sides are compared.** `neutral`, `unknown`, `contested` and an empty cell take no part, and nothing is filled.
 - **It runs on every table that carries two of the columns**, by a walk over the models, never a list.
 
-**Residual:** the 41 reversals it cannot see are rows with one such column only. No offline check can judge those.
+**Built (2027-01-01, on the `0.17` branch).** The shared preflight walks authored table models and warns once per table and reason,
+with affected row counts and examples. `state_direction_disagree` compares the two effect cells. `clin_sig_opposite_sign` compares
+the clinical call with each stated effect and affirmative legacy flag. Neither warning escalates under `strict`, fills a cell or
+changes the ClinVar cross-check. The unchanged examples give neither warning. The check cannot judge a lone sign.
+
+**Residuals** The 41 reversals on rows with only one sign remain beyond an offline check, as decided. No new item.
 
 ## RM812 — at a mirrored site with a further unwitnessed ALT, the insertion reads `unplaced` though both stated events are witnessed
 

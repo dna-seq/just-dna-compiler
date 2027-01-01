@@ -1811,6 +1811,8 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "vrs_coverage_incomplete",  # alleles in resolution.csv that carry no VA at all
         "vrs_version_differs",  # a VA minted under a VRS minor other than the pinned one (RM304)
         # ── variants.csv coherence ──
+        "state_direction_disagree",  # one row states opposite effect directions
+        "clin_sig_opposite_sign",  # clinical call opposite an effect or a legacy flag on the row
         "weight_sign_disagrees_with_effect",  # `weight`'s sign contradicts `state` or `direction`
         "genotype_allele_not_at_locus",  # a genotype names an allele the locus does not carry
         "effect_allele_not_at_locus",  # `effect_allele` is not among the locus's alleles
