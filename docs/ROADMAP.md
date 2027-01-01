@@ -3920,6 +3920,22 @@ suggestions link RM84 and RM16 at entries that now live in `ROADMAP_0_16.md` and
 **Repair.** Point each link at the heading as rendered, and find out why `schema/tests/test_doc_links.py` does not
 catch them (an anchor the link test cannot see is the finding, if so).
 
+## RM815 — how many real quote misses the archive reader settles is unmeasured: the S290 archives were never run through it
+
+**Severity** low · **Status** open — **a patch, proposed** (a residual of RM774, the lead, 2027-01-01, filed at the 0.16.0 cut; unsized, for the pm) · **Owner** enricher (`literature`, `_SupplementReport`) · *related* RM774, RM670, RM767
+
+**What is missing.** RM774 (0.16) searches one level of publisher archives for a quote. Its build says it "did not
+measure how many real misses this settles": the local sample of the S290 articles (outside the repository,
+`/data/just-dna-repro/s290/`) held the listings and not the archive bytes, so the reader was exercised on
+fixtures and on no real publisher archive.
+
+**Measure.** Once the local sample includes the archive bytes, run the 0.16 reader over the S290 archives and report,
+per article: the files read, the files named as unread and why (the 200-file cap, the allowance, a deeper archive, an
+unreadable member), and the quotes found inside an archive. A miss the reader settles wrongly is a defect and its
+own item; a cap that real archives reach is a finding for the pm, since the cap was chosen and not measured.
+
+**Nothing to build** unless the measurement shows a defect.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
