@@ -1375,7 +1375,7 @@ In the first three rows an authored quote is recorded as absent from an article 
 
 **What the build recorded as left.** none.
 
-## RM789 — a worksheet whose `<dimension>` is too small loses every cell outside it, and the search counts as complete
+## RM789 — a worksheet whose `dimension` tag is too small loses every cell outside it, and the search counts as complete
 
 **SHIPPED, cut 2027-01-01 as `v0.16.0`.** Built on the `0.16` branch.
 

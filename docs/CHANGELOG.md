@@ -41,6 +41,24 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-01 — RM814: the index link to RM789 opens its entry on the documentation site (a patch, for 0.16.1)
+
+The index row of RM789 linked a heading holding `<dimension>` in angle brackets. The repository's link test keeps that word in the
+heading's anchor and the documentation site drops it, so the link passed the test and opened the top of the page on the site. The heading
+now says `dimension` without the brackets, and both agree. The other two notices of the strict build stay as they are: both links sit
+inside a consumer's report, which is kept as it was written, and the link test exempts them for that reason
+([RM814](ROADMAP.md#rm814--three-document-links-point-at-headings-that-moved-rm789s-worksheet-and-the-archived-suggestions-naming-rm84-and-rm16)).
+Documentation only: no package changes.
+
+## 2027-01-01 — RM813: the ClinPGx oversized-field test no longer depends on which test ran before it (a patch, for 0.16.1)
+
+`csv.field_size_limit` is one setting for the whole process, and building a ClinPGx snapshot raises it. One case of
+`enricher/tests/test_draft_read_errors.py` wrote a field just over the limit in force and then built a snapshot, so the field was
+oversized only when an earlier test in the same worker had already built one: run alone, the case failed. Every test of that file now
+runs at the builder's limit and puts the previous one back
+([RM813](ROADMAP.md#rm813--the-clinpgx-oversized-field-test-depends-on-the-process-wide-csv-field-limit-an-earlier-test-left-behind)).
+Tests only: no package changes.
+
 ## 2027-01-01 — `v0.16.0`: format, compiler, enricher 0.16.0 (a minor, the `0.16` branch)
 
 **Cut on 2027-01-01** from the `0.16` branch with `main` merged in. An even minor (features and the maintainer's

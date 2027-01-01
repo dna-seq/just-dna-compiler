@@ -2593,7 +2593,7 @@ without shipping this: such a module shows itself by `rsid_genotype_reads_as_two
 
 ## RM813 — the ClinPGx oversized-field test depends on the process-wide CSV field limit an earlier test left behind
 
-**Severity** low · **Status** open — **a patch, decided: 0.16.1** (sized by the pm, 2027-01-01; a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** enricher tests · *related* RM808
+**Severity** low · **Status** **built on `main` for 0.16.1** (the lead, 2027-01-01) — a patch, decided: 0.16.1 (sized by the pm, 2027-01-01; a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** enricher tests · *related* RM808
 
 **What is wrong.** RM808's second build saw one ClinPGx test about an oversized CSV field fail once in a parallel run of
 the reference-example tests and pass in all ten tests of its file run serially. `csv.field_size_limit` is
@@ -2604,9 +2604,17 @@ worker observes. Which test fails depends on how xdist distributes the files.
 depend on the worker's history. Reproduce it first by running the snapshot-building test and this one in one process
 in that order.
 
+**Built (the lead, 2027-01-01).** The case is `test_projection_uses_the_callers_error[False-clinpgx]` in
+`enricher/tests/test_draft_read_errors.py`, and the order was the reverse of the one guessed above: the case damages
+the table at the limit in force and then builds the snapshot itself, which raises the limit, so it passed only where
+an earlier test had raised it already. Run alone in a fresh process it failed; with the file's autouse fixture, which
+sets the builder's limit and restores the previous one, it passes alone and the file's ten tests pass together.
+
+**Residuals** none
+
 ## RM814 — three document links point at headings that moved: RM789's worksheet, and the archived suggestions naming RM84 and RM16
 
-**Severity** low · **Status** open — **a patch, decided: 0.16.1** (sized by the pm, 2027-01-01; a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** docs · *related* RM808, RM789, RM84, RM16
+**Severity** low · **Status** **built on `main` for 0.16.1** (the lead, 2027-01-01) — a patch, decided: 0.16.1 (sized by the pm, 2027-01-01; a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** docs · *related* RM808, RM789, RM84, RM16
 
 **What is wrong.** The strict documentation build reports three unresolved anchors, as notices rather than failures:
 the RM789 index row links a worksheet heading by a slug the rendered heading does not have, and two archived consumer
@@ -2617,6 +2625,16 @@ catch them (an anchor the link test cannot see is the finding, if so). Found at 
 2027-01-01): for RM789 the two sluggers differ. The heading holds `<dimension>`, which the link test's GitHub-style slug
 keeps as `dimension` and the site's slug drops, so the link as written passes the test and fails on the site, and the
 link as rendered does the reverse. A heading without the angle brackets satisfies both.
+
+**Built (the lead, 2027-01-01).** One link of the three was repaired. RM789's heading now says `dimension` without
+the angle brackets, and its index row links the new anchor, which the link test and the site compute alike. The
+other two are left as they are, on purpose: both sit below the `<!-- triaged: … -->` marker of S-items in
+`docs/history/CONSUMER_SUGGESTIONS_HISTORY_0_6.md`, which is the consumer's report kept as written, and
+`schema/tests/test_doc_links.py` exempts those lines by design (`_verbatim_lines`; its first test needs a dead anchor
+there to stay demonstrable). So the link test was not blind to them, and the strict build's two remaining notices are
+expected.
+
+**Residuals** none
 
 ## RM815 — how many real quote misses the archive reader settles is unmeasured: the S290 archives were never run through it
 

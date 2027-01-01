@@ -1,6 +1,7 @@
 """RM693: an unreadable spec is a refusal by the drafter that tried to read it."""
 
 import csv
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ from just_dna_compiler.draft import model_for
 from just_dna_enricher import drafting
 from just_dna_enricher.cli import app
 from just_dna_enricher.clinpgx import ClinPgxEnrichmentError
-from just_dna_enricher.clinpgx_build import build_snapshot
+from just_dna_enricher.clinpgx_build import _CSV_FIELD_LIMIT, build_snapshot
 from just_dna_enricher.clinpgx_draft import draft_pharm_variants
 from just_dna_enricher.clinvar_draft import ClinVarDraftError, draft_gene_panel
 from just_dna_enricher.cpic import CpicError
@@ -25,6 +26,19 @@ from enricher.tests.test_gwas_draft import _build_lane, _tree
 from enricher.tests.test_pubmind_draft import _draft, _pubmind_record
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
+
+
+@pytest.fixture(autouse=True)
+def _field_limit_the_builder_leaves() -> Iterator[None]:
+    """RM813: `csv.field_size_limit` is process-wide and `build_snapshot` raises it.
+
+    `_damage` sizes its oversized field from the limit in force, and the ClinPGx case builds a snapshot
+    after damaging the table. Without this the case passed only in a worker where an earlier test had
+    already built one. Each test here runs at the builder's limit and puts the previous one back.
+    """
+    previous = csv.field_size_limit(_CSV_FIELD_LIMIT)
+    yield
+    csv.field_size_limit(previous)
 
 
 def _damage(spec: Path, table: str, encoding: bool) -> None:
