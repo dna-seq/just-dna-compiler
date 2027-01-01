@@ -2593,7 +2593,7 @@ without shipping this: such a module shows itself by `rsid_genotype_reads_as_two
 
 ## RM813 — the ClinPGx oversized-field test depends on the process-wide CSV field limit an earlier test left behind
 
-**Severity** low · **Status** open — **a patch, proposed** (a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** enricher tests · *related* RM808
+**Severity** low · **Status** open — **a patch, decided: 0.16.1** (sized by the pm, 2027-01-01; a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** enricher tests · *related* RM808
 
 **What is wrong.** RM808's second build saw one ClinPGx test about an oversized CSV field fail once in a parallel run of
 the reference-example tests and pass in all ten tests of its file run serially. `csv.field_size_limit` is
@@ -2606,7 +2606,7 @@ in that order.
 
 ## RM814 — three document links point at headings that moved: RM789's worksheet, and the archived suggestions naming RM84 and RM16
 
-**Severity** low · **Status** open — **a patch, proposed** (a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** docs · *related* RM808, RM789, RM84, RM16
+**Severity** low · **Status** open — **a patch, decided: 0.16.1** (sized by the pm, 2027-01-01; a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** docs · *related* RM808, RM789, RM84, RM16
 
 **What is wrong.** The strict documentation build reports three unresolved anchors, as notices rather than failures:
 the RM789 index row links a worksheet heading by a slug the rendered heading does not have, and two archived consumer
@@ -2620,7 +2620,7 @@ link as rendered does the reverse. A heading without the angle brackets satisfie
 
 ## RM815 — how many real quote misses the archive reader settles is unmeasured: the S290 archives were never run through it
 
-**Severity** low · **Status** open — **a patch, proposed** (a residual of RM774, the lead, 2027-01-01, filed at the 0.16.0 cut; unsized, for the pm) · **Owner** enricher (`literature`, `_SupplementReport`) · *related* RM774, RM670, RM767
+**Severity** low · **Status** open — **a patch, decided: a probe before 0.17's cut** (a residual of RM774, the lead, 2027-01-01, filed at the 0.16.0 cut; sized by the pm the same day: a measurement, no build) · **Owner** enricher (`literature`, `_SupplementReport`) · *related* RM774, RM670, RM767
 
 **What is missing.** RM774 (0.16) searches one level of publisher archives for a quote. Its build says it "did not
 measure how many real misses this settles": the local sample of the S290 articles (outside the repository,
@@ -2633,6 +2633,21 @@ unreadable member), and the quotes found inside an archive. A miss the reader se
 own item; a cap that real archives reach is a finding for the pm, since the cap was chosen and not measured.
 
 **Nothing to build** unless the measurement shows a defect.
+
+**Sized, the pm, 2027-01-01.** "Once the sample includes the archive bytes" waits on nobody, so fetching them is the first step: the 0.16 reader downloads them itself, over the articles the S290 listing shows to hold an archive, within the existing rate limits. Bytes stay outside the repository, and the counts go in `docs/probes/`. It is done beside 0.17's literature items (RM800 to RM804), since a cap that real archives reach changes RM801's budget, and before RM801 is built.
+
+## RM816 — two strict refusals of a respelled coordinate name no cause or no command
+
+**Severity** low · **Status** open — **a minor, decided: 0.17** (found by the lead at the 0.16.0 cut, 2027-01-01; sized by the pm the same day: words only) · **Owner** compiler (`resolution._verify`, the strict refusal beside `rsid_coordinate_disagrees`) · *related* RM808, RM747, RM783
+
+**What is wrong.** Each refusal is right. The author is not told what to do about it:
+
+- **A blank row beside a wrong one.** At rs761191455, a first `variants.csv` row leaves `alts` blank and a second states a wrong ALT at the same coordinate. Both rows are refused. The second row's text says to correct its ALT; the blank row's text is the generic one, so its author looks for a fault in a row that has none.
+- **A table with no verdict at all.** When `authored_event` and `judged_coordinate` are both blank in `resolution.csv`, the refusal does not mention `enrich --rederive`, which is what records the verdict. The sentence exists and is guarded by "some locus has a `judged_coordinate`", which is false here.
+
+**Repair, as sized.** One sentence in each case, in the strict refusal alone: the blank row names the sibling row whose ALT was judged a different event, and a table with no verdict names `enrich --rederive`, then the condition RM808 settled (if the refusal is still there after re-deriving, correct the ALT or the coordinate). No verdict, no code and no best-effort warning changes. First establish which cases reach the second text with a reference that cannot judge at all, since re-deriving does not help there and the sentence must not promise it.
+
+**Tests.** Both cases refused with the new words before and after `--rederive`, and the reviewer's 108-case matrix keeps its outcomes.
 
 # Not format scope
 
