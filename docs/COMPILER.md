@@ -3111,8 +3111,8 @@ re-deriving, the ALT was not judged the table's event: correct the ALT or the
 coordinate.” The best-effort warning is unchanged.
 
 Two further strict messages cover a blank ALT and a missing verdict (RM816). When the verdict
-binds a different event to an ALT at the blank row's coordinate, “Check the sibling row stating ALT”
-names the allele to inspect. A verdict on the coordinate alone cannot identify that sibling.
+binds a different event to an ALT at the blank row's coordinate, “ALT … was judged at this coordinate as a different event”
+names the allele to inspect, and says to re-derive if no row states it any more (the verdict outlives a deleted row). A verdict on the coordinate alone cannot identify that sibling.
 With neither verdict nor judged coordinate, run `just-dna-enricher enrich --rederive` if the
 reference can judge the spelling. If the disagreement persists, correct the ALT or the coordinate.
 Without the needed bases a new judgement can still be `undecided`.

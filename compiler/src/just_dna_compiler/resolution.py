@@ -2023,8 +2023,8 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                     parts = lo.judged_coordinate.split(":", 3)
                     if len(parts) == 4 and parts[3]:
                         refusal += (
-                            f" Check the sibling row stating ALT {parts[3]} at this coordinate "
-                            "because that ALT was judged a different event from the table's."
+                            f" ALT {parts[3]} was judged at this coordinate as a different event from the table's: "
+                            "correct the row stating it, or re-derive if no row states it any more."
                         )
                         break
             elif not twin and not any(lo.judged_coordinate for lo in loci):

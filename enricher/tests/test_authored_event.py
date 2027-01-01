@@ -1152,7 +1152,7 @@ def test_rm816_blank_alt_names_the_sibling(
     wrong = row["judged_coordinate"].split(":", 3)[3]
     result = compile_module(spec, tmp_path / "strict", strict=True)
     assert not result.success
-    assert any(f"the sibling row stating ALT {wrong} at this coordinate" in e for e in result.errors), (
+    assert any(f"ALT {wrong} was judged at this coordinate" in e for e in result.errors), (
         result.errors
     )
     assert any(f"The stated ALT {wrong} was judged a different event" in e for e in result.errors)
@@ -1179,7 +1179,7 @@ def test_rm816_no_verdict_before_refresh(
     assert not again.success, again.errors
     (refreshed,) = _resolution(spec)
     assert refreshed["authored_event"] == ("different_event" if recorded else "undecided")
-    expected = "the sibling row stating ALT" if recorded else "re-derive online"
+    expected = "was judged at this coordinate" if recorded else "re-derive online"
     assert any(expected in e for e in again.errors)
     assert all("With no verdict recorded" not in e for e in again.errors)
     assert any(
