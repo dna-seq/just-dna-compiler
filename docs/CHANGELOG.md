@@ -43,15 +43,52 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2027-01-01 — `v0.16.0`: format, compiler, enricher 0.16.0 (a minor, the `0.16` branch)
 
-**Cut on 2027-01-01.** <!-- cut-release: fill -->
+**Cut on 2027-01-01** from the `0.16` branch with `main` merged in. An even minor (features and the maintainer's
+decisions): its row's 42 items, with three more in part (RM653's part 3, RM751's `haplotypes.csv` half and RM771's first
+two parts, all three still open), after two review rounds (round 1 on 89b727aa, round 2 on 4a077ce1) and a last read of
+RM808's two passes. The consumers' preview, INTEGRATION_0_16 at 89b727aa, was sent on 2026-12-30; INTEGRATION_0_16 § 4
+names what changed since. RM674 and RM785 were built and taken out again by round 2, for 0.17. A tic minor: the
+maintainer publishes it.
 
-- **Versions and floors (one number per cut):** format 0.16.0, compiler 0.16.0, enricher 0.16.0; floors compiler `just-dna-format>=0.16.0`, enricher `just-dna-format>=0.16.0`, enricher `just-dna-compiler>=0.16.0`, enricher `just-dna-compiler[compat]>=0.16.0`. Third-party floors and PyPI's latest at the cut: <!-- cut-release: fill -->
-- **Old-reader breaks:** <!-- cut-release: fill -->
-- **The release record** (`RELEASE_RECORDS["0.16.0"]`): <!-- cut-release: fill -->
-- **The derivation record** (`DERIVATION_RECORDS["0.16.0"]`): <!-- cut-release: fill -->
-- **Reviews:** <!-- cut-release: fill -->
-- **Known issues:** <!-- cut-release: fill -->
-- **Residuals:** <!-- cut-release: fill -->
+- **Versions and floors (one number per cut):** format 0.16.0, compiler 0.16.0, enricher 0.16.0; floors compiler `just-dna-format>=0.16.0`, enricher `just-dna-format>=0.16.0`, enricher `just-dna-compiler>=0.16.0`, enricher `just-dna-compiler[compat]>=0.16.0`. Third-party floors and PyPI's latest at the cut: no third-party floor moved. PyPI's latest at the cut is 0.15.3 for all three.
+- **Old-reader breaks: raise the format floor first.** New closed members (INTEGRATION_0_16 § 1, the checked table):
+  the statistic `auc` (RM653); the warning codes `logo_magic_mismatch` (RM764), `derived_rows_of_another_species`
+  (RM741), `trait_category_unused` (RM648, RM763) and `condition_source_terms_unknown` (RM763), which a 0.15 reader
+  refuses in `compilation.warnings_summary`; and every member of the eight vocabularies the two trait tables bring
+  (`condition_interval`, `condition_kind`, `condition_statistic`, `condition_unit`, `heritability_kind`, `trait_bound`,
+  `trait_match`, `trait_status`). A 0.15 row model refuses `ancestry` = `multi` (RM732) and the optional `phenotype`
+  (RM653) in `score_references.csv`, and a 0.15 compiler refuses a `covariate=constant` row (RM757; its reader is
+  `just-prs>=0.12.9`). A 0.15 compiler knows neither trait table nor the ancestry panel's tables. The new error codes
+  (`score_auc_phenotype_unmatched`, `score_identity_auc_phenotype`, `logo_unreadable`) are bound by no file.
+- **The release record** (`RELEASE_RECORDS["0.16.0"]`): two measurements against published 0.15.3 (polars 2.2.0 on
+  both sides). Over this tree's 29 reference modules, 27 compare and none moves on any axis; `gnomad_ancestry_panel`
+  (new in 0.16) and `rs334_dosage` (its `score_references.csv` states `ancestry` = `multi`) are unmeasured, since 0.15.3
+  compiles neither. A second sweep over `v0.15.3`'s `rs334_dosage` spec shows the one declared change:
+  `score_references.parquet` gains `phenotype` (RM653), so `parquet_schema` and `parquet_bytes` move there and
+  `content_signature` does not.
+- **The derivation record** (`DERIVATION_RECORDS["0.16.0"]`): six tables. `resolution.csv`, all three for
+  `enrich --rederive` (RM747's insertion half: `judged_coordinate` binds every stated ALT list; RM783: every ALT list
+  stated at a coordinate is judged, so `authored_event` can move both ways; RM745: a species placement of a multi-base
+  substitution is read against the whole reference span, and a row whose only locus was refuted is deleted by hand).
+  `literature.csv` (RM789: a worksheet whose declared range is narrower than its cells; `literature --rederive` finds
+  the quote a settled miss recorded). RM744 on `frequencies.csv`, `clinical_assertions.csv` and the two concordance
+  tables: a GRCh38 locus off the primary assembly is no longer asked about; the first two merge, so delete the row and
+  re-run, and the concordance tables are rewritten by the next run. RM808, RM674 and RM785 reach no published table.
+  The record's comment names every other item and why it corrects no derived row.
+- **Reviews:** two rounds (RELEASE_CYCLE § Minors, step 5) and a last read. Round 1 on 89b727aa: sixteen fixes built
+  before the cut (RM775 to RM790), the other classes placed in 0.17 (RM791 to RM804), in 0.18 (RM805) or parked (RM806,
+  RM807). Round 2 on 4a077ce1: three classes. RM674 was taken out, and RM785 with it, with equality to 0.15.3 at a
+  mirrored site as the definition of done (`enricher/tests/test_mirror_matrix.py`); RM808 repaired what RM783 broke
+  beside a positionless scoring term. The same reviewer read RM808's two passes and found every strict outcome right;
+  the one residue was a refusal's words, reworded. The pm's audit passes with them (history/ROADMAP_0_16.md).
+- **Known issues** (INTEGRATION_0_16 § 3): at a mirrored indel site a homozygous longer insertion can be filled on the
+  deletion's locus, as in 0.15.3 (RM674, 0.17); a supplement search skips workbook comments, text boxes, images, charts
+  and embedded files, and files attached to PDFs, without naming them as unread (RM800, 0.17); a table printed as an
+  image on a PDF page that also has text is outside the search. Kept on purpose: under `strict`, a second
+  `variants.csv` row stating a wrong ALT at the first row's coordinate is refused where 0.15.3 compiled it.
+- **Residuals:** RM674 and RM785 (0.17); RM791 to RM804 (0.17) and RM805 (0.18), the review's placed classes; RM806,
+  RM807 and RM812 parked; RM813 and RM814 for 0.16.1; RM815 unsized; the open parts of RM653, RM751 and RM771; the rest
+  each in its entry (ROADMAP_HISTORY § The 0.16 minor).
 - **Gates at the cut:** <!-- cut-release: fill -->
 
 ## 2026-12-30 — RM808: a respelled variant beside a positionless scoring term compiles again (a minor, for 0.16)
