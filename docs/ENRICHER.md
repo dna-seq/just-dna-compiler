@@ -6388,8 +6388,8 @@ basename the store already gave are left out of the search, unless that request 
 entries cost no unpacked bytes or file slots. An entry the store never listed is still read. The ZIP itself must still fit the remaining download
 allowance. An unread versioned object still prevents settling a miss even if the ZIP has
 a file by the same name. A zero-byte
-file is `empty at the source`. Only transport errors, 5xx and 429 are retried. The listing
-and each object get separate download deadlines. An injected archive-only implementation
+file is `empty at the source`. Only transport errors, 5xx and 429 are retried. The listing,
+objects and fallback share the article's deadline. An injected archive-only implementation
 keeps its existing route.
 
 **A preprint supplement is read from the listing's address (RM671).** Each entry of the
@@ -6402,15 +6402,21 @@ from the listed address is not followed, since it could leave Europe PMC. A redi
 counts as a refusal, and the pass then asks by name. A 5xx there, after its retries, is an outage and
 leaves the file unread as `could not fetch`.
 
-**A supplement download has a time limit (RM671).** `EuropePmcClient.supplement_seconds`
-(`DEFAULT_SUPPLEMENT_SECONDS`, 300 s, refused unless positive) bounds one download, its retries and
-any request by name after a refusal included. A download past it is reported unread as `time limit`
-and not retried. The clock is read between chunks, so one read already waiting can overrun the limit
-by up to `SUPPLEMENT_READ_SECONDS` (120 s). A read may wait that long, rather than the client's 30 s
-`timeout`, because the archive route assembles the ZIP before its first byte. That took 10 to 65 s for
-seven of eight PMCIDs probed, and the archive then arrived at a few kB a second. A large archive can
-therefore stay unread under the default. Raise the limit by passing a client
-(`enrich_literature(europepmc=EuropePmcClient(supplement_seconds=…))`). There is no flag for it yet.
+**One download deadline per article (RM671, RM801).** `EuropePmcClient.supplement_seconds`
+(`DEFAULT_SUPPLEMENT_SECONDS`, 300 s, refused unless positive) starts a wall clock at the
+first supplement request. It covers every page of the store listing, every versioned object
+and the Europe PMC ZIP, or all the listed preprint files. Pacing, retries, a request by name
+after a refusal and time spent reading between requests all count. Once the deadline passes,
+the pass requests no further file, including the fallback. It reports known files left unfetched
+under `time limit`. A standalone `download_supplement` call gets its own deadline.
+
+The client checks between chunks. A read already waiting can overrun the deadline by one
+read timeout. The archive route assembles the ZIP before its first byte, which took 10 to 65 s
+for seven of eight PMCIDs probed. A read can therefore wait up to `SUPPLEMENT_READ_SECONDS`
+(120 s), with the client's `timeout` (30 s by default) as a floor. A slow stream can still
+leave a large archive unread. An injected download method controls its own in-flight request.
+Raise the deadline with `enrich_literature(europepmc=EuropePmcClient(supplement_seconds=…))`.
+There is no download deadline flag.
 
 The two Europe PMC live checks in `enricher/tests/test_literature_supplements_live.py` require the
 `supplements` extra and `JUST_DNA_NETWORK_TESTS=1`. One reads PMC10638443's archive (one PDF, 255 kB)
@@ -6480,11 +6486,20 @@ member leaves an `unreadable file` gap. The XML check reads chunks without build
 a tree, and the Word reader collects text as it goes. The byte allowance measures
 file content. It does not set a process memory limit for the parsers or extracted text.
 
-Across those archives, PDF workers share 60 seconds of startup and 60 seconds
-of extraction per article, measured on a monotonic clock. Once either runs out, later
-packed PDFs stay unread. Other document types can still supply hits. These clocks exclude
-download time, archive traversal and quote matching. Each download retains its own
-wall-clock limit and each regex its own worker limits.
+**One reading budget per article (RM801, 0.17).** `literature --supplement-read-seconds`
+and `enrich_literature(supplement_read_seconds=…)` set the seconds available to parse all
+supplements together. Supply a positive finite number. Omitting the Python argument or
+passing `None` uses `EuropePmcClient.supplement_read_seconds`. Both the client and CLI
+default to `DEFAULT_SUPPLEMENT_READ_SECONDS` (120 s). This budget is independent of
+the timeout on a network read.
+
+Workbooks, Word documents, PDFs, plain text and CSV or TSV files run in a child process,
+whether loose or inside archives. The parsing clock starts when the child signals readiness.
+Startup has a separate 60 s allowance per article. Downloads, archive traversal and quote
+matching spend no parsing time. Each regex keeps its own worker limits. If reading runs out
+of time, the pass stops the worker and reports the unfinished and remaining files under
+`article reading time limit`. Earlier hits count and unmatched quotes stay unchecked.
+Use `--rederive` to repeat a pinned search with a larger budget.
 
 **Workbook supplements (RM770, 0.16).** Before either `openpyxl` view opens an `.xlsx`,
 the Word reader’s XML check runs on each XML part, including relationships (`.rels`),
@@ -9287,7 +9302,7 @@ verify toggles, not the transaction flags** — it is the offline convenience wr
 a flag list restated in prose rots the moment a flag is added, and **`--help` is the authority**.
 `literature` takes
 `--strict/--best-effort`, `--offline`, `--fulltext/--no-fulltext`, `--doi/--no-doi`,
-`--rederive` and `--supplement-max-bytes`. `check-identifiers` takes
+`--rederive`, `--supplement-max-bytes` and `--supplement-read-seconds`. `check-identifiers` takes
 `--strict`, `--traits/--no-traits`, `--genes/--no-genes`, `--pgs/--no-pgs` (RM163) and, like `check-acmg`, **writes no authored
 cell and records that the question was put**: there is no sidecar column for a module-level identifier
 and filling one from the registry being asked about it would make the comparison vacuous

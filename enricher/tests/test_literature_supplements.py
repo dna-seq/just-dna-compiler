@@ -11,6 +11,7 @@ import tracemalloc
 from collections.abc import Callable, Iterator
 from functools import partial
 from io import BytesIO
+from itertools import count
 from pathlib import Path
 from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZIP_LZMA, ZipFile, ZipInfo
 
@@ -49,6 +50,7 @@ pdf_objects = pytest.importorskip("pypdf.generic")
 
 @pytest.fixture(autouse=True)
 def _fast(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The platform's own start method stays: it is the one production uses.
     monkeypatch.setattr(verification, "VERIFICATION_DIFFICULTY_BITS", 8)
     monkeypatch.setattr("time.sleep", lambda seconds: None)
 
@@ -1234,17 +1236,17 @@ def test_empty_archive_member_has_own_reason(tmp_path: Path) -> None:
     assert result.unread_supplements == {_REAL: {"empty at the source": ["a.pdf"]}}
 
 
-def test_pdf_read_deadline_preserves_neighbours(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(literature, "_PDF_TIMEOUT", 0.0, raising=False)
+def test_pdf_read_deadline_withholds_neighbours(tmp_path: Path) -> None:
     archive = _zip({"a.pdf": _pdf("inside"), "b.txt": b"outside"})
     result = enrich_literature(
         _study(tmp_path, "inside", "outside"),
         eutils=_eutils(),
         europepmc=_article(lambda: httpx.Response(200, content=archive)),
         check_doi=False,
+        supplement_read_seconds=1e-9,
     )
-    assert result.unread_supplements == {_REAL: {"PDF reading time limit": ["a.pdf"]}}
-    assert result.quotes_found == result.quotes_checked == 1
+    assert result.unread_supplements == {_REAL: {"article reading time limit": ["a.pdf", "b.txt"]}}
+    assert result.quotes_checked == 0 and result.quotes_unchecked == result.quotes_authored
 
 
 @pytest.mark.parametrize(
@@ -1394,7 +1396,13 @@ def test_docx_reports_excluded_content_and_preserves_hits(tmp_path: Path) -> Non
 
 def test_pdf_startup_has_its_own_reason(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(literature, "_REGEX_STARTUP_ALLOWANCE", 0.0)
-    assert literature._supplement_text("a.pdf", _pdf("inside")) == ("", "PDF reader did not start")
+    files = {"a.pdf": _pdf("inside"), "later.txt": b"outside"}
+    report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
+    assert not list(report._read("files.zip", lambda: _zip(files)))
+    assert report.unread == {
+        "PDF reader did not start": ["files.zip/a.pdf"],
+        "supplement reader did not start": ["files.zip/later.txt"],
+    }
 
 
 def test_store_named_image_and_unread_formats(tmp_path: Path) -> None:
@@ -1467,27 +1475,32 @@ def test_archive_only_subclass_does_not_start_a_real_store_request() -> None:
     ]
 
 
-def test_store_object_time_limit_asks_archive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    key = f"{_PMC}.1/slow.txt"
-    now = [0.0]
-    monkeypatch.setattr(literature, "monotonic", lambda: now[0])
+def test_store_object_time_limit_stops_before_archive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = {f"{_PMC}.1/slow{i}.txt": b"answer" for i in range(6)}
+    now = 0.0
+    monkeypatch.setattr(literature, "monotonic", lambda: now)
+    requests: list[str] = []
 
     def store(request: httpx.Request) -> httpx.Response:
+        nonlocal now
+        requests.append(request.url.path)
         if request.url.path == "/":
-            return _listing({key: b"answer"})
-        now[0] += literature.DEFAULT_SUPPLEMENT_SECONDS + 1
-        return httpx.Response(200, content=b"answer")
+            now += 0.1
+            return _listing(files)
+        now += 0.21
+        return httpx.Response(200, content=files[request.url.path[1:]])
 
+    client = _article(lambda: pytest.fail("expired before fallback"), store=store)
+    client.supplement_seconds = 0.3
     result = enrich_literature(
-        _study(tmp_path, "archive answer", "missing"),
-        eutils=_eutils(),
-        europepmc=_article(
-            lambda: httpx.Response(200, content=_zip({"slow.txt": b"archive answer"})), store=store
-        ),
-        check_doi=False,
+        _study(tmp_path, "answer", "missing"), eutils=_eutils(), europepmc=client, check_doi=False
     )
-    assert result.quotes_found == result.quotes_checked == 1
-    assert result.unread_supplements == {_REAL: {"time limit": [key]}}
+    assert requests == ["/", "/" + min(files)]
+    assert now == pytest.approx(0.31)
+    assert result.unread_supplements == {_REAL: {"time limit": sorted(files)}}
+    assert result.quotes_checked == 0 and result.quotes_unchecked == result.quotes_authored
 
 
 def test_store_only_article_files_still_asks_archive(tmp_path: Path) -> None:
@@ -1712,12 +1725,14 @@ def test_packed_file_cap_is_per_article(tmp_path: Path) -> None:
     assert result.quotes_found == result.quotes_checked == 1
 
 
-def test_packed_pdf_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(literature, "_PDF_TIMEOUT", 0.0)
+def test_packed_pdf_limit() -> None:
     data = _zip({"first.pdf": _pdf(), "next.pdf": _pdf(), "last.txt": b"proof"})
     report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
-    assert list(report._read("files.zip", lambda: data)) == ["proof"]
-    assert report.unread == {"PDF reading time limit": ["files.zip/first.pdf", "files.zip/next.pdf"]}
+    report.budget.reading = 1e-9
+    assert not list(report._read("files.zip", lambda: data))
+    assert report.unread == {
+        "article reading time limit": ["files.zip/first.pdf", "files.zip/next.pdf", "files.zip/last.txt"]
+    }
 
 
 def test_packed_crc_failure_spends_allowance() -> None:
@@ -1731,11 +1746,11 @@ def test_packed_pdf_clocks_span_archives(monkeypatch: pytest.MonkeyPatch) -> Non
     data = _zip({"first.pdf": _pdf("found")})
     report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
     # Only the time between readiness and the answer spends the extraction allowance.
-    times = iter([0.0, 1.0, 2.0, 2.0 + literature._PDF_TIMEOUT])
+    times = iter([0.0, 1.0, 2.0, 2.0 + report.budget.reading])
     monkeypatch.setattr(literature, "monotonic", lambda: next(times))
     assert list(report._read("a.zip", lambda: data)) == ["found"]
     assert list(report._read("b.zip", lambda: data)) == []
-    assert report.unread == {"PDF reading time limit": ["b.zip/first.pdf"]}
+    assert report.unread == {"article reading time limit": ["b.zip/first.pdf"]}
 
 
 def test_packed_preprint_hit_does_not_claim_unread_tail(tmp_path: Path) -> None:
@@ -2035,3 +2050,201 @@ def test_reader_attachment_and_scan_both_reported() -> None:
         "",
         "no text layer on 1 of 1 pages; PDF attachments left unread",
     )
+
+
+# RM801. No sleep: the reader either meets a real, tiny bound or sees the injected clock.
+def test_article_defaults() -> None:
+    client = EuropePmcClient()
+    assert client.supplement_seconds == 300
+    assert client.supplement_read_seconds == literature.DEFAULT_SUPPLEMENT_READ_SECONDS == 120
+
+
+@pytest.mark.parametrize("seconds", [0.0, -1.0, float("nan"), float("inf")])
+def test_article_read_budget_must_be_finite_and_positive(tmp_path: Path, seconds: float) -> None:
+    with pytest.raises(ValueError, match="supplement_read_seconds must be positive and finite"):
+        EuropePmcClient(supplement_read_seconds=seconds)
+    with pytest.raises(
+        literature.LiteratureEnrichmentError, match="supplement_read_seconds must be positive and finite"
+    ):
+        enrich_literature(_study(tmp_path, "unused"), supplement_read_seconds=seconds)
+
+
+@pytest.mark.parametrize("name", ["wide.xlsx", "empty.docx"])
+def test_article_slow_office_files(tmp_path: Path, name: str) -> None:
+    if name.endswith(".xlsx"):
+        stream = BytesIO()
+        book = openpyxl.Workbook()
+        for _ in range(500):
+            book.active.append(["hidden"] * 10)
+        book.save(stream)
+        data = stream.getvalue()
+    else:
+        body = "<w:body>" + "<w:p/>" * 20_000 + _paragraph("hidden") + "</w:body>"
+        data = _zip({"word/document.xml": _word_part("document", body)})
+    assert "hidden" in literature._supplement_text(name, data)[0]
+    archive = _zip({name: data, "later.txt": b"hidden"})
+    result = enrich_literature(
+        _study(tmp_path, "hidden"),
+        eutils=_eutils(),
+        check_doi=False,
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        supplement_read_seconds=0.000001,
+    )
+    assert result.unread_supplements == {_REAL: {"article reading time limit": [name, "later.txt"]}}
+    assert result.rows[0].quote_source == "fulltext"
+    assert result.quotes_checked == 0 and result.quotes_unchecked == 1
+
+
+def test_article_read_clock_spans_store_and_archive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    key = f"{_PMC}.1/first.csv"
+    files = {key: b"found,here"}
+    xml = _FULLTEXT_XML.replace(
+        "</article>",
+        '<supplementary-material xmlns:xlink="http://www.w3.org/1999/xlink" '
+        'xlink:href="more.zip"/></article>',
+    )
+    # One tick between readiness and the answer for each real parser.
+    monkeypatch.setattr(literature, "monotonic", count().__next__)
+    rest = {"second.tsv": b"next\thit", "last.pdf": _pdf("inside")}
+    client = _article(
+        lambda: httpx.Response(200, content=_zip({"more.zip": _zip(rest)})),
+        xml=xml,
+        store=lambda request: (
+            _listing(files) if request.url.path == "/" else httpx.Response(200, content=files[key])
+        ),
+    )
+    client.supplement_read_seconds = 2
+    result = enrich_literature(
+        _study(tmp_path, "found here", "next hit", "inside"),
+        eutils=_eutils(),
+        check_doi=False,
+        europepmc=client,
+    )
+    assert result.unread_supplements == {_REAL: {"article reading time limit": ["more.zip/last.pdf"]}}
+    assert result.rows[0].quote_source == "fulltext"
+    assert result.quotes_found == result.quotes_checked == 2 and result.quotes_unchecked == 1
+
+
+def test_article_archive_uses_listing_deadline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 0.0
+    monkeypatch.setattr(literature, "monotonic", lambda: now)
+
+    def store(request: httpx.Request) -> httpx.Response:
+        nonlocal now
+        now += 2
+        return _listing({})
+
+    def archive() -> httpx.Response:
+        nonlocal now
+        now += 2
+        return httpx.Response(200, content=_zip({"proof.txt": b"hidden"}))
+
+    client = _article(archive, store=store)
+    client.supplement_seconds = 3
+    result = enrich_literature(
+        _study(tmp_path, "hidden"), eutils=_eutils(), europepmc=client, check_doi=False
+    )
+    assert result.unread_supplements == {_REAL: {"time limit": []}}
+    assert result.quotes_checked == 0
+
+
+def test_article_preprints_restart_download_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 0.0
+    monkeypatch.setattr(literature, "monotonic", lambda: now)
+    requests: list[tuple[str, str]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        nonlocal now
+        params = request.url.params
+        requests.append((params["pprId"], params["fileName"]))
+        now += 2
+        return httpx.Response(200, text=params["fileName"])
+
+    client = EuropePmcClient(
+        min_request_interval=0,
+        supplement_seconds=3,
+        _client=httpx.Client(transport=httpx.MockTransport(handle)),
+    )
+    names = ["one.txt", "two.txt", "three.txt"]
+    article = literature.ArticleText("body", True, tuple((n, "text/plain") for n in names))
+    ids = [
+        record["id"]
+        for response in _DOI_SEARCH.values()
+        for record in response["resultList"]["result"]
+        if record["source"] == "PPR"
+    ]
+    assert len(set(ids)) >= 2
+    for identifier in ids:
+        report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
+        assert (
+            list(report.texts(client, pmcid=None, preprint_id=identifier, is_open=True, article=article))
+            == names[:1]
+        )
+        assert report.unread == {"time limit": names[1:]}
+    assert requests == [(identifier, name) for identifier in ids for name in names[:2]]
+
+
+def test_article_cli_read_budget(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = _study(tmp_path, "hidden")
+    archive = _zip({"a.txt": b"hidden"})
+    client = _article(lambda: httpx.Response(200, content=archive))
+    monkeypatch.setattr(
+        pass_commands, "enrich_literature", partial(enrich_literature, europepmc=client, eutils=_eutils())
+    )
+    run = CliRunner().invoke(app, ["literature", str(spec), "--no-doi", "--supplement-read-seconds", "1e-9"])
+    assert run.exit_code == 0, run.output
+    assert "article reading time limit" in run.output and "0/1 found" in run.output
+
+
+def test_article_budget_restarts_only_for_another_preprint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Give both recorded preprint IDs a copy of the same body and file listing. A second
+    # citation of the first article should resume, with no time left to read its second file.
+    records = {
+        doi: record
+        for doi, response in _DOI_SEARCH.items()
+        for record in response["resultList"]["result"]
+        if record["source"] == "PPR"
+    }
+    assert len({record["id"] for record in records.values()}) >= 2
+    alias = _PREPRINT + ".v2"
+    records[alias] = records[_PREPRINT]
+    files = [entry for entry in _REPO_METADATA["files"] if entry["type"] == "xml"]
+    files.extend(
+        {"type": "supplement", "filename": name, "mimeType": "text/plain"}
+        for name in ("firstproof.txt", "secondproof.txt")
+    )
+    downloads: list[tuple[str, str]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        if request.url.path.endswith("/search"):
+            doi = params["query"].split('"')[1]
+            record = records[doi]
+            hit = {
+                **record,
+                "doi": doi,
+                "isOpenAccess": "Y",
+                "fullTextIdList": {"fullTextId": [record["id"]]},
+            }
+            return httpx.Response(200, json={"resultList": {"result": [hit]}})
+        if params["type"] == "METADATA":
+            return httpx.Response(200, json={**_REPO_METADATA, "files": files})
+        name = params["fileName"]
+        if name.endswith(".nxml"):
+            return httpx.Response(200, text=_PREPRINT_NXML)
+        downloads.append((params["pprId"], name))
+        return httpx.Response(200, text=Path(name).stem)
+
+    rows = "".join(f"rs334,NONE,{doi},{'secondproof' if doi == alias else 'firstproof'}\n" for doi in records)
+    spec = _spec(tmp_path, "rsid,pmid,doi,provenance_quote\n" + rows)
+    monkeypatch.setattr(literature, "monotonic", count().__next__)
+    client = EuropePmcClient(
+        min_request_interval=0, _client=httpx.Client(transport=httpx.MockTransport(handle))
+    )
+    result = enrich_literature(spec, europepmc=client, check_doi=False, supplement_read_seconds=1)
+    assert {c.doi for c in result.doi_citations if c.quotes_found} == set(records) - {alias}
+    assert {c.doi for c in result.doi_citations if not c.quotes_checked()} == {alias}
+    assert result.unread_supplements[alias] == {"article reading time limit": ["secondproof.txt"]}
+    assert sorted(downloads) == sorted({(record["id"], "firstproof.txt") for record in records.values()})

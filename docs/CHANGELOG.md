@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-01 — RM801: supplement downloads and reading each have one time limit per article (a minor, for 0.17)
+
+The literature pass gives all supplements of an article two minutes of parsing time together.
+Use `--supplement-read-seconds` or `enrich_literature(supplement_read_seconds=…)` to change it.
+The five-minute download deadline now covers the listing, every file and any fallback.
+Coverage names files left unread. Quotes already found still count and other quotes stay unchecked.
+
 ## 2027-01-01 — RM818: manifest coverage counts only current quote verdicts (a minor, for 0.17)
 
 The compiler counts authored quotes from `studies.csv`. A citation whose count disagrees or

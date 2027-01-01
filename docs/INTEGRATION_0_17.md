@@ -45,7 +45,22 @@ through `literature.parquet` and reverse. Neither enters `content_signature` or 
 The format tier adds `normalized_quote`, `quote_digest`, `compare_quote_titles` and `TitleComparison`.
 The enricher exposes the counts as `LiteratureResult.title_comparison`.
 
+The enricher adds `EuropePmcClient.supplement_read_seconds` and
+`literature --supplement-read-seconds` (RM801). Both default to
+`DEFAULT_SUPPLEMENT_READ_SECONDS` (120 seconds). Pass a positive finite value to
+`enrich_literature(supplement_read_seconds=…)` to override the client for one run.
+
 ### Behaviour changes
+
+**Supplement time limits (RM801).** The 300 s default for `supplement_seconds` now covers
+the whole article, including the store listing, all objects and any Europe PMC fallback,
+or all preprint files. After the deadline no further request starts. Allow for this when
+setting a short timeout. All document parsers share one reading budget across loose files
+and archive members. Coverage reports `time limit` for downloads and `article reading time limit`
+for parsing. Earlier hits still count and unmatched quotes stay unchecked. The reason
+`PDF reading time limit` is gone with the separate 60-second PDF limit: a PDF now draws on the article's
+budget. A reader process that does not start within its own 60 seconds is reported as
+`supplement reader did not start` (`PDF reader did not start` for a PDF, as before).
 
 **Supplement searches (RM800, RM802, RM803, RM804).** Run `literature --rederive` to
 recheck earlier pins. Workbook comments, drawings with text, images, charts, embedded

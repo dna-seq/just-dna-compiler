@@ -2478,6 +2478,14 @@ parts or flag images on PDF pages that also have text.
 
 **Proposed.** One reading budget and one download deadline an article, on every route, with every parser run through `_bounded` as PDFs are. The sheet with a wide `<dimension>`, the same class's other case, is removed in 0.16 by `reset_dimensions()`.
 
+**Built (2027-01-01, on the `0.17` branch).** Loose supplements and archive members share
+120 seconds of parsing per article in a killable child. The client, pass and CLI accept
+a reading budget. The listing, objects and fallback or preprint files share the existing
+300-second download deadline. Coverage names unread files and keeps earlier hits.
+The defaults follow RM815. Its measurement did not time Europe PMC's archive route.
+
+**Residuals** to file: Measure Europe PMC's archive route against the per-article download deadline.
+
 ## RM802 — the supplement allowance counts unpacked bytes, not the memory used to read them
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, literature L5; placed by the pm, 2026-12-30) · **Owner** enricher (`literature._safe_xml`, `literature._checked_workbook`, `literature._member`) · *related* RM770, RM670, RM767

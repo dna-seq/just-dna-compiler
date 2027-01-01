@@ -36,6 +36,7 @@ from just_dna_enricher.ld_pairs import LD_PAIRS_CSV, LdError, LdUnavailable, enr
 from just_dna_enricher.licensing import LicenseRefusal, sidecar_path, sources_path
 from just_dna_enricher.literature import (
     DEFAULT_SUPPLEMENT_MAX_BYTES,
+    DEFAULT_SUPPLEMENT_READ_SECONDS,
     DoiCitation,
     LiteratureEnrichmentError,
     LiteratureResult,
@@ -890,6 +891,11 @@ def literature_(
         min=1,
         help="Maximum supplementary download in bytes per open-access article.",
     ),
+    supplement_read_seconds: float = typer.Option(
+        DEFAULT_SUPPLEMENT_READ_SECONDS,
+        "--supplement-read-seconds",
+        help="Positive seconds for parsing all supplements of one open-access article.",
+    ),
 ) -> None:
     """Fill literature.csv from a module's citations (pass 4, online only).
 
@@ -903,6 +909,7 @@ def literature_(
             mode=_mode(strict),
             offline=offline,
             supplement_max_bytes=supplement_max_bytes,
+            supplement_read_seconds=supplement_read_seconds,
             rederive=rederive,
             check_fulltext=check_fulltext,
             check_doi=check_doi,

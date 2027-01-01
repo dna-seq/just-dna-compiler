@@ -54,6 +54,7 @@ the process on the way out. See `regex_matches`.
 
 import csv
 import logging
+import math
 import multiprocessing
 import re
 import stat
@@ -66,10 +67,11 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from functools import partial
 from io import BytesIO, RawIOBase, StringIO
+from multiprocessing.connection import Connection
 from multiprocessing.connection import wait as wait_for
 from pathlib import Path
 from time import monotonic
-from typing import IO, Protocol, TypedDict, runtime_checkable
+from typing import IO, Protocol, TypedDict, cast, runtime_checkable
 from urllib.parse import quote
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
@@ -138,10 +140,12 @@ else:
 
 #: Download budget for one article, shared by its files, excluding failed attempts (RM496).
 DEFAULT_SUPPLEMENT_MAX_BYTES = 100_000_000
-#: Wall-clock seconds one supplement download may take, its retries included (RM671). `timeout` bounds
-#: each read, not the transfer: on 2026-12-24 Europe PMC streamed PMC9729111's archive slowly, dropped
-#: it part way, and three attempts from scratch held one live test for 28 minutes.
+#: Wall-clock seconds for all supplement downloads of an article, retries included (RM671, RM801).
+#: `timeout` bounds each read, not the transfer: on 2026-12-24 Europe PMC streamed PMC9729111's
+#: archive slowly, dropped it part way, and three attempts from scratch held one live test for 28 minutes.
 DEFAULT_SUPPLEMENT_SECONDS = 300.0
+#: Seconds spent parsing all supplements of one article after worker readiness (RM801).
+DEFAULT_SUPPLEMENT_READ_SECONDS = 120.0
 #: The longest one supplement read may wait, so the limit above is overrun by one read at most. Long
 #: enough for the archive route's first byte, which took 10 to 65 s for seven of eight PMCIDs probed
 #: live on 2026-12-24 while the client's 30 s `timeout` failed and restarted them.
@@ -645,6 +649,7 @@ class EuropePmcClient:
     _client: httpx.Client | None = None
     # Last, so a caller passing the fields above by position is unaffected (RM671).
     supplement_seconds: float = DEFAULT_SUPPLEMENT_SECONDS
+    supplement_read_seconds: float = DEFAULT_SUPPLEMENT_READ_SECONDS
 
     def __post_init__(self) -> None:
         self._pace()
@@ -663,6 +668,8 @@ class EuropePmcClient:
             raise ValueError(
                 f"{type(self).__name__}.supplement_seconds must be positive, got {self.supplement_seconds!r}"
             )
+        if not 0 < self.supplement_read_seconds < math.inf:
+            raise ValueError(f"{type(self).__name__}.supplement_read_seconds must be positive and finite")
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -723,6 +730,9 @@ class EuropePmcClient:
         if monotonic() >= deadline:
             raise _OutOfTime
         self._pace().wait()
+        # The pacing gate can itself spend the last of the article's time.
+        if monotonic() >= deadline:
+            raise _OutOfTime
         # A read may wait what is left of the allowance, up to `SUPPLEMENT_READ_SECONDS` and never less
         # than `timeout`, so one read can overrun the deadline by that much and no more.
         wait = max(self.timeout, min(deadline - monotonic(), SUPPLEMENT_READ_SECONDS))
@@ -786,7 +796,25 @@ class EuropePmcClient:
         (`SUPPLEMENT_READ_SECONDS`); past it raises `_OutOfTime`.
         """
         self._check()  # The field may have been set since the client was built (RM455).
-        deadline = monotonic() + self.supplement_seconds
+        return self._download_supplement(
+            identifier,
+            max_bytes=max_bytes,
+            filename=filename,
+            mime_type=mime_type,
+            url=url,
+            deadline=monotonic() + self.supplement_seconds,
+        )
+
+    def _download_supplement(
+        self,
+        identifier: str,
+        *,
+        max_bytes: int,
+        deadline: float,
+        filename: str | None = None,
+        mime_type: str = "",
+        url: str | None = None,
+    ) -> bytes:
         if filename is None:
             archive = f"{self.base_url.rstrip('/')}/{identifier}/supplementaryFiles"
             return self._supplement(archive, {"includeInlineImage": "false"}, max_bytes, deadline)
@@ -1691,78 +1719,124 @@ def _citing_pmid(row: BaseModel) -> str | None:
     return row.pmid
 
 
-class _VerdictSink(Protocol):
-    def send(self, value: object, /) -> None: ...
-
-
 class _SlowStart(TimeoutError):
     """The child did not signal readiness within the independent start-up allowance."""
 
 
-def _worker(operation: Callable[[], object], sink: _VerdictSink) -> None:
-    """Say ready, then run one operation. Module-level so it survives spawn and forkserver."""
-    sink.send(_REGEX_READY)
-    try:
-        answer = operation()
-    except Exception:
-        # Parsers can fail well into iteration. Never send a library-specific exception
-        # (which need not even be picklable) through the pipe.
-        answer = None
-    sink.send(answer)
+def _worker(
+    operation: Callable[[], object],
+    sink: "Connection[object, object]",
+    jobs: "Connection[object, Callable[[], object]]",
+) -> None:
+    """Say ready for each operation. Module-level so it survives spawn and forkserver."""
+    while True:
+        sink.send(_REGEX_READY)
+        try:
+            answer = operation()
+        except Exception:
+            # Parsers can fail well into iteration. Never send a library-specific exception
+            # (which need not even be picklable) through the pipe.
+            answer = None
+        sink.send(answer)
+        del answer, operation
+        try:
+            operation = jobs.recv()
+        except EOFError:
+            return
+
+
+class _BoundedWorker:
+    """Reuse one killable child while searching an article, even for hundreds of small files."""
+
+    def __init__(self) -> None:
+        self.process: multiprocessing.Process | None = None
+        self.verdicts: Connection[object, object]
+        self.jobs: Connection[object, object]
+
+    def submit(self, operation: Callable[[], object], *, started: float, startup: float) -> None:
+        if self.process is None:
+            # The platform's own start method, as before RM767: `spawn` would run a host program's
+            # top-level code again on 3.13, where the default forks.
+            self.verdicts, sink = multiprocessing.Pipe(duplex=False)
+            source, self.jobs = multiprocessing.Pipe(duplex=False)
+            self.process = multiprocessing.Process(
+                target=_worker, args=(operation, sink, source), daemon=True
+            )
+            with sink, source:
+                self.process.start()
+            # Only the child holds the sink now, so a child that dies reads as end-of-file.
+        else:
+            self.jobs.send(operation)
+        # Ready, or dead, or neither within the allowance: wait returns on whichever comes first.
+        # A child that died has closed its end, so the recv below raises rather than blocks.
+        left = startup - (monotonic() - started)
+        if not wait_for([self.verdicts, self.process.sentinel], max(0, left)):
+            raise _SlowStart
+        if self.verdicts.recv() != _REGEX_READY:
+            raise EOFError
+
+    def close(self) -> None:
+        worker = self.process
+        if worker is not None:
+            self.process = None
+            self.jobs.close()
+            self.verdicts.close()
+            if worker.pid is not None:
+                if worker.is_alive():
+                    worker.kill()
+                worker.join(1.0)
 
 
 @dataclass
-class _PdfBudget:
-    """Packed PDFs share both clocks. Neither downloads nor matching spend them."""
+class _ReadingBudget:
+    """All supplement parsers share both clocks. Neither downloads nor matching spend them."""
 
+    reading: float = DEFAULT_SUPPLEMENT_READ_SECONDS
     startup: float = field(default_factory=lambda: _REGEX_STARTUP_ALLOWANCE)
-    reading: float = field(default_factory=lambda: _PDF_TIMEOUT)
+    worker: _BoundedWorker | None = None
 
 
-def _bounded[T](operation: Callable[[], T], *, timeout: float, budget: _PdfBudget | None = None) -> T:
+def _bounded[T](operation: Callable[[], T], *, timeout: float, budget: _ReadingBudget | None = None) -> T:
+    startup = _REGEX_STARTUP_ALLOWANCE if budget is None else budget.startup
+    if startup <= 0:
+        raise _SlowStart
     if budget is not None:
-        if budget.startup <= 0:
-            raise _SlowStart
-        if budget.reading <= 0:
-            raise TimeoutError
-    # The platform's own start method, as before RM767: `spawn` would run a host program's top-level code again
-    # on 3.13, where the default forks.
-    verdicts, sink = multiprocessing.Pipe(duplex=False)
-    worker = multiprocessing.Process(target=_worker, args=(operation, sink))
-    worker.daemon = True
+        timeout = min(timeout, budget.reading)
+    if timeout <= 0:
+        raise TimeoutError
+    shared = budget.worker if budget is not None else None
+    worker = shared or _BoundedWorker()
     ready = None
     started = monotonic()
     try:
-        worker.start()
-        sink.close()  # the child holds its own end; ours closed, a child that dies reads as end-of-file
-        # Ready, or dead, or neither within the allowance: wait returns on whichever comes first. A child
-        # that died has closed its end, so the recv below raises rather than blocks.
-        startup = _REGEX_STARTUP_ALLOWANCE if budget is None else budget.startup - (monotonic() - started)
-        if not wait_for([verdicts, worker.sentinel], max(0, startup)):
-            raise _SlowStart
-        if verdicts.recv() != _REGEX_READY:
-            raise EOFError
+        worker.submit(operation, started=started, startup=startup)
         ready = monotonic()
-        if budget is not None:
-            timeout = min(timeout, budget.reading)
-        if timeout <= 0 or not verdicts.poll(timeout):
+        try:
+            if not worker.verdicts.poll(timeout):
+                raise TimeoutError
+            answer = cast(T, worker.verdicts.recv())
+        finally:
+            if budget is not None:
+                budget.reading -= monotonic() - ready
+        # poll() rounds short waits up and can wake on the first bytes of a large result.
+        if budget is not None and budget.reading < 0:
             raise TimeoutError
-        answer: T = verdicts.recv()
         if answer is None:
             raise ValueError
         return answer
+    except _SlowStart:
+        if budget is not None:
+            budget.startup = 0
+        raise
+    except TimeoutError:
+        if budget is not None:
+            budget.reading = 0
+        raise
     finally:
         if budget is not None:
-            end = monotonic()
-            budget.startup -= (end if ready is None else ready) - started
-            if ready is not None:
-                budget.reading -= end - ready
-        sink.close()
-        verdicts.close()
-        if worker.pid is not None:
-            if worker.is_alive():
-                worker.kill()
-            worker.join(1.0)
+            budget.startup -= (monotonic() if ready is None else ready) - started
+        if shared is None or ready is None or (budget is not None and budget.reading <= 0):
+            worker.close()
 
 
 def _regex_match(pattern: str, text: str) -> bool:
@@ -1949,6 +2023,11 @@ class _PmcStoreClient:
     """Share the caller's paced, bounded stream and injected transport with the archive route."""
 
     transport: EuropePmcClient
+    deadline: float = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.transport._check()
+        self.deadline = monotonic() + self.transport.supplement_seconds
 
     def _request(self, key: str, params: dict[str, str], *, max_bytes: int, deadline: float) -> bytes:
         try:
@@ -1972,14 +2051,13 @@ class _PmcStoreClient:
         """Expose each validated page so a later outage cannot erase known files."""
         prefix = pmcid + "."
         params = {"list-type": "2", "prefix": prefix}
-        deadline = monotonic() + self.transport.supplement_seconds
         seen: set[str] = set()
         keys: set[str] = set()
         while True:
             try:
                 # ListObjectsV2 returns at most 1,000 keys per page. Bound the XML independently
                 # of the allowance for the files, so even a one-byte limit can report their names.
-                data = self._request("", params, max_bytes=10_000_000, deadline=deadline)
+                data = self._request("", params, max_bytes=10_000_000, deadline=self.deadline)
                 page, token = _store_page(data, prefix)
             except (ET.ParseError, ValueError, LookupError, _OverCap, _OutOfTime, _EmptyFile) as exc:
                 raise _PmcStoreUnavailable from exc
@@ -1997,9 +2075,7 @@ class _PmcStoreClient:
             raise _EmptyFile
         if size > max_bytes:
             raise _OverCap
-        data = self._request(
-            key, {}, max_bytes=max_bytes, deadline=monotonic() + self.transport.supplement_seconds
-        )
+        data = self._request(key, {}, max_bytes=max_bytes, deadline=self.deadline)
         if len(data) != size:
             raise _PmcStoreUnavailable
         return data
@@ -2025,10 +2101,6 @@ def _store_supplements(
             continue
         files[key] = size
     return files
-
-
-# One PDF must not hold the whole article for minutes after its bounded download.
-_PDF_TIMEOUT = 60.0
 
 
 def _pdf_text(data: bytes) -> tuple[str, str | None]:
@@ -2270,9 +2342,7 @@ def _checked_workbook(data: bytes, *, omitted: set[str]) -> bytes:
     return checked.getvalue()
 
 
-def _supplement_text(
-    name: str, data: bytes, *, pdf_budget: _PdfBudget | None = None
-) -> tuple[str, str | None]:
+def _supplement_text(name: str, data: bytes) -> tuple[str, str | None]:
     """Return searchable text and any gap. Tabular quotes may span adjacent cells."""
     suffix = Path(name).suffix.lower()
     if suffix == ".docx":
@@ -2303,12 +2373,7 @@ def _supplement_text(
             gap = f"{gap}; {detail}" if gap else detail
         return " ".join(cells), gap
     if suffix == ".pdf":
-        try:
-            return _bounded(partial(_pdf_text, data), timeout=_PDF_TIMEOUT, budget=pdf_budget)
-        except _SlowStart:
-            return "", "PDF reader did not start"
-        except TimeoutError:
-            return "", "PDF reading time limit"
+        return _pdf_text(data)
     text = data.decode("utf-8-sig")
     if "\x00" in text or text.lstrip().lower().startswith(("<html", "<!doctype html", "<?xml")):
         raise ValueError
@@ -2320,6 +2385,7 @@ def _supplement_text(
 
 _ARCHIVES = (".zip", ".tgz", ".tar.gz")
 _ARCHIVE_FILE_LIMIT = 200
+_READ_LIMIT = "article reading time limit"
 _CHUNK = 64 * 1024
 
 
@@ -2391,7 +2457,7 @@ class _SupplementReport:
     versions: list[str] = field(default_factory=list)
     failed_downloads: set[str] = field(default_factory=set)
     archive_files: int = 0
-    pdf_budget: _PdfBudget = field(default_factory=_PdfBudget)
+    budget: _ReadingBudget = field(default_factory=_ReadingBudget)
 
     def _skip(self, name: str, reason: str) -> None:
         self.unread.setdefault(reason, []).append(_display_name(name))
@@ -2492,6 +2558,11 @@ class _SupplementReport:
     ) -> Iterator[str]:
         suffix = Path(name).suffix.lower()
         packed = name.lower().endswith(_ARCHIVES)
+        # A resumed search may already have spent its last second. Skip the document
+        # before downloading or inflating it, but still list archives to name their members.
+        if not packed and self.budget.reading <= 0:
+            self._skip(name, _READ_LIMIT)
+            return
         if packed and parent is not None:
             self._skip(name, "nested archive")
             return
@@ -2533,7 +2604,19 @@ class _SupplementReport:
                 if expanded > self.remaining:
                     raise _OverCap
                 self.remaining -= expanded
-            text, gap = _supplement_text(name, data, pdf_budget=self.pdf_budget if from_archive else None)
+            # One PDF must not hold the whole article for minutes after its bounded download.
+            # The same is true of a wide workbook or a Word file full of empty paragraphs.
+            text, gap = _bounded(
+                partial(_supplement_text, name, data), timeout=self.budget.reading, budget=self.budget
+            )
+        except _SlowStart:
+            self._skip(
+                name, "PDF reader did not start" if suffix == ".pdf" else "supplement reader did not start"
+            )
+            return
+        except TimeoutError:
+            self._skip(name, _READ_LIMIT)
+            return
         except _OverCap as exc:
             self._skip(name, _download_reason(exc))
             return
@@ -2575,6 +2658,32 @@ class _SupplementReport:
         if not hasattr(epmc, "download_supplement"):
             self.unread["client cannot fetch supplements"] = names
             return
+        # An older injected client may only know the archive. Never open a real transport
+        # behind it. The standard client lends the store its injected stream for both legs.
+        store = None
+        if isinstance(epmc, EuropePmcClient) and (
+            epmc.download_supplement == EuropePmcClient.download_supplement.__get__(epmc)
+        ):
+            store = _PmcStoreClient(epmc)
+            deadline = store.deadline
+        else:
+            deadline = monotonic() + getattr(epmc, "supplement_seconds", DEFAULT_SUPPLEMENT_SECONDS)
+
+        def download(identifier: str, **options: str) -> bytes:
+            # Keep the override's original signature. Its own transport controls an in-flight
+            # request, but a late answer cannot settle a miss or start another download.
+            if monotonic() >= deadline:
+                raise _OutOfTime
+            if store is None:
+                data = epmc.download_supplement(identifier, max_bytes=self.remaining, **options)
+            else:
+                data = epmc._download_supplement(
+                    identifier, max_bytes=self.remaining, deadline=deadline, **options
+                )
+            if monotonic() >= deadline:
+                raise _OutOfTime
+            return data
+
         if not pmcid:
             if not preprint_id or not links:
                 if not (article and article._malformed_entries):
@@ -2593,9 +2702,8 @@ class _SupplementReport:
                 documents = self._read(
                     name,
                     partial(
-                        epmc.download_supplement,
+                        download,
                         preprint_id,
-                        max_bytes=self.remaining,
                         filename=name,
                         mime_type=mime,
                         **listed,
@@ -2614,13 +2722,8 @@ class _SupplementReport:
                 if previous is not None:
                     yield previous
             return
-        # An older injected client may only know the archive. Never open a real transport
-        # behind it. The standard client lends the store its injected stream for both legs.
         covered = None
-        if isinstance(epmc, EuropePmcClient) and (
-            epmc.download_supplement == EuropePmcClient.download_supplement.__get__(epmc)
-        ):
-            store = _PmcStoreClient(epmc)
+        if store is not None:
             entries: dict[str, int] = {}
             try:
                 for key, size in store.listing(pmcid):
@@ -2652,8 +2755,12 @@ class _SupplementReport:
                 else:
                     self.store_status = "listed"
                     return
+        if self.budget.reading <= 0:
+            for name in names:
+                self._skip(name, _READ_LIMIT)
+            return
         try:
-            data = epmc.download_supplement(pmcid, max_bytes=self.remaining)
+            data = download(pmcid)
             if not data:
                 raise _EmptyFile
             archive = ZipFile(BytesIO(data))
@@ -2719,6 +2826,7 @@ def _search_quotes(
     regex_timeout: float,
     search: _ArticleSearch,
     supplement_max_bytes: int,
+    supplement_read_seconds: float,
     preprint_id: str | None = None,
 ) -> tuple[int | None, str | None]:
     body = article.text if article else None
@@ -2733,9 +2841,12 @@ def _search_quotes(
         if search.files is not None and is_open is True:
             report, saved, files = search.files
         else:
-            report = _SupplementReport(remaining=supplement_max_bytes)
+            report = _SupplementReport(
+                remaining=supplement_max_bytes, budget=_ReadingBudget(reading=supplement_read_seconds)
+            )
             files = report.texts(epmc, pmcid=pmcid, preprint_id=preprint_id, is_open=is_open, article=article)
             saved = []
+        report.budget.worker = worker
         result._supplement_reports[subject] = report
         if search.shared and is_open is True:
             # Replay the prefix, then resume the same iterator only if this citation
@@ -2748,13 +2859,15 @@ def _search_quotes(
         else:
             yield from files
 
-    found = _quotes_found(
-        quotes,
-        text=text,
-        files=files_to_search(),
-        regex_timeout=regex_timeout,
-        stop_on_hits=bool(preprint_id and not pmcid),
-    )
+    # A shared preprint iterator can pause on a hit. Keep its clocks, never a waiting child.
+    with closing(_BoundedWorker()) as worker:
+        found = _quotes_found(
+            quotes,
+            text=text,
+            files=files_to_search(),
+            regex_timeout=regex_timeout,
+            stop_on_hits=bool(preprint_id and not pmcid),
+        )
     report = result._supplement_reports.get(subject)
     if body and report and report.searched and not report.unread and not report.pending_preprint_files:
         source = "supplement"
@@ -2833,6 +2946,7 @@ def enrich_literature(
     check_doi: bool = True,
     regex_timeout: float = DEFAULT_REGEX_TIMEOUT,
     supplement_max_bytes: int = DEFAULT_SUPPLEMENT_MAX_BYTES,
+    supplement_read_seconds: float | None = None,
     rederive: bool = False,
     write: bool = True,
     eutils: EutilsClient | None = None,
@@ -2859,6 +2973,7 @@ def enrich_literature(
     Cited pins with an unknown `supplementary_files` flag can share a PMID lookup the pass is
     already making. Only positive supplement evidence fills the flag (RM496). Use `rederive=True`
     to repeat a pinned quote search within `supplement_max_bytes`, keeping identifiers and terms.
+    `supplement_read_seconds` overrides the client's per-article parsing budget (120 s by default).
 
     Offline the pass skips fetching with a warning. There is no offline literature snapshot.
     It reads the same pin as the compiler, compares titles and withholds verdicts whose count
@@ -2870,6 +2985,14 @@ def enrich_literature(
     """
     if supplement_max_bytes < 1:
         raise LiteratureEnrichmentError("supplement_max_bytes must be positive")
+    if supplement_read_seconds is None:
+        supplement_read_seconds = (
+            europepmc.supplement_read_seconds
+            if isinstance(europepmc, EuropePmcClient)
+            else DEFAULT_SUPPLEMENT_READ_SECONDS
+        )
+    if not 0 < supplement_read_seconds < math.inf:
+        raise LiteratureEnrichmentError("supplement_read_seconds must be positive and finite")
     spec_dir = Path(spec_dir)
     # `studies.csv` stays a plain join: it is an AUTHORED table and lives in the spec root, and
     # `sidecar_path` is for the machine-written files RM49 allowed under `derived/`.
@@ -3165,6 +3288,7 @@ def enrich_literature(
                         regex_timeout=regex_timeout,
                         search=search,
                         supplement_max_bytes=supplement_max_bytes,
+                        supplement_read_seconds=supplement_read_seconds,
                     )
                     if article is not None and article.text:
                         result.fulltext_checked.append(pmid)
@@ -3268,6 +3392,7 @@ def enrich_literature(
                         regex_timeout=regex_timeout,
                         search=search,
                         supplement_max_bytes=supplement_max_bytes,
+                        supplement_read_seconds=supplement_read_seconds,
                     )
                     result.fulltext_checked.append(row.pmid)
                     if found is None:
@@ -3305,6 +3430,7 @@ def enrich_literature(
                         lookup=doi_records.get(key, (None, "absent")),
                         shared=shared,
                         supplement_max_bytes=supplement_max_bytes,
+                        supplement_read_seconds=supplement_read_seconds,
                         regex_timeout=regex_timeout,
                     )
                     for key in sorted(doi_cited)
@@ -3413,6 +3539,7 @@ def _check_doi_citation(
     lookup: tuple[EuropePmcRecord | None, str],
     shared: dict[str, _ArticleSearch],
     supplement_max_bytes: int,
+    supplement_read_seconds: float,
 ) -> DoiCitation:
     """The two questions for one DOI-only citation (RM349): does the DOI exist, and is the quote there.
 
@@ -3448,6 +3575,7 @@ def _check_doi_citation(
             regex_timeout=regex_timeout,
             search=search,
             supplement_max_bytes=supplement_max_bytes,
+            supplement_read_seconds=supplement_read_seconds,
         )
     return DoiCitation(
         doi=doi,

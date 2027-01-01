@@ -859,14 +859,17 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("literature", "DOCX content left unread", "test_literature_supplements.py"),
     Carried("literature", "formula without a cached value", "test_literature_supplements.py"),
     Carried("literature", "XLSX content left unread", "test_literature_supplements.py"),
-    Carried("literature", "PDF reader did not start", "test_literature_supplements.py"),
-    Carried("literature", "PDF reading time limit", "test_literature_supplements.py"),
+    Carried(
+        "literature", "article reading time limit", "test_literature_supplements.py", constant="_READ_LIMIT"
+    ),
     Carried("literature", "not a regular file", "test_literature_supplements.py"),
     Carried("literature", "file count cap", "test_literature_supplements.py"),
     Carried("literature", "nested archive", "test_literature_supplements.py"),
     Carried("literature", "unsupported type", "test_literature_supplements.py"),
     Carried("literature", "unreadable archive", "test_literature_supplements.py"),
     Carried("literature", "unreadable file", "test_literature_supplements.py"),
+    Carried("literature", "PDF reader did not start", "test_literature_supplements.py"),
+    Carried("literature", "supplement reader did not start", "test_literature_supplements.py"),
     Carried("literature", "malformed listing entry", "test_literature_supplements.py"),
     Carried("literature", "open access unconfirmed", "test_literature_supplements.py"),
     Carried("literature", "install just-dna-enricher[supplements]", "test_literature_supplements.py"),
@@ -883,10 +886,16 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("literature", "size cap", "test_literature_supplements.py"),
     Carried("literature", "time limit", "test_literature_supplements.py"),
     Carried("literature", "supplement_seconds must be positive", "test_literature_supplements.py"),
+    Carried(
+        "literature", "supplement_read_seconds must be positive and finite", "test_literature_supplements.py"
+    ),
     Text("literature", "listed address did not serve", "test_literature_supplements.py"),
     Carried("literature", "could not fetch (route retired)", "test_literature_supplements.py"),
     Carried("literature", "could not fetch", "test_literature_supplements.py"),
     Carried("literature", "supplement_max_bytes must be positive", "test_literature_supplements.py"),
+    Carried(
+        "literature", "supplement_read_seconds must be positive and finite", "test_literature_supplements.py"
+    ),
     Text("literature", "Literature enrichment skipped: --offline"),
     Text("literature", "Literature: re-fetching"),
     Text("literature", "PubMed left", "test_literature.py"),
