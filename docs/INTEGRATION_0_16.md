@@ -300,6 +300,11 @@ RM674 and RM785 are out of 0.16 after review round 2. Splitting the mirror could
 row on a locus without its allele, duplicate a fill or cause both compile modes to
 refuse a module that 0.15.3 accepts.
 
+The preview's note did not carry the entry "Two variants at one coordinate" (RM747, RM783,
+RM808) under Corrected derivations. Under `strict`, 0.16 refuses a second `variants.csv` row
+that states a wrong ALT at the first row's coordinate, where 0.15.3 compiled it. Correct the
+row's ALT or coordinate: re-deriving alone leaves it refused.
+
 If a preview build of 0.16 enriched your `resolution.csv`, run `enrich --rederive` with
 the witness snapshots available and recompile. For the other changes since the preview
-at `89b727aa`, see the entries marked RM775 to RM790.
+at `89b727aa`, see the entries marked RM775 to RM790 and RM808.
