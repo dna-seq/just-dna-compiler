@@ -3744,6 +3744,14 @@ The strict refusal now explains which verdict the table holds and how to correct
 row. The matrix pins both messages before and after `--rederive`. The verdicts and
 best-effort warning are unchanged by this wording change.
 
+The reviewer's pass on that build found the outcomes right over the matrix and four attacks on
+the guard, and three cases of the ruled kind whose words still ended at "Run `enrich --rederive`":
+a blank row, a second row stating a wrong ALT, and a scoring term agreeing at another coordinate,
+where the table records the term's verdict. By the pm's ruling (2027-01-01) the refusal there adds
+that a refusal still present after re-deriving means the ALT was not judged the table's event, so
+the ALT or the coordinate is what to correct. Words only, asserted before and after `--rederive`
+for three wrong ALTs, and following the advice compiles.
+
 **Residuals** to file: make the ClinPGx oversized-field test independent of the CSV
 limit set by an earlier snapshot build. Fix the RM789 index link to the rendered
 worksheet heading. Point the archived RM84 suggestion at its entry in ROADMAP_0_16.
