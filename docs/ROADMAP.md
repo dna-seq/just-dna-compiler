@@ -2696,6 +2696,30 @@ own item; a cap that real archives reach is a finding for the pm, since the cap 
 
 **Tests.** Both cases refused with the new words before and after `--rederive`, and the reviewer's 108-case matrix keeps its outcomes.
 
+## RM817 — a quote digest is over the distinct locators, so a change in how often one repeats, or in which quote and regex share a row, keeps the old verdict
+
+**Severity** low · **Status** open — **a minor, release undecided** (a residual of RM809's build, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature`) + format (`quote_digest`) · *related* RM809, RM277
+
+**What happens.** RM809's digest in `literature.csv` is over a citation's sorted, distinct locators, as decided, so that row order and a repeated row ask nothing again. Two edits therefore leave both the count and the digest unchanged and keep the stored verdict: a repeated locator redistributed (one quote on two rows becoming two other rows' repeat, the total the same), and a quote and a regex that shared one study row now sitting on two rows, or the reverse. Neither changes which passages were searched for, which is why RM809 left them; the second changes which row a hit settles.
+
+**Proposed.** Measure first whether either occurs in the curated modules. If so, digest the multiset, or the row pairing, and say what that costs in refetches.
+
+## RM818 — the manifest's quote coverage counts a stale pin's stored counters as current
+
+**Severity** low · **Status** open — **a minor, release undecided** (a residual of RM809's build, the lead, 2027-01-01; to be sized by the pm) · **Owner** compiler (the manifest's quote coverage) · *related* RM809, RM119
+
+**What happens.** When a row of `literature.csv` carries a digest that no longer matches the quotes in `studies.csv`, or none, the compiler warns (`quote_counter_stale`) and says to treat its verdicts as unexamined. The manifest's quote coverage is still computed from the stored `quotes_found`, so a reader of the manifest alone sees the old coverage.
+
+**Proposed.** The coverage a manifest publishes leaves out a citation whose digest is stale or missing, and says how many were left out. It changes a published number for modules whose sidecar predates 0.17, so it needs its line in the upgrade note and a derivation record.
+
+## RM819 — a title found for a DOI-only citation is compared online and stored nowhere, so the compiler cannot compare it
+
+**Severity** low · **Status** open — **a minor, release undecided** (a residual of RM810's build, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature`) + format (`LiteratureRow`) · *related* RM810, RM358
+
+**What happens.** RM810 stores an article's title in `literature.csv`, whose rows are keyed by PMID. A citation with a DOI and no PMID has no row there, so its title is compared with its quotes during the online pass and is gone afterwards: the compiler's `quote_is_title` check cannot see it.
+
+**Proposed.** When RM358 gives DOI-only citations a stored row, carry the title on it and let the compiler's comparison read it.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
