@@ -190,16 +190,23 @@ def override_rows(artifact_rows: Iterable[Mapping[str, object]]) -> list[ModelTe
     `authored_ident` says the author wrote them. The filled position stays, since a replay addresses a
     term by it, and so do the artifact's own `authored_ident` and `variant_key`.
 
+    Array readers may supply the identifiers as an iterable or via `tolist()`.
     A row with no `authored_ident` raises `ValueError`: which alleles were authored is then unknown.
     """
     rows: list[ModelTermRow] = []
     for index, artifact_row in enumerate(artifact_rows):
         stamps = {name: artifact_row.get(name) for name in ("authored_ident", "variant_key")}
         authored = stamps["authored_ident"]
-        if not isinstance(authored, Sequence) or isinstance(authored, str):
+        tolist = getattr(authored, "tolist", None)
+        if callable(tolist):
+            authored = tolist()
+        if isinstance(authored, (str, bytes)) or not isinstance(authored, Iterable):
             raise ValueError(
                 f"model_terms.parquet row {index} has no authored_ident, so its authored alleles are unknown"
             )
+        # Materialize once. Both allele checks and the returned stamp need the same identifiers.
+        authored = list(authored)
+        stamps["authored_ident"] = authored
         cells = {
             name: artifact_row.get(name)
             for name in ModelTermRow.model_fields

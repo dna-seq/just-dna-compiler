@@ -445,6 +445,10 @@ not rerun too, as described in [the upgrade note](history/INTEGRATION_0_15.md#3-
 Since 0.16 (RM741), validation and compilation also report
 `derived_rows_of_another_species` for incompatible sources in derived CSVs.
 This includes tables left by passes the author has yet to rerun.
+Since 0.17 (RM798), the `resolution.csv` producer lists dbSNP among its sources. A row with
+`authority=dbsnp` on a non-human module now draws that warning. A cache row with no authority
+still gives no warning about species. The producer declaration alone adds no licence row.
+The writer and the compiler's orphan check both look at the placements and witnesses the rows credit.
 
 Since 0.15 (RM728), a Python caller can read `SpeciesMismatch.cause` to decide how to
 handle a refusal. The gate supplies one of the two members of

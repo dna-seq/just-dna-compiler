@@ -293,6 +293,10 @@ leaves the digest and `content_signature` unchanged on recompilation.
   `clin_sig`, `stat_significance`, `evidence_level`, finite-`effect_size`) declared `check_fields=False`
   so each runs only for a field the subclass actually declares — per-field rules cannot drift model to
   model. (`ResolutionRow` is the deliberate exception — it is a fact, not an annotation; see below.)
+- **Signed zero (0.17, RM792).** An authored float that admits zero stores `-0.0` as `0.0` on load,
+  before hashing or writing parquet. For example, reversing a variant with a negative zero `weight`
+  writes `0`, which now recompiles to the same `content_signature` and `artifact.digest`.
+  Strictly positive fields still reject both signs.
 - **Vocabulary idiom (Principle 6).** A constrained vocabulary is a `frozenset[str]` + a validator,
   never `Enum`/`Literal` — additive and inspectable. Live sets in `vocab.py`: `VALID_DIRECTIONS`,
   `VALID_SIGNIFICANCE`, `VALID_CLIN_SIG`, `VALID_EVIDENCE_LEVELS`, `VALID_RESOLUTION_STATUS`,
@@ -2867,6 +2871,8 @@ for its local model (compare handles with `keys.key_text`). Pass an empty sequen
 When reading the artifact, pass the model's `model_terms.parquet` rows through `override_rows`
 (0.16, RM746). It keeps the resolved positions and drops a `ref` that resolution filled alone, since
 only an authored pair supplies the event's alleles. A row without `authored_ident` raises `ValueError`.
+Since 0.17 (RM799), the reader can supply `authored_ident` as an iterable or an array with `tolist()`.
+The returned term keeps the identifiers as a list. A string or bytes raises the same error as a missing cell.
 For the base, select `CatalogScoreTermRow`'s `model_fields` and validate each row.
 
 ```python
@@ -3485,6 +3491,8 @@ facts cover. `None` leaves coverage open, as for the bibliographic registries.
 `pgs_catalog:PGS…` and `gwas_catalog:GCST…`. An unknown key returns `None`. Ensembl LD is
 human-only. For an Ensembl placement pass the row's assembly in `placement_build`, since the
 animal service also records Ensembl as its authority. An unknown placement build then withholds.
+Since 0.17 (RM798), `dbsnp` covers human placements (taxon 9606). A cache link with no stated
+authority still gives no basis for a species warning.
 
 `manifest.module_species(manifest)` returns a `SpeciesResult` without changing the manifest.
 It calls `manifest.species_from_fields(*, species, genome_build, compiler_version)`.

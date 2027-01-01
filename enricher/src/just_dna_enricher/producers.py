@@ -91,8 +91,9 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
             command="enrich",
             module="enrich",
             # The resolver chain in the order `enrich` tries it: the cache/snapshot first, then the
-            # two links that answer where it does not. ENRICHER.md § Resolver chain is the long form.
-            sources=(ENSEMBL_TERMS.source, CLINVAR_TERMS.source, GNOMAD_TERMS.source),
+            # two links that answer where it does not. The currency check can itself supply
+            # a dbSNP placement. ENRICHER.md § Resolver chain is the long form.
+            sources=(ENSEMBL_TERMS.source, CLINVAR_TERMS.source, GNOMAD_TERMS.source, _DBSNP_TERMS.source),
             # Every check `enrich` writes into `verification.json`, asserted equal to the names its
             # record builder passes to `ran`/`skipped` (RM365: this listed six while it wrote nine).
             # A run writes its records once, so they sit on the producer of the table the run exists

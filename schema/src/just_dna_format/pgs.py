@@ -64,7 +64,6 @@ from just_dna_format.vocab import (
     canonical_double,
     check_vocab,
     validate_allele,
-    validate_finite,
 )
 
 PGS_ID_PATTERN: re.Pattern[str] = re.compile(r"^PGS\d+$")
@@ -219,7 +218,7 @@ class PgsRow(AuthoredModel):
     @field_validator("match_rate_floor")
     @classmethod
     def _validate_match_rate_floor(cls, v: float | None) -> float | None:
-        validate_finite(v, "match_rate_floor")
+        v = canonical_double(v, "match_rate_floor")
         if v is not None and not (0.0 <= v <= 1.0):
             raise ValueError(f"match_rate_floor must be within [0, 1], got {v}")
         return v

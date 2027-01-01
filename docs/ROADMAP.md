@@ -2357,6 +2357,14 @@ interprets a filled cell. The figure and the blank cell survive reverse and reco
 
 **Proposed.** A walk over the registry of authored models asserting that every authored float field folds `-0.0`, with `weight` and whatever else the walk finds put through `canonical_double`.
 
+**Built (2027-01-01, on the `0.17` branch).** The authored row validators use `canonical_double` for weights, effects,
+quality and match floors, ages, bin bounds, modifier copy number and activity. A registry walk checks both signs
+of zero, including vector members, without relaxing positive bounds. A real negative-zero weight keeps both
+identities through reverse. The reference examples keep both identities under the old and new validators.
+Derived sidecars are unchanged.
+
+**Residuals** none.
+
 ## RM793 — an unreadable readme passes `validate` and stops the compile with a bare `PermissionError` after parquets are written
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, traits T6; placed by the pm, 2026-12-30) · **Owner** compiler (`manifest.ancillary_errors`) · *related* RM768
@@ -2435,6 +2443,12 @@ sentences. The total and the single `duplicate_row_key` code are unchanged.
 
 **Proposed.** Declare dbSNP on that producer, so `SOURCE_TAXA` carries it. The reviewer's alternative was to flag any resolution row whose own `genome_build` is another taxon's assembly.
 
+**Built (2027-01-01, on the `0.17` branch).** The resolution producer declares dbSNP and `SOURCE_TAXA` records human
+coverage. Validation and compilation name the GRCh38 dbSNP placement on the dog example. They still withhold
+for a cache row with no authority. No assembly-only check or new licence obligation was added.
+
+**Residuals** none.
+
 ## RM799 — `override_rows` says a row has no `authored_ident` when a reader hands it over as an array
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (review round 1, species S6; placed by the pm, 2026-12-30) · **Owner** format (`catalog_scores.override_rows`) · *related* RM746
@@ -2442,6 +2456,12 @@ sentences. The total and the single `duplicate_row_key` code are unchanged.
 **What happens.** `override_rows` accepts `authored_ident` only as a `Sequence`. A pandas-style reader supplies an array, which would raise "has no authored_ident, so its authored alleles are unknown". The failure is loud and its reason is wrong: the cell is there, in a type the function does not take. Found by the reviewer by reading the code, not by a run (no numpy in the environment). Polars works, run on `metaprs_cad_override`.
 
 **Proposed.** An `authored_ident` given as an array is read as the list it holds, since the value is there and valid (the pm, 2026-12-30).
+
+**Built (2027-01-01, on the `0.17` branch).** `override_rows` reads an iterable or the result of `tolist()` once and
+keeps the list on the term. Strings, bytes and missing identifiers take the existing refusal. No array library
+is required.
+
+**Residuals** none.
 
 ## RM800 — the workbook and PDF readers leave out comments, drawings, images and attached files without naming them as unread
 

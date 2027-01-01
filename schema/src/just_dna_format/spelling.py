@@ -141,6 +141,7 @@ SOURCE_TAXA: Mapping[str, frozenset[int] | None] = {
     "civic": _HUMAN,
     "clingen": _HUMAN,
     "clinvar": _HUMAN,
+    "dbsnp": _HUMAN,
     "ensembl": _HUMAN,
     "europepmc": None,
     "gencc": _HUMAN,

@@ -353,3 +353,27 @@ def test_ensembl_placement_uses_the_rows_assembly(tmp_path: Path, monkeypatch: p
     assert {r.authority for r in placement.rows} == {"ensembl"}
     checked = validate_spec(spec)
     assert checked.valid and _CODE not in checked.warnings_summary
+
+
+@pytest.mark.parametrize("authority", ["dbsnp", ""])
+def test_dbsnp_placement_on_dog_needs_a_known_authority(tmp_path: Path, authority: str) -> None:
+    spec = shutil.copytree(_EXAMPLES / "fgf5_dog_long_hair", tmp_path / "spec")
+    with (_EXAMPLES / "hfe_hemochromatosis" / RESOLUTION_CSV).open(newline="") as stream:
+        row = next(csv.DictReader(stream))
+    assert (row["genome_build"], row["source"]) == ("GRCh38", "cache")
+    row.update(authority=authority, source_release="")
+    with (spec / RESOLUTION_CSV).open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=row.keys())
+        writer.writeheader()
+        writer.writerow(row)
+
+    checked = validate_spec(spec)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert checked.valid, checked.errors
+    assert compiled.success, compiled.errors
+    for result in (checked, compiled):
+        if authority:
+            assert result.warnings_summary.get(_CODE) == 1
+            assert any("resolution.csv" in w and authority in w and "9615" in w for w in result.warnings)
+        else:
+            assert _CODE not in result.warnings_summary

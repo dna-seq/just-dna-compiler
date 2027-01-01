@@ -151,7 +151,7 @@ from just_dna_format.base import Companion, ConclusionRegisters, since, stamped_
 from just_dna_format.findings import CodedRefusal, CodedWarning
 from just_dna_format.spec import CitationPair, validate_pmid_cell
 from just_dna_format.spelling import ChromCell
-from just_dna_format.vocab import check_vocab, validate_finite
+from just_dna_format.vocab import canonical_double, check_vocab
 
 # Open, additive vocabulary of measured quantities (the `frozenset[str]` idiom, Principle 6). New
 # quantities are added in a future release; unknown values are rejected (closed-validated).
@@ -399,7 +399,7 @@ class MeasureBinRow(CitationPair, ConclusionRegisters):
     @field_validator("measure_min", "measure_max")
     @classmethod
     def _validate_bound_finite(cls, v: float | None) -> float | None:
-        return validate_finite(v, "measure bound")
+        return canonical_double(v, "measure bound")
 
     @field_validator("measure_tiling")
     @classmethod
@@ -559,7 +559,7 @@ class CopyNumberRow(MeasureBinRow):
     @field_validator("modifier_copy_number")
     @classmethod
     def _validate_modifier_finite(cls, v: float | None) -> float | None:
-        return validate_finite(v, "modifier_copy_number")
+        return canonical_double(v, "modifier_copy_number")
 
     @property
     def effective_modifier_copy_number(self) -> float | None:
