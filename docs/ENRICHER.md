@@ -6493,6 +6493,10 @@ passing `None` uses `EuropePmcClient.supplement_read_seconds`. Both the client a
 default to `DEFAULT_SUPPLEMENT_READ_SECONDS` (120 s). This budget is independent of
 the timeout on a network read.
 
+The article's downloads share one clock through `EuropePmcClient.download_supplement_until`, which is
+`download_supplement` against a deadline the caller holds. A client that is not an `EuropePmcClient`,
+or that overrides `download_supplement`, is asked through `download_supplement`, and an answer that arrives after the deadline is discarded.
+
 Workbooks, Word documents, PDFs, plain text and CSV or TSV files run in a child process,
 whether loose or inside archives. The parsing clock starts when the child signals readiness.
 Startup has a separate 60 s allowance per article. Downloads, archive traversal and quote

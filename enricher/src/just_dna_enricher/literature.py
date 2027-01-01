@@ -796,7 +796,7 @@ class EuropePmcClient:
         (`SUPPLEMENT_READ_SECONDS`); past it raises `_OutOfTime`.
         """
         self._check()  # The field may have been set since the client was built (RM455).
-        return self._download_supplement(
+        return self.download_supplement_until(
             identifier,
             max_bytes=max_bytes,
             filename=filename,
@@ -805,7 +805,7 @@ class EuropePmcClient:
             deadline=monotonic() + self.supplement_seconds,
         )
 
-    def _download_supplement(
+    def download_supplement_until(
         self,
         identifier: str,
         *,
@@ -815,6 +815,7 @@ class EuropePmcClient:
         mime_type: str = "",
         url: str | None = None,
     ) -> bytes:
+        """`download_supplement` against a caller's clock: the article's one download deadline (RM801)."""
         if filename is None:
             archive = f"{self.base_url.rstrip('/')}/{identifier}/supplementaryFiles"
             return self._supplement(archive, {"includeInlineImage": "false"}, max_bytes, deadline)
@@ -2677,7 +2678,7 @@ class _SupplementReport:
             if store is None:
                 data = epmc.download_supplement(identifier, max_bytes=self.remaining, **options)
             else:
-                data = epmc._download_supplement(
+                data = epmc.download_supplement_until(
                     identifier, max_bytes=self.remaining, deadline=deadline, **options
                 )
             if monotonic() >= deadline:

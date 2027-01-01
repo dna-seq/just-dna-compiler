@@ -49,6 +49,8 @@ The enricher adds `EuropePmcClient.supplement_read_seconds` and
 `literature --supplement-read-seconds` (RM801). Both default to
 `DEFAULT_SUPPLEMENT_READ_SECONDS` (120 seconds). Pass a positive finite value to
 `enrich_literature(supplement_read_seconds=…)` to override the client for one run.
+`EuropePmcClient.download_supplement_until` is `download_supplement` against a deadline the caller holds;
+the pass uses it so that an article's downloads share one clock.
 
 ### Behaviour changes
 
