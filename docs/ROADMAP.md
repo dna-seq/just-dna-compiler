@@ -2593,7 +2593,7 @@ without shipping this: such a module shows itself by `rsid_genotype_reads_as_two
 
 ## RM813 — the ClinPGx oversized-field test depends on the process-wide CSV field limit an earlier test left behind
 
-**Severity** low · **Status** **built on `main` for 0.16.1** (the lead, 2027-01-01) — a patch, decided: 0.16.1 (sized by the pm, 2027-01-01; a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** enricher tests · *related* RM808
+**Severity** low · **Status** open — **a patch, decided: 0.16.1**, built on `main` and open until the 0.16.1 cut (the lead, 2027-01-01; sized by the pm, 2027-01-01; a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** enricher tests · *related* RM808
 
 **What is wrong.** RM808's second build saw one ClinPGx test about an oversized CSV field fail once in a parallel run of
 the reference-example tests and pass in all ten tests of its file run serially. `csv.field_size_limit` is
@@ -2614,7 +2614,7 @@ sets the builder's limit and restores the previous one, it passes alone and the 
 
 ## RM814 — three document links point at headings that moved: RM789's worksheet, and the archived suggestions naming RM84 and RM16
 
-**Severity** low · **Status** **built on `main` for 0.16.1** (the lead, 2027-01-01) — a patch, decided: 0.16.1 (sized by the pm, 2027-01-01; a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** docs · *related* RM808, RM789, RM84, RM16
+**Severity** low · **Status** open — **a patch, decided: 0.16.1**, built on `main` and open until the 0.16.1 cut (the lead, 2027-01-01; sized by the pm, 2027-01-01; a residual of RM808's second pass, the lead, 2027-01-01) · **Owner** docs · *related* RM808, RM789, RM84, RM16
 
 **What is wrong.** The strict documentation build reports three unresolved anchors, as notices rather than failures:
 the RM789 index row links a worksheet heading by a slug the rendered heading does not have, and two archived consumer
