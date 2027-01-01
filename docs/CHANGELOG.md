@@ -49,18 +49,12 @@ a position or at the resolution table's own position and reference base. An earl
 0.16 build left the verdict empty and `compile --strict` refused the variant.
 Run `enrich --rederive` with the reference available and recompile.
 
-## 2026-12-30 — RM785: a mirrored indel keeps both called alleles (a minor, for 0.16)
+## 2026-12-30 — RM674: mirrored indels keep their 0.15.3 placement (a minor, for 0.16)
 
-At rs746071566, `AGGAGTC/AGGAGTCGGAGTC` now keeps both ALTs in one resolution row.
-The compiler also places the long homozygote on the insertion that spells it, even
-when a second source witnessed only the shorter insertion and its reverse. A module
-listing these genotypes beside `A/AGGAGTC` compiles under `strict` in either row order.
-At a mirrored site, a locus that one genotype rejects now warns under `strict`
-if another `variants.csv` row for the same rsID fills it. A rejected locus with
-no such fill still refuses. At other positions a rejection still refuses even
-if another row fills the locus. For affected modules enriched by an earlier
-0.16 build, or by 0.15.3 for the homozygote, run
-`enrich --rederive` with the witness snapshots and recompile.
+RM674 and RM785 left 0.16 after review round 2. At rs746071566, 0.15.3 compiles the
+ordinary `A/A, A/L, L/L` set in the two orders starting with `A/L`, where `L` is the
+longer insertion. The reviewed build refused all six orders in both modes. RM674
+returns in 0.17 against the matrix in `enricher/tests/test_mirror_matrix.py`.
 
 ## 2026-12-30 — RM783: rows at one coordinate share a verdict through agreeing ALTs (a minor, for 0.16)
 
@@ -184,12 +178,6 @@ A `score_references.csv` row can give the area under the ROC curve for one multi
 against all the others, including the reference class. An identity score can give an AUC without
 a class. Readers placing a score on a distribution skip these rows. Changing a bound score’s terms
 withholds its published AUC too. Reverse recovers every authored row.
-
-## 2026-12-29 — RM674: a mirrored indel gets its own placement verdict (a minor, for 0.16)
-
-A second ALT can no longer hide the evidence for a swapped insertion. At rs746071566
-both events are witnessed, so the ClinPGx drafter skips carriers. Run `enrich --rederive`
-and recompile to check older drafts for ambiguous fills.
 
 ## 2026-12-29 — RM660: class models draft from long supplements (a minor, for 0.16)
 
