@@ -2544,4 +2544,58 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "0/28, parquet_schema 0/28, warnings 0/28."
         ),
     ),
+    # Measured at the 0.16.0 cut (2027-01-01). `previous` is 0.15.3, the newest published compiler (PyPI, format,
+    # compiler and enricher all at 0.15.3), and BEFORE was compiled by it from this tree's `reference_examples/`,
+    # pinned to the lock's polars (2.2.0), so the compiler is the only variable. The script is
+    # `data/interim/sweep-0.16.0/sweep-run.sh` in the `0.16` worktree.
+    #
+    # Two measurements, and the record states both. The gate's sweep compiles this tree's 29 examples under both
+    # compilers: 27 compare and none moves on any axis. 0.15.3 compiles neither `gnomad_ancestry_panel` (new in 0.16,
+    # and a panel alone is no module to it) nor `rs334_dosage` (its `score_references.csv` states `ancestry` =
+    # `multi`, RM732's member), so both are unmeasured there. A second sweep, the same two compilers over
+    # `v0.15.3`'s `rs334_dosage` spec, measures the one table the corpus carries that 0.16 writes differently:
+    # `score_references.parquet` gains `phenotype` (RM653). That is where the two parquet axes come from.
+    "0.16.0": ReleaseRecord(
+        version="0.16.0",
+        previous="0.15.3",
+        axes={
+            "parquet_schema": True,
+            "parquet_bytes": True,
+            "content_signature": False,
+            "manifest_fields": False,
+            "warnings": False,
+        },
+        manifest_fields=[],
+        declared=[
+            DeclaredChange(
+                axis="parquet_schema",
+                target="score_references.parquet:phenotype",
+                kind="addition",
+                detail=(
+                    "RM653: `score_references.parquet` gains `phenotype`, the class a `statistic=auc` row of a "
+                    "multinomial model reports on, null on every other row. Written on every "
+                    "`score_references.parquet`; `rs334_dosage` is the one reference module carrying the table. Its "
+                    "`artifact.digest` moves with the bytes and its `content_signature` does not."
+                ),
+                item="RM653",
+            ),
+        ],
+        unmeasured=["gnomad_ancestry_panel", "rs334_dosage"],
+        evidence=(
+            "29 reference module(s) compiled under 0.15.3 and 0.16.0 from one spec root, so the compiler is the only "
+            "variable; 27 measured on both sides, modules moved per axis: content_signature 0/27, manifest_fields "
+            "0/27, parquet_bytes 0/27, parquet_schema 0/27, warnings 0/27. Unmeasured rather than unchanged: "
+            "gnomad_ancestry_panel, new in 0.16 (0.15.3 answers `no_recognized_table`), and rs334_dosage, whose "
+            "`score_references.csv` states `ancestry` = `multi`, which 0.15.3 refuses (`row_rejected`). A second "
+            "sweep, the same two compilers over v0.15.3's rs334_dosage spec, measures it: content_signature 0/1, "
+            "manifest_fields 0/1, parquet_bytes 1/1, parquet_schema 1/1 (`score_references.parquet` gains "
+            "`phenotype`, no column removed or retyped, every other parquet byte-identical), warnings 0/1. The "
+            "record's two parquet axes come from that second sweep. No measured module carries `heritability.csv`, "
+            "`condition_facts.csv`, an ancestry table, a haplotype-described `sv_extents.csv` row, a logo whose "
+            "bytes contradict its extension, derived rows of another species or a constant in an identity score, so "
+            "the rest of 0.16's compiler surfaces and its four new warning codes reach none. The module with neither "
+            "a variant row nor a gene-bearing table, whose `stats.clin_sig_counts` now carries every tier at zero, "
+            "is gnomad_ancestry_panel, unmeasured."
+        ),
+    ),
 }
