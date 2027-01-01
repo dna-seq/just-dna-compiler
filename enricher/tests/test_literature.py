@@ -409,6 +409,7 @@ def test_a_paywalled_article_is_never_checked_rather_than_failed(tmp_path: Path)
     assert result.abstract_checked == []  # this one has no abstract either
     assert result.rows[0].quote_source is None
     assert "1 with nothing retrievable" in result.coverage
+    assert result.rows[0].quote_digest is None
 
 
 def test_coverage_is_stated_as_a_fraction(tmp_path: Path) -> None:
@@ -1551,6 +1552,104 @@ def test_quote_pin_requests(tmp_path: Path, edit: str) -> None:
     requests.clear()
     assert _counted_pass(spec, requests).rows == again.rows
     assert requests == []
+
+
+def _legacy_quote_pin(spec: Path, *, verdict: bool = True) -> Path:
+    path = spec / "literature.csv"
+    if verdict:
+        path.write_text(
+            f"pmid,quotes_authored,quotes_found,quote_source,fulltext_status\n{_REAL},1,1,fulltext,retrieved\n"
+        )
+    else:
+        path.write_text(f"pmid,quotes_authored\n{_REAL},1\n")
+    return path
+
+
+@pytest.mark.parametrize("legacy", [True, False], ids=["legacy", "replacement"])
+def test_no_fulltext_defers_quote_refresh(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, legacy: bool
+) -> None:
+    header = f"rsid,pmid,provenance_quote\nrs334,{_REAL},"
+    quote = "variant interpretations"
+    spec = _spec(tmp_path, header + quote + "\n")
+    if legacy:
+        path = _legacy_quote_pin(spec)
+    else:
+        assert _run(spec).quotes_found == 1
+        path = spec / "literature.csv"
+        quote = "words nowhere in this article"
+        (spec / "studies.csv").write_text(header + quote + "\n")
+    before = path.read_bytes()
+    monkeypatch.setattr(
+        pass_commands,
+        "enrich_literature",
+        partial(enrich_literature, eutils=_eutils(), europepmc=_epmc(), crossref=_crossref()),
+    )
+    run = CliRunner().invoke(app, ["literature", str(spec), "--no-fulltext"])
+    assert run.exit_code == 0, run.output
+    assert path.read_bytes() == before
+    assert "quotes: 0/1 found, 1 not checked" in run.output
+    assert "without a matching locator digest" in run.output
+    requests: list[str] = []
+    checked = _counted_pass(spec, requests)
+    assert sum(path.endswith("/fullTextXML") for path in requests) == 1
+    assert checked.rows[0].quote_digest == _pin_digest(_REAL, quote)
+    text = extract_text(_FULLTEXT_XML)
+    assert text is not None
+    assert checked.quotes_found == int(quote_matches(quote, text))
+    requests.clear()
+    assert _counted_pass(spec, requests).rows == checked.rows
+    assert requests == []
+
+
+def test_no_fulltext_new_row_has_no_verdict_digest(tmp_path: Path) -> None:
+    quote = "variant interpretations"
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},{quote}\n")
+    skipped = _run(spec, check_fulltext=False)
+    assert skipped.rows[0].quote_digest is None
+    assert skipped.quotes_unexamined == skipped.quotes_authored
+    assert skipped.rows[0].title == _title_of(_REAL)
+    checked = _run(spec)
+    assert checked.rows[0].quote_digest == _pin_digest(_REAL, quote)
+    assert checked.quotes_found == 1
+
+
+def test_offline_keeps_legacy_quote_bytes(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},variant interpretations\n")
+    path = _legacy_quote_pin(spec)
+    before = path.read_bytes()
+    result = enrich_literature(spec, offline=True)
+    assert result.quotes_unexamined == result.quotes_authored
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("status", [503, 410, 404])
+@pytest.mark.parametrize("verdict", [True, False], ids=["prior-verdict", "count-only"])
+def test_quote_refresh_keeps_summary_when_no_text_answers(tmp_path: Path, status: int, verdict: bool) -> None:
+    quote = _title_of(_REAL).rstrip(".")
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},{quote}\n")
+    path = _legacy_quote_pin(spec, verdict=verdict)
+    search = _supplement_search(None)
+    if status == 404:
+        # Neither a body nor an abstract to search, even though both hosts answered.
+        next(r for r in search["resultList"]["result"] if r["pmid"] == _REAL).pop("abstractText")
+    result = enrich_literature(
+        spec,
+        eutils=_eutils(),
+        europepmc=_epmc(None, status, search),
+        bioc=_bioc(status=status),
+        crossref=_crossref(),
+    )
+    assert result.titles_as_quotes == [_REAL]
+    assert result.quotes_unexamined == result.quotes_authored == 1
+    assert result.quotes_found == result.quotes_checked == 0
+    with path.open(newline="") as stream:
+        [row] = csv.DictReader(stream)
+    assert row["title"] == _title_of(_REAL)
+    assert row["quote_digest"] == ""
+    expected = ("1", "fulltext", "retrieved") if verdict else ("", "", "")
+    assert (row["quotes_found"], row["quote_source"], row["fulltext_status"]) == expected
+    assert _run(spec).rows[0].quote_digest == _pin_digest(_REAL, quote)
 
 
 @pytest.mark.parametrize("offline", [True, False])

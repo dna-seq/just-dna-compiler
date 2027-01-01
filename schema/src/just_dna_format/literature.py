@@ -90,8 +90,8 @@ from just_dna_format.vocab import (
 #
 # `supplementary_files` is outside the signature: it records the archive's coverage at lookup time.
 #
-# The quote digest names the inputs of a verdict, and PubMed can correct a title. Neither
-# changes which article was cited, so both stay outside the fact hash (RM809, RM810).
+# `quote_digest` stays outside the fact hash because it names the inputs of a verdict (RM809).
+# `title` stays outside because PubMed can correct it (RM810). Neither changes which article was cited.
 #
 # What remains is stable identity: which article this is, and whether the registry has it.
 LITERATURE_FACT_FIELDS: tuple[str, ...] = (

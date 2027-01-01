@@ -40,9 +40,12 @@ The enricher exposes the counts as `LiteratureResult.title_comparison`.
 
 ### Behaviour changes
 
-**Literature pins (RM809, RM810).** Run the literature pass online once to refresh pre-0.17 rows.
-It records the title on that same visit and checks changed locators even at an unchanged count.
-Offline or after a failed refresh, treat stale verdicts as unexamined (`quote_counter_stale`).
+**Literature pins (RM809, RM810).** A module whose `literature.csv` predates 0.17 compiles with
+`quote_counter_stale` (digest missing) and `quote_is_title` ("title unknown") until the literature
+pass has run online once. Nothing else about it changes. Run with full text enabled to check
+changed locators even at an unchanged count. A successful summary supplies the title even if
+the body request fails. Offline, with `--no-fulltext` or after a failed refresh, treat stale
+verdicts as unexamined.
 Recompilation can change parquet bytes. Both tiers now compare current quotes per row.
 `quote_is_title` reports whole titles and whole-word excerpts separately, including alongside
 passages. Missing titles and regex-only rows stay outside the comparison. The enricher also

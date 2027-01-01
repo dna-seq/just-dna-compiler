@@ -43,15 +43,17 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2027-01-01 — RM810: title quotes are reported per study row, including offline (a minor, for 0.17)
 
-The literature pass saves the PubMed title with the citation. The compiler and enricher compare
-each current quote with it, counting full titles and whole-word excerpts separately. A passage
+The literature pass saves the PubMed title even when the full-text request fails.
+The compiler and enricher compare each current quote with it, counting full titles and
+whole-word excerpts separately. A passage
 on another row no longer hides a title. The compiler warns once with `quote_is_title`. The
 enricher also compares DOI-only quotes when Crossref supplies a title.
 
 ## 2027-01-01 — RM809: replacing a quote triggers a fresh check (a minor, for 0.17)
 
 `literature.csv` now records a `quote_digest` beside the verdict. An online run checks changed
-locators and refreshes older pins once. Offline or if the refresh fails, the old verdict stays
+locators and refreshes older pins once. Offline, with `--no-fulltext` or if the refresh fails,
+the pass keeps the stored verdict without writing a new digest. It reports stale quotes as
 unexamined and the compiler warns with `quote_counter_stale`. There is no need to delete the
 article row after editing a quote.
 

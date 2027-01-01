@@ -2493,8 +2493,10 @@ sentence: delete the article's row from `literature.csv` before the next run. Th
 **Built on `main` 2026-12-30, uncut**, with a test that runs the remedy with and without the deletion.
 
 **Built (2027-01-01, on the `0.17` branch).** The pass records `quote_digest` over sorted distinct
-locators, refreshes changed and older pins online and withholds stale verdicts offline or on a failed
-refresh. The compiler extends `quote_counter_stale`. No manual deletion or new authored field is needed.
+locators and refreshes changed and older pins online with full text enabled. Offline, with
+`--no-fulltext` or after a failed refresh, the pass preserves the pin, withholds stale verdicts
+and writes no new digest for unexamined quotes. The compiler extends `quote_counter_stale`.
+No manual deletion or new authored field is needed.
 
 **Residuals** to file: detect changes to how often a locator occurs at fixed total count and distinct set.
 Detect changes to which quote and regex share a row when the distinct locators stay the same.
@@ -2558,8 +2560,9 @@ count is read as evidence for each row. The pinning test changes on purpose.
 - **`title` stays outside `literature_signature`:** PubMed corrects titles, and a corrected title is no change to the module.
 - **A DOI-only citation** gets the enricher's half here; the stored half waits for RM358.
 
-**Built (2027-01-01, on the `0.17` branch).** The same summary supplies `title`. Both tiers compare
-per study row and separate whole titles from whole-word excerpts, with missing titles and regex-only
+**Built (2027-01-01, on the `0.17` branch).** The pass saves `title` from the same PubMed summary
+even when the full-text request fails. Both tiers compare per study row and separate whole
+titles from whole-word excerpts, with missing titles and regex-only
 rows unjudged. The compiler warns once under `quote_is_title`. DOI-only titles are compared during
 enrichment and have no stored row.
 

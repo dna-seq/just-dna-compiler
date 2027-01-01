@@ -9449,12 +9449,15 @@ too, which is where `quotes_found` stays null and a reader has nothing else to g
 The shared comparison ignores case, spacing and a trailing period. A passage containing
 the title stays a passage. A prefix ending inside a word does not count as an excerpt.
 
-**Pinned rows (RM809).** The pass stores the summary title and `quote_digest` together. An old
-row without the digest gets one online refresh. A changed count or digest also triggers a refresh,
+**Pinned rows (RM809).** The pass saves the PubMed title even if the full-text request fails.
+An old verdict without a `quote_digest` gets one online refresh with full text enabled.
+A changed count or digest also triggers a refresh,
 including a replacement at the same count. Reordering rows or respacing a literal costs no request.
 The comparison runs after merging, so even a fully pinned module can report title quotes without
-asking PubMed again. Offline or after a failed refresh the pin survives, but its stale verdicts
-go into `quotes_unexamined`. The next online pass retries. No deletion is needed.
+asking PubMed again. Offline, with `--no-fulltext` or when a refresh finds no text to search,
+the stored verdict and its original digest stay together. A missing digest stays missing.
+Stale verdicts go into `quotes_unexamined`. The next online pass with full text enabled retries.
+No deletion is needed.
 A distinct set and a total count cannot detect redistribution of repeated locators or changes
 to which quote and regex occur together on a row.
 
