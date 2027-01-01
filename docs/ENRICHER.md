@@ -2111,8 +2111,10 @@ substitution); `--rederive` called the respelling a source change whenever a row
   alone can agree on its anchor even when the list failed. The record binds the sorted set of
   individually agreeing ALTs at the first agreeing coordinate (symbolic since 0.15, spelled
   since 0.16, RM747). A scoring term's authored `alts` enter this judgement only. Its
-  `effect_allele` still constrains the lookup. With no list the enricher judges the coordinate
-  alone. A row stating ALTs needs one in common with the bound set.
+  `effect_allele` still constrains the lookup. If no list yields a verdict, the enricher judges
+  the first subject's own coordinate (RM808). This covers both a missing list and lists that
+  lack a position or already match the resolved spelling. Even an `undecided` verdict from
+  a list precludes that fallback. A row stating ALTs needs one in common with the bound set.
   Ordinary enrichment keeps a covered row exactly as judged, including an older key without ALTs.
   Use `enrich --rederive` to bind those rows or refresh an edited claim. A fresh verdict still
   depends on what the reference supports. Empty

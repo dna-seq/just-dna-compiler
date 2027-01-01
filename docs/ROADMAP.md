@@ -3696,7 +3696,7 @@ It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the
 
 **Severity** low · **Status** open — **a minor, parked** (a residual of RM783; the pm, 2026-12-30: its own item, unparks when a real module has such a pair) · **Owner** enricher (`enrich/orchestration`) + compiler (`resolution.recorded_verdicts`) · *related* RM783, RM747, RM375
 
-**What happens.** `judged_coordinate` is one cell per `resolution.csv` row, shared by every authored row under the key. Since RM783 the enricher judges every distinct authored ALT list under the key and binds the alleles that agree, and it never pools alleles across different anchors: when two authored rows of one rsID state two different coordinates, the cell records the first agreeing anchor, and a row at the other coordinate reads as never judged and keeps its contradiction, even where its own spelling would have been judged the same event. 0.15.3 also gave one verdict per key, so this is no regression.
+**What happens.** `judged_coordinate` is one cell per `resolution.csv` row, shared by every authored row under the key. Since RM783 the enricher judges every distinct authored ALT list under the key and binds the alleles that agree, and it never pools alleles across different anchors: when two authored rows of one rsID state two different coordinates, the cell records the first agreeing anchor, and a row at the other coordinate reads as never judged and keeps its contradiction, even where its own spelling would have been judged the same event. 0.15.3 also gave one verdict per key for two `variants.csv` rows at different coordinates, but it compiled a scoring term beside a respelled variant row, the regression covered by RM808.
 
 **Parked, and its gate.** No module in hand authors one rsID at two coordinates that both spell the source's event. It unparks when a real module does; the gate can be met without this item shipping, since such a module shows itself by an `rsid_coordinate_disagrees` that `enrich --rederive` does not clear.
 
@@ -3721,6 +3721,14 @@ It is rare. The pm counted 132 workbooks and 87 PDFs, up to 6 MB each, among the
 **Why it holds the cut.** A module 0.15.3 compiles under `strict` is refused, and the fix RM783 introduced it.
 
 **Repair, as placed.** After the claims loop, when nothing was judged, the row is judged as 0.15.3 judged it and its bare coordinate is recorded; a bare record is written only where no stated list produced an answer. The test is the reviewer's matrix: each table that can state ALTs, crossed with no position, the table's spelling and the respelled coordinate, `strict` before and after `--rederive`. RM806's sentence "0.15.3 also gave one verdict per key, so this is no regression" is corrected: for a term beside a variant row, 0.15.3 passes.
+
+**Built (2026-12-30, on the `0.16` branch).** When no ALT list yields a verdict, the enricher
+now judges the first subject itself and records its bare coordinate if judged. The NUDT15
+matrix checks strict compilation after enrichment and again after `--rederive`, with and
+without variant ALTs, for both positionless spellings and both coordinates. Claim collection
+and the single verdict per key (RM806) are unchanged.
+
+**Residuals** none.
 
 # Not format scope
 
