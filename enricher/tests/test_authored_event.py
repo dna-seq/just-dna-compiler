@@ -26,6 +26,7 @@ import pytest
 from ga4gh.vrs.dataproxy import _DataProxy
 from just_dna_compiler.compiler import compile_module, reverse_module
 from just_dna_compiler.compiler.subjects import MODULE_LOCUS_TABLES, VARIANTS_CSV
+from just_dna_compiler.compiler.tables import TABLE_KINDS
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.enrich.outcome import SubjectDrift, _drift_case
 from just_dna_enricher.enrich.rederive_words import RESPELLED_BY_CASE
@@ -42,6 +43,7 @@ from just_dna_enricher.placement import compare_placements
 from just_dna_enricher.resolver import check_rsid_coordinates, coordinate_verdict
 from just_dna_enricher.sequences import ResolvedLocus, SequenceProxy, indel_spellings
 from just_dna_enricher.vrs import VrsMinter
+from just_dna_format.base import authored_field_names
 from just_dna_format.keys import key_allele
 from just_dna_format.layout import VERIFICATION_JSON
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key
@@ -810,6 +812,92 @@ def test_shared_haplotype_completes_only_the_contig(
     assert (frame["chrom"].item(), frame["start"].item()) == (chrom, start)
     assert frame["ref"].item() == (None if missing == "ref" else ref)
     assert frame["alts"].item() is None
+
+
+# RM808: include the positional models whose ALTs are compiler-filled as controls.
+_ALT_TABLES = {
+    name: "alts" in authored_field_names(model)
+    for name, _, model in TABLE_KINDS
+    if name in MODULE_LOCUS_TABLES and "alts" in model.model_fields
+}
+
+
+@pytest.mark.parametrize("variant_alts", ["", OLD[3]], ids=["bare", "stated"])
+@pytest.mark.parametrize(
+    ("table", "spelling", "positioned"),
+    [pytest.param(None, NEW, False, id="variant-only")]
+    + [
+        pytest.param(table, spelling, positioned, id=f"{table}-{case}")
+        for table in _ALT_TABLES
+        for case, spelling, positioned in (
+            ("positionless", NEW, False),
+            ("positionless-old", OLD, False),
+            ("table", NEW, True),
+            ("respelled", OLD, True),
+        )
+    ],
+)
+def test_respelled_variant_beside_alt_claim(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    variant_alts: str,
+    table: str | None,
+    spelling: tuple[str, int, str, str],
+    positioned: bool,
+) -> None:
+    """A sibling with nothing to judge must leave the variant's own coordinate to be judged."""
+    chrom, start, ref, alt = OLD
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML + "genome_build: GRCh38\nspecies: 9606\n")
+    (spec / VARIANTS_CSV).write_text(
+        "rsid,chrom,start,ref,alts,genotype,state,conclusion,gene\n"
+        f"{RSID},{chrom},{start},{ref},{variant_alts},{ref}/{alt},risk,NUDT15 insertion,NUDT15\n"
+    )
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{RSID},30447069\n")
+    bound = variant_alts
+    if table is not None:
+        contig, pos, base, allele = spelling
+        cells = {"rsid": RSID, "gene": "NUDT15", "ref": base}
+        if positioned:
+            cells.update(chrom=contig, start=str(pos))
+        if _ALT_TABLES[table]:
+            cells["alts"] = allele
+            if positioned and spelling == OLD:
+                bound = allele
+        cells.update(
+            {
+                "model_terms.csv": {"model": "dosage", "effect_allele": allele, "coefficient": "1"},
+                "heteroplasmy.csv": {
+                    "reference_sequence": "NC_012920.1",
+                    "measure_min": "0",
+                    "measure_max": "1",
+                    "conclusion": "NUDT15 insertion",
+                },
+                "haplotypes.csv": {"haplotype_name": "*3", "allele": allele},
+                "haplotype_open_positions.csv": {"haplotype_name": "*3", "allowed": "A,G"},
+                "pharm_variants.csv": {"drug": "mercaptopurine", "conclusion": "NUDT15 insertion"},
+            }[table]
+        )
+        if table == "model_terms.csv":
+            (spec / "meta.csv").write_text(
+                "members,phenotype,link\nmodel_terms[model=dosage],Dosage,identity\n"
+            )
+        with (spec / table).open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(cells))
+            writer.writeheader()
+            writer.writerow(cells)
+
+    for rederive in (False, True):
+        root = tmp_path / ("refresh" if rederive else "initial")
+        _enrich(spec, root, monkeypatch, offline=True, rederive=rederive)
+        result = compile_module(spec, root / "compiled", strict=True)
+        assert result.success, result.errors
+        (row,) = _resolution(spec)
+        assert (row["authored_event"], row["judged_coordinate"]) == (
+            "same_event",
+            authored_coordinate_key(*OLD[:3], alts=bound),
+        )
 
 
 @pytest.mark.parametrize("variant", [True, False])

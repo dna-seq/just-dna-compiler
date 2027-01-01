@@ -2244,6 +2244,10 @@ def _run_enrichment(
                             )
                             if single is not None and single[0] == "same_event":
                                 agreed.add(allele)
+                    if judged is None:
+                        judged = authored_event(
+                            (v.chrom, v.start, v.ref, v.alts), locus, mint=mint, read_window=read_window
+                        )
                     if anchor is not None and agreed:
                         judged = (
                             "same_event",

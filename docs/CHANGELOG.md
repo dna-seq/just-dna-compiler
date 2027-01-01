@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-30 — RM808: a respelled variant beside a positionless scoring term compiles again (a minor, for 0.16)
+
+When a variant gives a shifted coordinate and leaves `alts` blank, the enricher now
+checks that coordinate even if a scoring term for the same rsID lists ALTs without
+a position or at the resolution table's own position and reference base. An earlier
+0.16 build left the verdict empty and `compile --strict` refused the variant.
+Run `enrich --rederive` with the reference available and recompile.
+
 ## 2026-12-30 — RM674: mirrored indels keep their 0.15.3 placement (a minor, for 0.16)
 
 RM674 and RM785 left 0.16 after review round 2. At rs746071566, 0.15.3 compiles the

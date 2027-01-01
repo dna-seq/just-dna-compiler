@@ -230,6 +230,9 @@ image decodes. A mismatch becomes a refusal at 1.0.
 earlier 0.16 verdicts. The first row could leave a sibling without a verdict or a scoring
 term without its chromosome. A bare key or a key recording a whole list could also let
 an edit pass after the only agreeing allele was removed. Ordinary enrichment keeps the old key.
+A module with a respelled variant row without ALTs and a positionless scoring term for the
+same rsID, refused by an earlier 0.16 build, compiles again under `strict` after
+`enrich --rederive` (RM808).
 
 **`manifest.stats` tier maps (found by RM761's example).** A module with neither a variant row nor
 a gene-bearing table used to publish `clin_sig_counts` and `clin_sig_variant_counts` as `{}`, where
