@@ -49,8 +49,28 @@ looked human:
 REFUSED: gene-metrics (enrich_gene_metrics) cannot use gnomAD for stated species 9615. Found 1 existing sidecar for this pass: gene_metrics.csv (1 row). Delete files from human runs before compiling.
 ```
 
-The refusal changes no file, and it sees only what the refused pass writes: check the outputs of passes you
-have not re-run too ([known issues](history/INTEGRATION_0_15.md#3-known-issues)). You can still run `literature` to check
+The refusal changes no file, and it sees only what the refused pass writes. Since 0.16 `validate` and `compile`
+name such rows in every derived table, whichever pass wrote them, as a warning in both modes (RM741). On the same
+copy, its row now naming `gnomad` as `source`:
+
+```bash
+just-dna-compiler validate ./dog_gm
+```
+
+```text
+  warning: gene_metrics.csv contains derived rows of another species. 1 source(s) (e.g. gnomad) do not cover module taxon 9615. Check the species and remove stale rows before publishing.
+  …
+valid: dog_gm
+```
+
+A stated species that contradicts a known build stops every human-only pass, `enrich` included (RM742). The dog
+copy with `species: 9606`:
+
+```text
+UNREADABLE: dog_contradicted/module_spec.yaml: species 9606 disagrees with genome_build 'ROS_Cfam_1.0' (NCBI taxon 9615).
+```
+
+You can still run `literature` to check
 citations. A human module (`species: 9606`), or one with no species statement on a human or unknown build,
 follows the usual steps below.
 
@@ -60,6 +80,11 @@ Check coverage for unread names such as `tables.zip/figures.xls`. A hit still co
 but a miss stays open if any file went unread. Use `literature --rederive` to search
 a pinned article again. The article shares a 100 MB default allowance and a limit of
 200 files across archives. A second publisher archive inside the first stays unread.
+
+One known issue of 0.16: the search skips a workbook's cell comments, text boxes, images, charts and embedded files,
+and files attached to a PDF, without naming them as unread. A quote that stands only there is recorded as absent, so
+open the supplement yourself before you drop a citation over such a miss
+([known issues](INTEGRATION_0_16.md#3-known-issues), RM800).
 
 ## 1. Resolve — where coordinates come from
 
@@ -192,6 +217,48 @@ rsID, and `compile --strict` refuses it (`rsid_placements_disagree`, see
 Since 0.11 a subject whose fresh answer has no position, where the recorded row had one, is reported as
 `lost placement: the fresh answer has no position` (the `DRIFT_CASES` member `lost_placement`), where 0.10 called it
 a lost allele.
+
+### After a 0.16 preview build, or an edited ALT
+
+When an authored coordinate is spelled differently from the resolved one, `enrich` records in `resolution.csv` whether
+the two are one event (`authored_event`) and for which coordinate and ALTs (`judged_coordinate`), and
+`compile --strict` builds on that verdict. An ordinary `enrich` keeps a verdict once it is recorded. Re-derive when a
+preview build of 0.16 wrote the table, and after you edit an ALT:
+
+```bash
+just-dna-enricher enrich --rederive ./my_module
+```
+
+The reference has to be readable for a shifted indel: online, or offline with your own FASTA
+([below](#offline-indels-against-your-own-grch38-fasta)). A module whose respelled variant an earlier 0.16 build left
+without a verdict compiles under `strict` again after that (RM747, RM783, RM808).
+
+Re-deriving does not rescue a wrong ALT. Since 0.16 `strict` refuses a second `variants.csv` row that states an ALT
+for another event at the first row's coordinate, where 0.15.3 could compile it on the first row's verdict. Here two
+rows author rs761191455 at `13:48041104 G`, the first with ALT `GG`, the second with `GA`. The Ensembl snapshot places
+the insertion one base left, at `13:48041103 T>TG`. (Run offline on a scratch module, with a one-row Ensembl snapshot
+and the reference bases read from the repository's recorded window, `assets/grch38_rm375_nudt15_window.json`, in place
+of a FASTA.)
+
+```bash
+just-dna-enricher enrich ./nudt15 --offline --ensembl-cache ./ens --rederive
+just-dna-compiler compile ./nudt15 ./out --strict
+```
+
+```text
+enriched: nudt15/resolution.csv
+rows: 1  fully_resolved: True  sources: ['cache']
+…
+  error: strict resolution: rs761191455 authored as 13:48041104:G, but the resolution table maps it to ['13:48041103:T'] (reference disagreement). … The table records agreement for GG at this coordinate, but not for GA. Re-deriving judges this ALT against the reference again, and a wrong ALT stays refused. Correct the ALT if it does not spell the table's event.
+  error codes: rsid_coordinate_disagrees=1
+  …
+COMPILE FAILED: nudt15
+```
+
+The refusal was the same before and after the re-derive. With the second row's ALT corrected to `GG` (and its
+genotype to `G/GG`), the same two commands compile the module. The judgement's rules are in
+[ENRICHER.md](ENRICHER.md#two-spellings-of-one-event-the-enricher-judges-the-compiler-trusts-rm375-08), and what 0.15.3 did is in
+[Integrating 0.16](INTEGRATION_0_16.md#corrected-derivations).
 
 ### Three outcomes, not two
 
@@ -335,6 +402,11 @@ To declare non-commercial use and take only CPIC's CC0 curation, add `--no-defin
 `draft --use non-commercial`. To require the definition tables, pass `--definitions`. The command
 refuses that request without a non-commercial declaration. Leave both flags off to keep the previous
 behaviour. An earlier declaration still counts and the command never removes existing restrictions.
+On a freshly scaffolded module, `draft ./draft_x --gene CYP2C19 --definitions --offline` prints:
+
+```text
+DRAFT FAILED (CYP2C19): cpic_definitions forbids sale and no use was declared, so it was skipped. Re-run with --use non-commercial to record a declaration (https://www.pharmvar.org/terms-and-conditions).
+```
 
 On a fresh module, CPIC drafts functions, phenotypes and requested drug recommendations under
 CC0, including with `--use commercial`. CPIC asks for citation. Without a non-commercial declaration
@@ -993,7 +1065,7 @@ more) in `groups/<name>/` beside the core, joined to it on `(chrom, row_idx)`, w
 release only. Since 0.9 the lane pulls them, attested by the same manifest and re-pulled with the core
 whenever its release moves: `just-dna-enricher cache pull --only ensembl --groups consequence,clinical --use
 non-commercial` names two (no docs pass has run that pull, which writes gigabytes into the cache; the two
-refusals below were run for 0.9, 0.12 and 0.15).
+refusals below were run for 0.9, 0.12, 0.15 and 0.16).
 
 Read a group's directory from `locations.ensembl_group_dir(cache, group)`, which refuses a group of
 another release than the core's, never by spelling the path. Each group is licensed by its own licensor:
@@ -1079,14 +1151,18 @@ building it from the Platform release with `opentargets build` (about 22 GB of d
 just-dna-enricher opentargets enrich ./ot_mod
 ```
 
-On a copy of `reference_examples/longevity_studies` in `./ot_mod` (six resolved subjects):
+On a copy of `reference_examples/longevity_studies` in `./ot_mod`, as run for 0.8:
 
 ```text
 ot_mod/locus_to_gene.csv: 17591 row(s)
 ot_mod/colocalisations.csv: 431755 row(s)
 ot_mod/consequences.csv: 242 row(s)
 dataset: opentargets_26.09  asked: 6  not in release: 1  not read (snapshot not whole): 0  off build: 0  allele-ambiguous: 0
+…
 ```
+
+Since 0.12 the pass asks only about the module's own variants (RM572). On this module that is `asked: 5`, because
+`rs4970836` is there only as a study's LD proxy.
 
 Each compiles to its own parquet. Mind the size: the colocalisations of six variants came to 117 MB of
 CSV and a 6 MB parquet. `just-dna-enricher ld-pairs` is the other new derived pass, filling
@@ -1183,6 +1259,46 @@ unchecked: 0
 papers on a position node that no allele node claims: 4604
 allele-level questions answered position-level: rs10455872, rs2802292
 ```
+
+## Calling it from Python: what 0.16 added
+
+[Integrating 0.16](INTEGRATION_0_16.md#new-public-names-and-fields) lists every new name. A host that calls passes
+directly has three things to handle.
+
+**Two species exceptions.** A declaration that contradicts the build raises `SpeciesDeclarationError` from any
+human-only pass (RM742), and the direct HLA name checks now refuse a module of another species with
+`SpeciesMismatch` before they read a reference (RM743). On the dog module, and on its copy stating `species: 9606`:
+
+```python
+from pathlib import Path
+
+from just_dna_enricher.ipd_imgt_hla import check_module_names
+from just_dna_enricher.pass_species import SpeciesDeclarationError, SpeciesMismatch
+
+for module in ("dog_stated", "dog_contradicted"):
+    try:
+        check_module_names(Path(module), offline=True, download=False)
+    except SpeciesMismatch as exc:
+        print("SpeciesMismatch", exc.cause, exc)
+    except SpeciesDeclarationError as exc:
+        print("SpeciesDeclarationError", exc)
+```
+
+```text
+SpeciesMismatch taxon_outside_coverage enrich (check_module_names) cannot use IPD-IMGT/HLA for stated species 9615.
+SpeciesDeclarationError dog_contradicted/module_spec.yaml: species 9606 disagrees with genome_build 'ROS_Cfam_1.0' (NCBI taxon 9615).
+```
+
+`SpeciesDeclarationError` is an `EnrichmentError` and `SpeciesMismatch` is a `ValueError`, so a handler for one
+does not catch the other.
+
+**Withheld animal placements.** `EnrichmentResult.withheld_rsids` and `partially_withheld_rsids` group rsIDs by
+reason, as [the top of this page](#resolve-draft-and-enrich) says (RM731). The reasons are
+`enrich.outcome.VALID_SPECIES_WITHHELD_REASONS`.
+
+**The literature pass in a script.** Put the call under `if __name__ == "__main__":`. Reading a PDF or matching a
+pattern starts a child process, and on Python 3.14 that child imports your script again (RM790,
+[the literature pack](ENRICHER.md#the-literature-pack-literaturepy-online-only)).
 
 ## Calling it from Python: what 0.15 added
 

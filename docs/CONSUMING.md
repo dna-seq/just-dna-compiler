@@ -99,6 +99,48 @@ A genome counts two copies of `alt` and a frequency in `ancestry_markers.parquet
 a group from its frequencies, use twice the frequency as its count, then centre and scale it with the
 same `mean` and `std` as the genome.
 
+`reference_examples/gnomad_ancestry_panel` is a marker panel: 78 sites of chromosome 22 and ten gnomAD groups,
+with no `variants.csv`. Compiled to `./gnomad_ancestry_panel`, it is read like this:
+
+```python
+import json
+from pathlib import Path
+
+import polars as pl
+
+module = Path("gnomad_ancestry_panel")
+manifest = json.loads((module / "manifest.json").read_text())
+print([f["name"] for f in manifest["artifact"]["files"]], manifest["genome_build"])
+
+groups = pl.read_parquet(module / "ancestry_groups.parquet")
+label = dict(groups.select("population_index", "population").rows())
+
+site = pl.read_parquet(module / "ancestry_markers.parquet").row(0, named=True)
+print(site["rsid"], site["chrom"], site["start"], site["ref"], site["alt"], site["allele_frequencies"])
+for index, (count, number) in enumerate(zip(site["allele_counts"], site["allele_numbers"]), start=1):
+    called = count is not None and number
+    print(f"{label[index]:<10}", round(count / number, 4) if called else "withheld")
+```
+
+```text
+['ancestry_markers.parquet', 'sources.parquet', 'ancestry_groups.parquet'] GRCh38
+rs2072467 22 16808098 T C None
+afr        0.0094
+ami        0.08
+amr        0.0407
+asj        0.1109
+eas        0.0486
+fin        0.0357
+mid        0.0775
+nfe        0.0566
+remaining  0.055
+sas        0.0787
+```
+
+This panel publishes counts, so `allele_frequencies` is null and the frequency is yours to compute. One window of
+one chromosome shows the tables' shape; it is too small to place anybody
+([REFERENCE_EXAMPLES § 18](REFERENCE_EXAMPLES.md)).
+
 ### Identity
 
 `variant_key` is the join key, minted as rsID → VRS allele id → `chrom:start:ref[:alts]`, in that
@@ -274,6 +316,42 @@ For either join, compare `keys.key_allele("allele", row["allele"])` with
 The parquet keeps the author's spelling, so `<del:926>` can describe `<DEL:926>`. The row's
 `variant_chrom` and `variant_start` give the described position when known. Pass the matching row's
 authored columns through `SvExtentRow.model_validate` and supply the result as `extent`.
+
+No reference module carries the table yet. This is a scratch module, compiled to `./sv_star`, whose `haplotypes.csv`
+gives `*5` and `*5.001` the MSH2 deletion above and whose one `sv_extents.csv` row spells it `<del:926>`, by position
+and with no rsID:
+
+```python
+import polars as pl
+from just_dna_format import keys
+from just_dna_format.sv_extents import StructuralCall, SvExtentRow, sv_call_verdict
+
+haplotypes = pl.read_parquet("sv_star/haplotypes.parquet")
+extents = pl.read_parquet("sv_star/sv_extents.parquet")
+print(extents.select("variant_chrom", "variant_start", "allele", "length_min", "length_max").rows())
+
+
+def extent_for(hap: dict) -> SvExtentRow | None:
+    for row in extents.iter_rows(named=True):
+        placed = row["variant_chrom"] is not None and row["variant_start"] is not None
+        if placed and (row["variant_chrom"], row["variant_start"]) == (hap["chrom"], hap["start"]):
+            if keys.key_allele("allele", row["allele"]) == keys.key_allele("allele", hap["allele"]):
+                authored = {k: v for k, v in row.items() if k in SvExtentRow.model_fields and v is not None}
+                return SvExtentRow.model_validate(authored)
+    return None
+
+
+call = StructuralCall("DEL", 47475530, 800, cipos=(-10, 10), ciend=(-10, 10), chrom="chr2")
+for hap in haplotypes.iter_rows(named=True):
+    extent = extent_for(hap)
+    print(hap["haplotype_name"], sv_call_verdict(hap["start"], hap["allele"], call, extent=extent, chrom=hap["chrom"]))
+```
+
+```text
+[('2', 47475521, '<del:926>', 800, 1100)]
+*5 SvCallVerdict(matches=True, reason='within_stated_extent')
+*5.001 SvCallVerdict(matches=True, reason='within_stated_extent')
+```
 
 Several calls in one region go through
 `sv_any_call_matches`, which never turns an unknown into a no. An unknown (`None`) is withheld like every other
@@ -689,7 +767,7 @@ Since 0.15 a listed group is a call to withhold. Within each shared combination 
 `recommendation_strength`, and reads `conclusion` only where neither row states a phenotype (RM708, RM717). A
 CPIC draft writes the pair's own name into `conclusion` (`CYP2C19 *1/*2: Intermediate Metabolizer`), and 0.14
 compared that text, so it listed pairs that make the same call. A module compiled by 0.14 can still carry those
-groups: recompile it under 0.15 before you act on them. Printing each pair's phenotype shows why the `cyp_open`
+groups: recompile it under 0.15 or later before you act on them. Printing each pair's phenotype shows why the `cyp_open`
 groups stand:
 
 ```python
@@ -720,7 +798,7 @@ cyp2c19 open *11/*2: Intermediate Metabolizer | *2/*35: Poor Metabolizer
 cyp2c19 open *2/*35: Poor Metabolizer | *2/*38: Intermediate Metabolizer
 ```
 
-`*1/*2`, `*11/*2` and `*2/*38` are all Intermediate Metabolizers, so 0.15 no longer groups them with each other;
+`*1/*2`, `*11/*2` and `*2/*38` are all Intermediate Metabolizers, so they have not been grouped with each other since 0.15;
 `*2/*35` is a Poor Metabolizer, and that is the real ambiguity. An `open` group names one pair first and then the
 pairs that fit it, and only the contexts both pairs state count. In a `phase` or `identical` group every pair
 shares the genotype, and a context one pair states and another leaves out also puts the group on the list, since
@@ -762,6 +840,57 @@ Display a number only for `estimated`. Preserve zero, show a stated limit in its
 and keep missing and withheld figures blank. Heritability uses shares from zero to one.
 Say which `kind` a condition figure is: `prevalence`, `period_prevalence` and `ever_had` count different people. Condition figures use the supplied unit. A `reported_range` can have two ends and no `value`: draw the ends, never a midpoint. Neither table estimates an individual's risk.
 
+No reference module carries either table yet. On a scratch module compiled to `./section_facts`, whose four
+`condition_facts.csv` rows are adapted from the compiler's own tests:
+
+```python
+import polars as pl
+
+for row in pl.read_parquet("section_facts/condition_facts.parquet").iter_rows(named=True):
+    what = f"{row['category']}, {row['kind']}"
+    if row["status"] != "estimated":
+        print(what, "->", row["status"])
+    elif row["value"] is None:
+        print(what, "->", row["value_low"], "to", row["value_high"], row["unit"], f"({row['interval']})")
+    else:
+        print(what, "->", row["value"], row["unit"])
+```
+
+```text
+Osteoarthritis, prevalence -> 12720.0 per_100000
+Melanoma, prevalence -> 4.0 to 5.0 percent (reported_range)
+Osteoarthritis, age_at_first_record -> 61.0 years
+Osteoarthritis, prevalence -> withheld
+```
+
+The last row is an age band whose count the source suppressed. A real report also prints the row's `population`,
+`sex`, ages, `bound` and citation, which this loop leaves out.
+[SCHEMAS.md](SCHEMAS.md#cited-facts-about-a-section-016-rm648-and-rm763) defines every field.
+
+## 13. What 0.16 changes for a reader
+
+0.16 is a feature release; [Integrating 0.16](INTEGRATION_0_16.md) lists every change by surface. Raise the format
+tier first: a 0.15 `just-dna-format` refuses a manifest whose `compilation.warnings_summary` names one of the new
+codes (`derived_rows_of_another_species`, `logo_magic_mismatch`, `trait_category_unused`,
+`condition_source_terms_unknown`). What a reader meets:
+
+- **Lead tables with no finding about a person.** A module can consist of an ancestry panel alone, led by
+  `ancestry_markers.parquet` or `ancestry_loadings.parquet`. Discovery should accept either
+  ([Reading an ancestry panel](#reading-an-ancestry-panel-016)). The manifest's
+  `stats.clin_sig_counts` now carries every tier at zero for a module with no variant row and no gene-bearing
+  table, where it used to be `{}`: do not read `{}` in an older manifest as a tier that was not counted.
+- **`heritability.parquet` and `condition_facts.parquet`**, cited figures about a report section, beside the
+  module's other tables ([Read section facts](#12-read-section-facts-016)).
+- **`statistic=auc` in `score_references.parquet`.** Skip it when you place a person on a distribution
+  ([Interpret the scale](#read-a-compiled-prediction-model)). The same table's `ancestry` can now say `multi`, a
+  pooled cohort: match it to no single ancestry.
+- **A constant in a local identity score.** One `covariate=constant` row in `model_terms.parquet` starts the sum.
+  `just-prs` reads such a module from 0.12.9; earlier versions refuse all of it.
+- **`sv_extents.parquet` can describe a haplotype's allele**, joined by position and allele, never by `variant_key`
+  ([Matching a structural call](#matching-a-structural-call-015)).
+- **Duplications match from an overlap of 0.6.** If you stored answers for `DUP` rows, recompute them: some that
+  were unknown are now a match. None becomes a no.
+
 ## Read a compiled prediction model
 
 Choose the model by name. The [CAD metaPRS example](REFERENCE_EXAMPLES.md#15-a-published-prediction-model)
@@ -802,7 +931,8 @@ counted allele’s frequency. Neither comparison measures agreement with the sup
 **Match the genotype, then count the effect allele.** For a local term authored by rsID alone, use
 `resolution_loci` for the placement and site alleles in the manifest’s build. Establish which allele in
 the call corresponds to the counted allele. Multiply its copy count at the sample’s ploidy by the signed
-coefficient. For these diploid CAD loci the count is 0, 1 or 2. With `identity`, sum those contributions.
+coefficient. For these diploid CAD loci the count is 0, 1 or 2. With `identity`, sum those contributions,
+starting from the model’s `covariate=constant` row where it has one (since 0.16, RM757) and from zero otherwise.
 For `multinomial_logit`, form each non-reference class’s sum with its intercept, give the reference class a
 linear predictor of zero and apply one softmax across the classes.
 
@@ -823,7 +953,7 @@ A mean and SD, or a published quantile, place a full score on the paper’s scal
 They do not give the person’s disease risk. An altered Catalog score loses its published reference.
 `analytic_score_references.parquet`, when present, estimates a mean and SD from training frequencies under
 Hardy–Weinberg equilibrium and independent loci. The example has no analytic reference (`analytic_models` is
-zero). Through 0.15 there is no composite model or calibration procedure beyond that analytic reference. Two
+zero). Through 0.16 there is no composite model or calibration procedure beyond that analytic reference. Two
 counted alleles at one site have dependent dosages. The format has no covariance for them, so the compiler
 withholds the analytic reference for a score that retains both.
 
@@ -833,10 +963,12 @@ withholds the analytic reference for a score that retains both.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
-- **[Upgrading to 0.15](history/INTEGRATION_0_15.md)** — the 0.14 → 0.15 surface delta, the old-reader breaks, the
-  corrected derivations and the known issues 0.15.0 ships with.
+- **[Upgrading to 0.16](INTEGRATION_0_16.md)** — the 0.15 → 0.16 surface delta, the old-reader breaks, what each
+  consumer checks or changes, and the known issues 0.16 ships with.
+- **[Upgrading to 0.15](history/INTEGRATION_0_15.md)** (archived) — the 0.14 → 0.15 surface delta, the old-reader
+  breaks, the corrected derivations and the known issues 0.15.0 shipped with.
 - **[Upgrading to 0.14](history/INTEGRATION_0_14.md)** (archived) — the 0.13 → 0.14 surface delta, the old-reader breaks, the species
-  block and the known issues 0.14.0 ships with.
+  block and the known issues 0.14.0 shipped with.
 - **[Upgrading to 0.13](history/INTEGRATION_0_13.md)** (archived) — the 0.12 → 0.13 surface delta, the old-reader breaks,
   the upgrade order and the known issues 0.13.0 shipped with.
 - **[Upgrading to 0.12](history/INTEGRATION_0_12.md)** (archived) — the 0.11.0 → 0.12 surface delta, the old-reader
