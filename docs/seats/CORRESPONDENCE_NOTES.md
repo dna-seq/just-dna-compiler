@@ -55,7 +55,7 @@ word in this session the same night).
 - **Lessons:** an answer landing on a desk item after your take needs a second `--take`. An id is free only if the shared
   checkout's uncommitted inbox does not hold it: `--next` missed S287 once.
 - **Eighth bump done 2027-01-01** (486da6b2 lock, 5c0b9a28 data-sources ledger): fourteen moves, none ledgered (typer 0.35.0, huggingface-hub 2.9.0);
-  suite 15597 passed on it. Its worktree `.worktrees/liaison-deps-2027-01-01` is unlocked. CI run 53072874560 to be read. typer 0.33 deprecates `min=`/`max=` on
+  suite 15597 passed on it. Its worktree `.worktrees/liaison-deps-2027-01-01` is unlocked. CI green on it (run 53072874560). typer 0.33 deprecates `min=`/`max=` on
   CLI parameters, seen by type checkers only: our ~15 uses stay while the floor is 0.12. **Next bump Friday 2027-01-08.**
 - **Consumers' locks** (remotes read 2027-01-01 ~02:20 CET): registry, module-creator and lite all on our 0.15.3; lite's just-prs 0.12.15.
 
