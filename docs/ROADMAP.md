@@ -2803,6 +2803,14 @@ that reaches compile with a DOI-only citation a check needs pinned.
 
 **Proposed.** Take a supplement's name only from the elements that carry a file (`media`, `graphic`, `inline-supplementary-material` and the element's own `xlink:href`), never from `license` or `ext-link`, and never a name that is a URL's last path segment of another host.
 
+## RM822 — the download deadline an article was measured on PMC's store only; Europe PMC's archive route was never timed
+
+**Severity** low · **Status** open — **a minor, release undecided** (a residual of RM801's build and of RM815's measurement, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature`, `supplement_seconds`) · *related* RM801, RM815, RM803
+
+**What is missing.** RM801 gives an article one download deadline, `supplement_seconds` (300 s), shared by the store's listing, its objects and Europe PMC's archive. RM815 measured the store alone (the slowest article: 8.9 s): its bounds excluded Europe PMC, whose archive the pass would have asked for in 53 of the 118 articles. An archive is one request for all of an article's files, so its time is not bounded by what the store showed.
+
+**Measure.** Time Europe PMC's archive for the same 118 articles, within its rate limits, and say whether the slowest finishes in half of `supplement_seconds`, the rule RM815 applied to the store. If it does not, the deadline is the pm's to set.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
