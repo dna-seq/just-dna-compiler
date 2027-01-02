@@ -1545,6 +1545,8 @@ def _validate_spec(
             literature_rows,
             studies,
             citing_survivors,
+            overrides=overrides,
+            literature_present=LiteratureRow in fact_rows,
             all_citations_read=not_fully_read.isdisjoint({"studies.csv", *citing_survivors}),
         )
     )

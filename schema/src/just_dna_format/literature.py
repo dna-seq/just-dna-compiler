@@ -39,15 +39,17 @@ rather than storing a float.
 """
 
 import hashlib
+import html
 import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from just_dna_format.base import since, vocabulary
+from just_dna_format.keys import cell_key, render
 from just_dna_format.normalize import normalize_utc_timestamp
 from just_dna_format.spec import StudyRow, extract_pmids
 from just_dna_format.spelling import doi_key, doi_token
@@ -57,6 +59,9 @@ from just_dna_format.vocab import (
     VALID_RESOLUTION_STATUS,
     check_vocab,
 )
+
+if TYPE_CHECKING:
+    from just_dna_format.overrides import OverrideRow
 
 # Fact columns feeding `integrity.literature_signature`. Deliberately narrow, and the exclusions carry
 # the argument:
@@ -420,6 +425,40 @@ def quote_digest(studies: Sequence[StudyRow]) -> str:
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def quote_override_digests(overrides: Sequence["OverrideRow"]) -> dict[str, str | None]:
+    """Index corrected verdicts by PMID. A missing binding must not inherit the pass's digest."""
+    corrected = set()
+    bindings = {}
+    for change in overrides:
+        if change.table != "literature.csv":
+            continue
+        pmid = render(cell_key(LiteratureRow, "pmid", change.subject))
+        if change.field in {"quotes_found", "quote_source"}:
+            corrected.add(pmid)
+        elif change.field == "quote_digest":
+            bindings[pmid] = change.value
+    return {pmid: bindings.get(pmid) for pmid in sorted(corrected)}
+
+
+def quote_pin_is_current(
+    row: LiteratureRow, *, count: int, digest: str, override_digests: Mapping[str, str | None] | None = None
+) -> bool:
+    """A completed search binds the current locators even when it settled no verdict (RM809)."""
+    if (row.quotes_authored or 0) != count:
+        return False
+    if not count:
+        return True
+    if override_digests is not None and override_digests.get(row.pmid, digest) != digest:
+        return False
+    return row.quote_digest == digest
+
+
+def _title_words(text: str) -> str:
+    # Crossref can carry inline JATS, including inside a word. Decode escaped markup first.
+    plain = re.sub(r"</?[A-Za-z][^<>]*>", "", html.unescape(text))
+    return " ".join(re.findall(r"[^\W_]+", plain.casefold()))
+
+
 @dataclass
 class TitleComparison:
     """Counts in study rows. A row citing several papers contributes at most once (RM810)."""
@@ -431,6 +470,8 @@ class TitleComparison:
     regex_only: int = 0
     whole_pmids: set[str] = field(default_factory=set)
     subjects: set[str] = field(default_factory=set)
+    matched_subjects: set[str] = field(default_factory=set)
+    unknown_subjects: set[str] = field(default_factory=set)
 
 
 def compare_quote_titles(
@@ -441,23 +482,25 @@ def compare_quote_titles(
 ) -> TitleComparison:
     """Compare current literal quotes to titles, including DOI-only answers when supplied.
 
-    A minimum length cannot distinguish a sentence from a title. Ignore case, spacing and a
-    trailing period, as in RM118. A longer passage naming the paper is not the title. A shorter
-    quote can occur in the body too, so count whole-word excerpts separately from full titles.
+    A minimum length cannot distinguish a sentence from a title. As in RM118, ignore case, spacing and a
+    trailing period. Ignore other punctuation and registry markup too. A longer passage naming the
+    paper is not the title. A shorter quote can occur in the body too, so count whole-word excerpts
+    separately from full titles.
 
     A title normally occurs in its own fulltext. The four modules behind RM118 had 3,668
     rows quoting one title per PMID. A title match can make coverage look complete without
     locating evidence. A regex is just as copyable, but cannot be judged as a literal.
     """
-    titles = {row.pmid: row.title for row in rows}
+    titles = {row.pmid: _title_words(row.title or "") for row in rows}
+    absent = {row.pmid for row in rows if row.exists is False}
     result = TitleComparison()
     for study in studies:
         pmids = extract_pmids(study.pmid)
         if pmids:
-            cited = {pmid: titles.get(pmid) for pmid in pmids}
+            cited = {pmid: titles.get(pmid, "") for pmid in pmids if pmid not in absent}
         elif doi_titles is not None and study.doi:
             doi = doi_key(study.doi)
-            cited = {doi: doi_titles.get(doi)}
+            cited = {doi: _title_words(doi_titles.get(doi) or "")}
         else:
             continue
         if not study.provenance_quote:
@@ -465,23 +508,24 @@ def compare_quote_titles(
                 # Counted, never a subject: a regex cannot be judged, so it alone raises no finding.
                 result.regex_only += 1
             continue
-        quote = normalized_quote(study.provenance_quote).rstrip(".")
+        quote = _title_words(study.provenance_quote)
         whole = partial = unknown = compared = False
-        for key, title in cited.items():
-            target = normalized_quote(title or "").rstrip(".")
+        for key, target in cited.items():
             if not target:
                 unknown = True
+                result.unknown_subjects.add(key)
                 result.subjects.add(key)
                 continue
             compared = True
-            if quote == target:
+            if quote.replace(" ", "") == target.replace(" ", ""):
                 whole = True
                 if pmids:
                     result.whole_pmids.add(key)
-            elif re.search(r"\w", quote) and re.search(r"(?<!\w)" + re.escape(quote) + r"(?!\w)", target):
+            elif quote and f" {quote} " in f" {target} ":
                 partial = True
             else:
                 continue
+            result.matched_subjects.add(key)
             result.subjects.add(key)
         # A whole title settles the row even when a second citation has no title.
         # Still disclose the missing comparison for that citation.

@@ -593,7 +593,10 @@ def test_pinned_search_retains_hits_during_body_outage(tmp_path: Path) -> None:
     )
     assert "could not fetch body again" in result.coverage and _REAL in result.coverage
     assert not result.unread_supplements and "supplementaryFiles" not in result.coverage
-    assert result.quotes_found == result.quotes_checked == 1
+    [pin] = result.rows
+    assert pin.quotes_found == 1 and pin.quote_digest is None
+    assert result.quotes_unexamined == pin.quotes_authored
+    assert result.quotes_found == result.quotes_checked == 0
 
 
 def test_no_file_list_reports_a_gap(tmp_path: Path) -> None:
@@ -1268,7 +1271,13 @@ def test_store_gap_keeps_other_hits(tmp_path: Path, failure: str) -> None:
         check_doi=False,
         supplement_max_bytes=len(files[key]) if failure == "oversize" else 1000,
     )
-    assert result.quotes_found == result.quotes_checked == 1
+    [pin] = result.rows
+    assert pin.quotes_found == 1
+    if failure == "retired":
+        assert pin.quote_digest is None and result.quotes_unexamined == pin.quotes_authored
+        assert result.quotes_found == result.quotes_checked == 0
+    else:
+        assert result.quotes_found == result.quotes_checked == pin.quotes_found
     reason = {
         "empty": "empty at the source",
         "missing": "could not fetch",
@@ -1648,8 +1657,10 @@ def test_packed_route_and_pins(tmp_path: Path, store_first: bool) -> None:
     assert result.rows[0].quote_source == "fulltext"
     requests.clear()
     contents.pop("deeper.tgz")
+    stamps = {p: p.stat().st_mtime_ns for p in spec.rglob("*") if p.is_file()}
     pinned = enrich_literature(spec, eutils=_eutils(), europepmc=client, check_doi=False)
     assert not requests and pinned.rows == result.rows
+    assert {p: p.stat().st_mtime_ns for p in stamps} == stamps
     healed = enrich_literature(spec, eutils=_eutils(), europepmc=client, check_doi=False, rederive=True)
     assert requests and healed.rows[0].quote_source == "supplement"
     assert healed.quotes_found == 1 and healed.quotes_checked == 2
@@ -2534,3 +2545,64 @@ def test_rm804_jats_labels(tmp_path: Path, status: int, reason: str) -> None:
     shown = (r"abc\n" + "z" * 5000)[:159] + "…"
     assert result.unread_supplements == {_REAL: {reason: [shown]}}
     assert shown in result.coverage
+
+
+@pytest.mark.parametrize("cause", ["outage", "deadline", "extra", "size", "reading", "404"])
+def test_supplement_refresh_by_cause(tmp_path: Path, cause: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    phrase = "hidden evidence"
+    spec = _study(tmp_path, phrase)
+    path = spec / "literature.csv"
+    path.write_text(
+        f"pmid,quotes_authored,quotes_found,quote_source,fulltext_status,supplementary_files\n{_REAL},1,1,supplement,retrieved,true\n"
+    )
+    archive = _zip({"proof.txt": phrase.encode()})
+    now = [0.0]
+
+    def reply() -> httpx.Response:
+        if cause == "deadline":
+            now[0] += literature.DEFAULT_SUPPLEMENT_SECONDS + 1
+        if cause in {"outage", "404"}:
+            return httpx.Response(503 if cause == "outage" else 404)
+        return httpx.Response(200, content=archive)
+
+    with monkeypatch.context() as scoped:
+        if cause == "deadline":
+            scoped.setattr(literature, "monotonic", lambda: now[0])
+        if cause == "extra":
+            scoped.setattr(literature, "_SUPPLEMENTS_AVAILABLE", False)
+        result = enrich_literature(
+            spec,
+            eutils=_eutils(),
+            europepmc=_article(reply),
+            check_doi=False,
+            supplement_max_bytes=1 if cause == "size" else len(archive) + 1,
+            supplement_read_seconds=1e-9
+            if cause == "reading"
+            else literature.DEFAULT_SUPPLEMENT_READ_SECONDS,
+        )
+    [pin] = result.rows
+    retry = cause in {"deadline", "outage"}
+    if retry:
+        assert pin.quote_digest is None and pin.quote_source == "supplement" and pin.quotes_found == 1
+        assert result.quotes_unexamined == result.quotes_authored
+        assert "retry" in result.coverage and _REAL in result.coverage
+    else:
+        assert pin.quote_digest == _pin_digest(_REAL, phrase) and pin.quotes_found == 0
+        assert "quotes_found fell" in result.coverage and _REAL in result.coverage
+        remedy = {
+            "404": "restore access",
+            "extra": "install just-dna-enricher[supplements]",
+            "size": "--supplement-max-bytes",
+            "reading": "--supplement-read-seconds",
+        }
+        assert remedy[cause] in result.coverage and "--rederive" in result.coverage
+    downloads: list[str] = []
+
+    def restored() -> httpx.Response:
+        downloads.append(phrase)
+        return httpx.Response(200, content=archive)
+
+    second = enrich_literature(spec, eutils=_eutils(), europepmc=_article(restored), check_doi=False)
+    assert bool(downloads) == retry
+    assert second.rows[0].quote_digest == _pin_digest(_REAL, phrase)
+    assert second.quotes_found == int(retry)

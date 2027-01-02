@@ -756,7 +756,13 @@ def compile_module(
         # De-duplicated on the message: `compile_module` runs `validate_spec`, which runs this same
         # check, so a finding living in both places would otherwise print twice (the
         # `_check_contig_ploidy` idiom).
-        return [], [w for w in _cross_check_literature(rows, studies, citing_rows) if w not in all_warnings]
+        return [], [
+            w
+            for w in _cross_check_literature(
+                rows, studies, citing_rows, overrides=overrides, literature_present=True
+            )
+            if w not in all_warnings
+        ]
 
     def _gene_validity_checks(rows: list[GeneValidityRow]) -> tuple[list[str], list[str]]:
         # Both warn in either mode (see `_check_gene_validity_currency`), so nothing here reads
@@ -1285,7 +1291,7 @@ def compile_module(
         consequences=_consequences_block(consequence_rows),
         ld_pairs=_ld_pairs_block(ld_pair_rows),
         clin_sig_concordance=_clin_sig_concordance_block(concordance_rows, authority_call_rows),
-        literature=_literature_block(literature_rows, studies=studies),
+        literature=_literature_block(literature_rows, studies=studies, overrides=overrides),
         sources=_sources_block(source_rows),
         verification=verification,
         scoring=scores.block,

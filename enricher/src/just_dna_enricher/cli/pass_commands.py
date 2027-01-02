@@ -919,6 +919,8 @@ def literature_(
         raise typer.Exit(code=1) from exc
     if result.skipped_offline:
         typer.secho("skipped: --offline (PubMed/Europe PMC have no offline snapshot)", fg=typer.colors.YELLOW)
+        if result._override_note:
+            typer.secho(result._override_note, fg=typer.colors.YELLOW)
         _report_quote_titles(result)
         return
     # The path the pass actually wrote, not `spec_dir / <name>` (RM99) — a module keeping its
@@ -942,12 +944,12 @@ def literature_(
         # fulltext the previous run read.
         if result._missing_pins():
             message = (
-                f"  {result.quotes_unexamined} authored quote(s) were never looked up because there was "
+                f"  {result.quotes_unexamined} authored quote(s) remain unexamined because there was "
                 f"no matching literature row for the current locators — re-run the pass online"
             )
         else:
             message = (
-                f"  {result.quotes_unexamined} authored quote(s) were never looked up: literature.csv "
+                f"  {result.quotes_unexamined} authored quote(s) remain unexamined: literature.csv "
                 f"pins their citation at another quote count or without a matching locator digest — re-run the pass online to re-derive it"
             )
         typer.secho(message, fg=typer.colors.YELLOW)
@@ -1008,7 +1010,9 @@ def _report_quote_titles(result: LiteratureResult) -> None:
             if counts.whole:
                 parts.append("Replace it with the passage the claim rests on.")
         if counts.unknown:
-            parts.append(f"title unknown for {counts.unknown} row(s)")
+            parts.append(
+                f"title unknown for {counts.unknown} row(s) — run the pass online to retrieve the title."
+            )
         if counts.regex_only:
             parts.append(f"{counts.regex_only} regex-only row(s) unjudged")
         typer.secho("  " + " ".join(parts), fg=typer.colors.YELLOW)

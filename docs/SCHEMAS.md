@@ -451,7 +451,7 @@ leaves the digest and `content_signature` unchanged on recompilation.
   | `VALID_TRAIT_BOUNDS` | 2 (closed) | which way a single figure limits the estimate |
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
   | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
-  | `VALID_WARNING_CODES` | 125 (closed) | codes for compiler and enricher findings, including `state_direction_disagree` and `clin_sig_opposite_sign` for opposite signs on one row (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 126 (closed) | codes for compiler and enricher findings, including `state_direction_disagree` and `clin_sig_opposite_sign` for opposite signs on one row (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
   | `VALID_ERROR_CODES` | 94 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
@@ -2056,15 +2056,23 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
   unescaped. The result is
   `sha256:` followed by lowercase hex. `normalized_quote` folds case and collapses whitespace
   for literal search. Regex patterns retain their spelling because escapes and spaces matter.
-  Compare both digest and row count before using a verdict. A missing digest leaves it unexamined.
+  A finished search records this digest even if `quotes_found` is null. Both tiers call
+  `quote_pin_is_current(row, count=…, digest=…, override_digests=…)` before counting a verdict.
+  The count must agree and a quoted citation needs the matching digest. For post-overlay rows,
+  pass `quote_override_digests(overrides)`, which maps each PMID with corrected `quotes_found`
+  or `quote_source` to the overlay's own digest or null. A missing or stale binding withholds
+  the verdict. The compiler reports `quote_counter_stale` for these gaps and for a missing
+  quoted PMID in an existing literature table.
 - **`LiteratureRow.title` holds the PubMed summary title (RM810).** `compare_quote_titles` reads
   today's study rows, the pinned titles and optionally `doi_titles` for DOI-only rows. Its
   `TitleComparison` counts `whole` titles and `partial` whole-word excerpts among `compared` rows,
   with `unknown` marking rows missing a title and `regex_only` counting unjudged rows.
   A row needs at least one known title and a literal to enter the denominator.
-  `whole_pmids` names full matches and
-  `subjects` the citations reported, including gaps. A row citing several papers counts once,
-  with a whole match taking precedence. A missing title means unknown. PubMed can correct it,
+  The comparison removes markup, decodes entities and compares letters and digits without case.
+  `whole_pmids` names full matches. `subjects` combines `matched_subjects` (`quote_is_title`)
+  and `unknown_subjects` (`quote_title_unknown`). A row citing several papers counts once,
+  with a whole match taking precedence. A title left empty is unknown. A PMID PubMed lacks
+  is excluded because `citation_not_in_pubmed` already reports it. PubMed can correct a title,
   and the digest describes the check's inputs. Neither column enters either signature.
 - **`quote_source` records how far the search reached**, because a hit and a miss are not symmetric: a
   phrase found in an abstract is in the paper, while a phrase absent from a 200-word abstract says

@@ -2665,7 +2665,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   `p_value_encodings_disagree`, `study_effect_allele_not_at_locus`, `phenotype_class_unrecognized`,
   `population_without_ancestry`, `breed_on_human_module`,
   `study_effect_direction_disagrees_with_size`, `paired_field_half_stated`, `citation_not_in_pubmed`,
-  `literature_row_uncited`, `quote_counter_stale`, `quote_is_title`, `quoted_article_license_restrictive`.
+  `literature_row_uncited`, `quote_counter_stale`, `quote_is_title`, `quote_title_unknown`, `quoted_article_license_restrictive`.
   A changed count or a missing or mismatched `quote_digest` on a quoted citation raises
   `quote_counter_stale` (RM809). The digest keeps repeated quote and regex pairs together by
   study row (RM817). The manifest uses the same check as the warning (RM818). Each study row
@@ -2673,11 +2673,18 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   the pin is missing or stale. Only current pins contribute to `quotes_checked` and `quotes_found`.
   The difference `quotes_checked - quotes_found` therefore counts only established misses.
   `quotes_unchecked` still counts citations with a null stored answer. Run the literature pass
-  online to refresh stale pins. Independently, `quote_is_title`
+  online to refresh stale pins. With a `literature.csv`, the warning also names quoted PMIDs
+  with “no literature row”, including regex-only citations. A correction to `quotes_found` or
+  `quote_source` must state the current `quote_digest` in `overrides.csv` for the same PMID.
+  For an unbound verdict, `quote_counter_stale` prints the digest to enter after rechecking
+  the correction. An online refresh alone cannot validate a curator's judgement.
+  Independently, `quote_is_title`
   (RM810) compares current quotes with stored titles even under `strict`. One warning names
   affected PMIDs and reports how many compared rows “quote the article title” and how many
-  quote words from it. A match alone establishes no support for the claim. A missing title is
-  unknown and a regex-only row is unjudged. Both gaps are reported outside the denominator.
+  quote words from it. A match alone establishes no support for the claim. A regex alone is
+  unjudged. A literal with no usable title raises `quote_title_unknown` (“title unknown”,
+  “run the pass online”). A PMID PubMed lacks raises neither title warning because
+  `citation_not_in_pubmed` already names it.
 - **sources and licensing** — `source_row_unused`, `source_terms_unrecorded`,
   `declared_license_disagrees`
 - **the injected fact tables** — `derived_rows_of_another_species`, `derived_row_orphan`, `fact_rows_contradict`, `faf95_exceeds_frequency`,

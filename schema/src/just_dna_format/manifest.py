@@ -1154,7 +1154,7 @@ class Literature(BaseModel):
         ),
     )
     quotes_authored: int = Field(
-        default=0, description="Provenance quotes/regexes authored across all study rows"
+        default=0, description="Study rows with a quote or regex, counted once per distinct PMID on each row"
     )
     quotes_found: int = Field(
         default=0,
@@ -1171,7 +1171,8 @@ class Literature(BaseModel):
             "Of `quotes_authored`, how many a retrieved text settled, found or missed — the "
             "denominator `quotes_found` is read against, in the same unit (quotes). Hits settle in either "
             "source. A fulltext miss settles only when the article explicitly has no supplementary "
-            "files. Nothing retrievable settles none. So `quotes_authored - quotes_checked` "
+            "files. Missing rows, stale counts and missing or stale digests (including on corrected "
+            "verdicts) settle none. So `quotes_authored - quotes_checked` "
             "is how many quotes nothing established either way (RM256, S109). Null on a manifest "
             "compiled before this field existed — unknown, never zero; there, `abstract_only_count > "
             "0` is the only sign that a `quotes_found` of 0 includes unsettled abstract misses (RM264)."
@@ -1180,12 +1181,9 @@ class Literature(BaseModel):
     quotes_unchecked: int = Field(
         default=0,
         description=(
-            "Citations whose `quotes_found` is null — the fulltext was never retrievable, so nothing "
-            "was established either way. `quotes_found` is a sum over the rows that DID answer, so "
-            "without this number a module where nothing was checked is indistinguishable from one "
-            "where every quote was checked and missed: both report zero (S56). **A count of "
-            "citations, not quotes**, and an abstract-only citation is not in it, since its "
-            "`quotes_found` is 0 rather than null; the quote-level answer is `quotes_checked`."
+            "Stored citations with a null `quotes_found`. A missing row, a stale non-null count "
+            "or an abstract miss adds nothing here. Use `quotes_authored - quotes_checked` for "
+            "the number of unsettled quotes."
         ),
     )
 

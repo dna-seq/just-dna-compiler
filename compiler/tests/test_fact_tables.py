@@ -1986,3 +1986,55 @@ def test_supplementary_files_round_trip(tmp_path: Path, flag: str) -> None:
     second = compile_module(tmp_path / "rev", tmp_path / "again", resolve_with_ensembl=False)
     assert second.success, second.errors
     assert first.manifest.artifact.digest == second.manifest.artifact.digest
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("field", ["quotes_found", "quote_source"])
+def test_overlay_requires_its_own_digest(tmp_path: Path, strict: bool, field: str) -> None:
+    spec = _spec(tmp_path, literature=True)
+    _pin_study_quotes(spec)
+    pin = next(
+        row
+        for row in csv.DictReader((spec / "literature.csv").read_text().splitlines())
+        if row["quotes_found"]
+    )
+    prefix = f"literature.csv,{pin['pmid']},"
+    correction = (
+        "table,subject,field,operation,value,reason\n"
+        + prefix
+        + f"{field},update,{'1' if field == 'quotes_found' else 'supplement'},checked\n"
+    )
+    overlay = spec / "overrides.csv"
+    overlay.write_text(correction)
+    validation = validate_spec(spec, strict=strict)
+    first = compile_module(spec, tmp_path / "out", strict=strict)
+    assert first.success, first.errors
+    assert first.manifest.literature.quotes_checked == first.manifest.literature.quotes_found == 0
+    for result in (validation, first):
+        assert result.warnings_summary["quote_counter_stale"] == 1
+        assert any("overrides.csv" in w and pin["quote_digest"] in w for w in result.warnings)
+    reverse = reverse_module(tmp_path / "out", tmp_path / "rev")
+    again = compile_module(reverse, tmp_path / "again", strict=strict)
+    assert again.manifest.literature == first.manifest.literature
+    assert again.manifest.artifact.digest == first.manifest.artifact.digest
+    overlay.write_text(correction + prefix + f"quote_digest,update,{pin['quote_digest']},bound\n")
+    fixed = compile_module(spec, tmp_path / "fixed", strict=strict)
+    assert fixed.manifest.literature.quotes_found == int(pin["quotes_found"])
+    assert "quote_counter_stale" not in fixed.warnings_summary
+
+
+@pytest.mark.parametrize("table", ["empty", "partial"])
+def test_missing_regex_pin(tmp_path: Path, table: str) -> None:
+    spec = _spec(tmp_path)
+    [study, other] = csv.DictReader(_STUDIES.splitlines())
+    (spec / "studies.csv").write_text(
+        _STUDIES.replace("conclusion", "conclusion,provenance_regex")
+        .replace(study["conclusion"], study["conclusion"] + ",evidence")
+        .replace(other["conclusion"], other["conclusion"] + ",")
+    )
+    assert "quote_counter_stale" not in validate_spec(spec).warnings_summary
+    (spec / "literature.csv").write_text("pmid\n" + (other["pmid"] + "\n" if table == "partial" else ""))
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert result.warnings_summary["quote_counter_stale"] == 1
+        assert "quote_title_unknown" not in result.warnings_summary
+        assert any(study["pmid"] in w and "no literature row" in w for w in result.warnings)

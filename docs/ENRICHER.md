@@ -9528,7 +9528,9 @@ comparison is against the title already held for that article (it arrives in the
 response that answers existence), so it costs no request and it answers for a **paywalled** article
 too, which is where `quotes_found` stays null and a reader has nothing else to go on.
 
-The shared comparison ignores case, spacing and a trailing period. A passage containing
+The shared comparison decodes entities, removes tags and compares only letters and digits,
+ignoring case. An empty result leaves the title unknown. A PMID absent from PubMed
+is excluded from the title comparison. A passage containing
 the title stays a passage. A prefix ending inside a word does not count as an excerpt.
 
 **Pinned rows (RM809).** The pass saves the PubMed title even if the full-text request fails.
@@ -9536,10 +9538,23 @@ An old verdict without a `quote_digest` gets one online refresh with full text e
 A changed count or digest also triggers a refresh,
 including a replacement at the same count. Reordering rows or respacing a literal costs no request.
 The comparison runs after merging, so even a fully pinned module can report title quotes without
-asking PubMed again. Offline, with `--no-fulltext` or when a refresh finds no text to search,
-the stored verdict and its original digest stay together. A missing digest stays missing.
-Stale verdicts go into `quotes_unexamined`. The next online pass with full text enabled retries.
-No deletion is needed.
+asking PubMed again. A completed search writes the count and digest even when no text is
+available, PubMed lacks the record or a regex times out. An undecided count leaves
+`quotes_found` empty. The next plain run asks nothing. Offline the pin stays as written.
+With `--no-fulltext`, summaries can still supply titles and reset the count to zero after
+the last locator goes. A verdict requiring a new search waits for full text.
+
+An unanswered body or supplement request, including an expired download deadline, leaves
+the previous verdict in place without certifying the new quotes. The next online run retries.
+A 404 or a local reading limit completes the search with the text available. A replacement
+takes the pass's source even on a formerly manual row. Coverage names each PMID whose found
+count fell or became unknown. Check the locators and access, install
+`just-dna-enricher[supplements]` or raise `--supplement-max-bytes` or
+`--supplement-read-seconds` for the reported limit, then use `--rederive`.
+
+The pass reports the raw pin and separately shows the manifest totals when `overrides.csv`
+changes them. Bind a corrected `quotes_found` or `quote_source` to the current `quote_digest`
+in the same overlay. Stale pins go into `quotes_unexamined`. No deletion is needed.
 The digest sorts one pair per study row with a locator, with the literal normalised for
 search and the regex kept verbatim (RM817). It keeps repeats, so moving a repeat from one
 passage to another or splitting or joining a quote and regex triggers a fresh search even

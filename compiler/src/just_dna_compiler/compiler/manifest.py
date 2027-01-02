@@ -46,7 +46,12 @@ from just_dna_format.integrity import literature_signature as _literature_signat
 from just_dna_format.integrity import source_signature as _source_signature
 from just_dna_format.layout import VERIFICATION_JSON, sidecar_relative_names
 from just_dna_format.ld_pairs import LdPairRow
-from just_dna_format.literature import LiteratureRow, quote_digest
+from just_dna_format.literature import (
+    LiteratureRow,
+    quote_digest,
+    quote_override_digests,
+    quote_pin_is_current,
+)
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import (
     IMAGE_MAGIC,
@@ -80,6 +85,7 @@ from just_dna_format.manifest import (
     Verification,
 )
 from just_dna_format.normalize import now_utc_iso
+from just_dna_format.overrides import OverrideRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.sources import SourceRow, taints_commercial_use, taints_redistribution
 from just_dna_format.spec import ModuleSpecConfig, StudyRow, VariantRow, extract_pmids
@@ -1425,14 +1431,9 @@ def _quoted_studies_by_pmid(studies: Sequence[StudyRow]) -> dict[str, list[Study
     return authored
 
 
-def _quote_pin_is_current(row: LiteratureRow, locators: Sequence[StudyRow]) -> bool:
-    """A quoted citation needs both the right count and evidence of what was searched (RM818)."""
-    return (row.quotes_authored or 0) == len(locators) and (
-        not locators or row.quote_digest == quote_digest(locators)
-    )
-
-
-def _literature_block(rows: list[LiteratureRow], *, studies: list[StudyRow]) -> Literature | None:
+def _literature_block(
+    rows: list[LiteratureRow], *, studies: list[StudyRow], overrides: Sequence[OverrideRow] = ()
+) -> Literature | None:
     """The manifest's `literature` summary, or `None` when the module carries no citation sidecar.
 
     Count authored quotes from today's studies, even for a PMID lacking a pin. Sum only current
@@ -1460,7 +1461,15 @@ def _literature_block(rows: list[LiteratureRow], *, studies: list[StudyRow]) -> 
     if not rows:
         return None
     authored = _quoted_studies_by_pmid(studies)
-    current = [row for row in rows if row.pmid in authored and _quote_pin_is_current(row, authored[row.pmid])]
+    bindings = quote_override_digests(overrides)
+    current = [
+        row
+        for row in rows
+        if (locators := authored.get(row.pmid))
+        and quote_pin_is_current(
+            row, count=len(locators), digest=quote_digest(locators), override_digests=bindings
+        )
+    ]
     return Literature(
         signature=_literature_signature(rows),
         sources=sorted({r.source for r in rows if r.source}),

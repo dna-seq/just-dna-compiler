@@ -2646,6 +2646,11 @@ locators and refreshes changed and older pins online with full text enabled. Off
 and writes no new digest for unexamined quotes. The compiler extends `quote_counter_stale`.
 No manual deletion or new authored field is needed.
 
+**Built (2027-01-02, on the `0.17` branch).** A completed search records the count and digest even when
+no verdict is possible. Unanswered downloads retry. Definite absences and local limits can lower
+a count, reported by PMID with the remedy. Replacement verdicts use the pass's source.
+`--no-fulltext` fills titles and clears removed quotes without searching for passages.
+
 **Residuals** RM817 (repeat counts and row pairings) and RM818 (current manifest coverage),
 both filed and built here on 2027-01-01. RM810's DOI-only residual is RM819, parked with RM358.
 
@@ -2712,6 +2717,10 @@ even when the full-text request fails. Both tiers compare per study row and sepa
 titles from whole-word excerpts, with missing titles and regex-only
 rows unjudged. The compiler warns once under `quote_is_title`. DOI-only titles are compared during
 enrichment and have no stored row.
+
+**Built (2027-01-02, on the `0.17` branch).** The comparison strips markup and compares letters and
+digits, retaining word boundaries for excerpts. Unknown titles get `quote_title_unknown`.
+A PMID PubMed lacks gets neither title warning. DOI-only titles still have no stored row.
 
 **Residuals** RM819, parked with RM358 until DOI-only citations have stored rows for offline title comparison.
 
@@ -2896,6 +2905,9 @@ with a locator, keeping repeats, normalising the quote and preserving the regex 
 Redistributing repeats or splitting or joining a pair triggers a fresh lookup. Row order
 and literal spacing cost no lookup. No released pin needs migration.
 
+**Built (2027-01-02, on the `0.17` branch).** Both tiers use the same currency test, including for
+a completed search with no verdict. Neither the locator spelling nor the digest changed.
+
 **Residuals** none.
 
 ## RM818 — the manifest's quote coverage counts a stale pin's stored counters as current
@@ -2922,6 +2934,11 @@ citation: not examined.
 `studies.csv` and applies the same count and digest check as `quote_counter_stale`. Missing
 or stale pins contribute no checked or found quotes. One online pass restores the coverage
 the retrieved texts settle. No new field was added. The cut records the corrected derivation.
+
+**Built (2027-01-02, on the `0.17` branch).** An existing literature table now draws `quote_counter_stale`
+for missing quoted PMIDs. Corrected verdicts count only with their own current overlay digest.
+The pass reports differing manifest totals without writing corrections into the pin.
+No manifest field was added.
 
 **Residuals** none.
 

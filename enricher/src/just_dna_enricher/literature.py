@@ -75,21 +75,31 @@ from urllib.parse import quote
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
 import httpx
-from just_dna_compiler.compiler import load_citing_rows, load_csv_rows, table_citations
+from just_dna_compiler.compiler import (
+    authored_input_entries,
+    load_citing_rows,
+    load_csv_rows,
+    load_overlay,
+    table_citations,
+)
 from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
-from just_dna_format.layout import atomic_writer, nothing_to_write
+from just_dna_format.layout import VERIFICATION_JSON, atomic_writer, nothing_to_write
 from just_dna_format.literature import (
     LiteratureRow,
     TitleComparison,
     compare_quote_titles,
     normalized_quote,
     quote_digest,
+    quote_override_digests,
+    quote_pin_is_current,
     settled_quotes,
 )
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.normalize import now_utc_iso
+from just_dna_format.overrides import apply_overrides
 from just_dna_format.spec import StudyRow, extract_pmcids, extract_pmids
 from just_dna_format.spelling import doi_key, doi_token
+from just_dna_format.verification import attestation_failure, module_binding, read_verification
 from pydantic import BaseModel
 from pydantic.config import JsonDict
 from tenacity import retry
@@ -127,7 +137,7 @@ from just_dna_enricher.net import (
     retry_if_transient,
     withheld_reason,
 )
-from just_dna_enricher.verification import examples, ran, record_verification, skipped
+from just_dna_enricher.verification import examples, ran, record_verification, resolve_witnesses, skipped
 
 try:
     from openpyxl import load_workbook
@@ -468,7 +478,7 @@ class LiteratureResult:
     quotes_found: int = 0
     quotes_checked: int = 0  # quotes a retrieved text settled
     quotes_unchecked: int = 0  # unretrievable + never examined
-    quotes_unexamined: int = 0  # authored after the sidecar pinned the row, or no row could be fetched
+    quotes_unexamined: int = 0  # no row, a changed count or a missing or mismatched locator digest
     quotes_without_pmid: int = 0  # quotes on `pmid=NONE` study rows, which no PMID reaches (RM336)
     citations_without_pmid: int = 0  # `pmid=NONE` rows on any citing table: cited by DOI alone (RM336)
     doi_citations: list[DoiCitation] = field(default_factory=list)  # what this run asked about them (RM349)
@@ -490,6 +500,9 @@ class LiteratureResult:
 
     # Run-only diagnostics. Never carry filenames or extracted text into verification.json.
     _supplement_reports: dict[str, "_SupplementReport"] = field(default_factory=dict, init=False)
+    _retry_quotes: list[str] = field(default_factory=list, init=False)
+    _lower_counts: list[str] = field(default_factory=list, init=False)
+    _override_note: str = field(default="", init=False)
     _body_failures: list[str] = field(default_factory=list, init=False)
 
     @property
@@ -528,17 +541,35 @@ class LiteratureResult:
         once, so a citation-granular sentence has to put it in one bucket and be wrong about the
         other.
         """
+        parts = []
         if not self.quotes_authored and not self.quotes_without_pmid:
-            return (
+            parts.append(
                 f"no provenance quotes authored across {len(self.cited)} citation(s) — nothing to "
                 f"check against fulltext"
             )
-        parts = []
         if self.quotes_authored:
             parts.append(self._pmid_coverage())
         if self.quotes_without_pmid:
             parts.append(_doi_quote_coverage(self))
         parts.extend(_fulltext_gap_details(self))
+        if self._override_note:
+            parts.append(self._override_note)
+        if self._retry_quotes:
+            parts.append(
+                f"unanswered search for {len(self._retry_quotes)} PMID(s): "
+                f"{examples(sorted(self._retry_quotes, key=int))}. Run online again to retry"
+            )
+        if self._lower_counts:
+            # Name every affected citation, even beyond the examples in the unread-file report.
+            parts.append(
+                f"quotes_found fell or became unknown for {len(self._lower_counts)} PMID(s): "
+                + ", ".join(sorted(self._lower_counts))
+            )
+            parts.append(
+                "Check the locators and restore access to unavailable texts. For unread supplements "
+                "install just-dna-enricher[supplements] or raise --supplement-max-bytes or "
+                "--supplement-read-seconds as indicated, then run with --rederive"
+            )
         if self._body_failures:
             parts.append(
                 f"could not fetch body again for {len(self._body_failures)} article(s): {examples(self._body_failures)}"
@@ -584,16 +615,16 @@ class LiteratureResult:
             # same evidence.
             parts.append(
                 f"{unretrievable} with nothing retrievable (or only an abstract, where a miss is not "
-                f"a verdict)"
+                f"a verdict, or a search left the count undecided)"
             )
         if self.quotes_unexamined and not self._missing_pins():
             parts.append(
-                f"{self.quotes_unexamined} not looked up, because literature.csv pins their citation "
+                f"{self.quotes_unexamined} unexamined, because literature.csv pins their citation "
                 f"at another quote count or without a matching locator digest — re-run the pass online to re-derive it"
             )
         elif self.quotes_unexamined:
             parts.append(
-                f"{self.quotes_unexamined} not looked up because there was no matching literature row "
+                f"{self.quotes_unexamined} unexamined because there was no matching literature row "
                 f"for the current locators — re-run the pass online"
             )
         return "; ".join(parts)
@@ -2618,6 +2649,7 @@ class _SupplementReport:
     pending_preprint_files: bool = False
     store_status: str = ""
     versions: list[str] = field(default_factory=list)
+    retry_download: bool = False
     failed_downloads: set[str] = field(default_factory=set)
     archive_files: int = 0
     budget: _ReadingBudget = field(default_factory=_ReadingBudget)
@@ -2757,6 +2789,7 @@ class _SupplementReport:
                     raise _OverCap
                 self.remaining -= len(data)
         except FulltextUnavailable as exc:
+            self.retry_download |= _retry_download(exc)
             if isinstance(exc, (_PmcStoreUnavailable, _OutOfTime)):
                 self.failed_downloads.add(Path(name).name)
             self._skip(name, _download_reason(exc))
@@ -2902,12 +2935,14 @@ class _SupplementReport:
                     yield previous
             return
         covered = None
+        listing_unanswered = False
         if store is not None:
             entries: dict[str, int] = {}
             try:
                 for key, size in store.listing(pmcid):
                     entries[key] = size
             except _PmcStoreUnavailable as exc:
+                listing_unanswered = _retry_download(exc)
                 self.store_status = could_not_ask_reason(exc)
                 if entries:
                     self.unread["incomplete PMC store listing"] = []
@@ -2951,6 +2986,7 @@ class _SupplementReport:
                 raise _EmptyFile
             archive = ZipFile(BytesIO(data))
         except FulltextUnavailable as exc:
+            self.retry_download |= listing_unanswered or _retry_download(exc)
             self._skip_all(names, _download_reason(exc))
             return
         except (BadZipFile, ValueError, OSError, NotImplementedError):
@@ -2968,6 +3004,14 @@ class _SupplementReport:
                 if name not in present:
                     self._skip(name, "missing from archive")
             yield from self._zip_members(archive, parent=None, covered=covered)
+
+
+def _retry_download(exc: FulltextUnavailable) -> bool:
+    """The public reason groups 404 with outages. Only the latter reopen the pin."""
+    cause = exc.__cause__
+    if isinstance(cause, httpx.HTTPStatusError):
+        return cause.response.status_code != FULLTEXT_ABSENT_STATUS
+    return not isinstance(exc, (_OverCap, _EmptyFile)) and not isinstance(cause, (_OverCap, _EmptyFile))
 
 
 def _download_reason(exc: FulltextUnavailable) -> str:
@@ -3063,20 +3107,7 @@ def _search_quotes(
 
 def _needs_quote_refresh(row: LiteratureRow, *, count: int, digest: str) -> bool:
     """Does this pin need the full lookup, beyond the independent body retry?"""
-    if (row.quotes_authored or 0) != count:
-        return True
-    if row.quote_digest is not None:
-        return row.quote_digest != digest
-    if not count:
-        return False  # Only the summary needs backfilling.
-    if row.quotes_found is not None or row.quote_source is not None or not row.title:
-        return True  # An older verdict cannot identify its locators.
-    # A summary pinned without a search (e.g. --no-fulltext) has no verdict to
-    # invalidate. Retry the body directly only if we know where to ask. A title
-    # saved during an outage on a count-only pin cannot supply a missing PMCID.
-    if row.fulltext_status == "absent":
-        return False
-    return row.pmcid is None or not _needs_reask(row, rederive=False)
+    return not quote_pin_is_current(row, count=count, digest=digest)
 
 
 def _needs_reask(row: LiteratureRow, *, rederive: bool) -> bool:
@@ -3172,15 +3203,17 @@ def enrich_literature(
     """
     if supplement_max_bytes < 1:
         raise LiteratureEnrichmentError("supplement_max_bytes must be positive")
+    # A client with no question to answer need not expose any registry operations.
+    limits = europepmc if isinstance(europepmc, EuropePmcClient) else None
     if supplement_read_seconds is None:
-        supplement_read_seconds = getattr(
-            europepmc, "supplement_read_seconds", DEFAULT_SUPPLEMENT_READ_SECONDS
+        supplement_read_seconds = (
+            limits.supplement_read_seconds if limits else DEFAULT_SUPPLEMENT_READ_SECONDS
         )
     if not 0 < supplement_read_seconds <= _MAX_SECONDS:
         raise LiteratureEnrichmentError(
             f"supplement_read_seconds must be positive and finite, at most {_MAX_SECONDS:,} seconds"
         )
-    if not 0 < getattr(europepmc, "supplement_seconds", DEFAULT_SUPPLEMENT_SECONDS) <= _MAX_SECONDS:
+    if limits and not 0 < limits.supplement_seconds <= _MAX_SECONDS:
         raise LiteratureEnrichmentError(
             f"supplement_seconds must be positive and at most {_MAX_SECONDS:,} seconds"
         )
@@ -3267,6 +3300,7 @@ def enrich_literature(
         )
         _tally_quotes(offline_result, citations)
         _tally_titles(offline_result, studies)
+        _report_overrides(offline_result, citations, spec_dir=spec_dir)
         return _attest(
             offline_result, spec_dir, write=write, check_fulltext=check_fulltext, check_doi=check_doi
         )
@@ -3286,6 +3320,31 @@ def enrich_literature(
         if row.pmid in citations
         and _needs_quote_refresh(row, count=_quote_count(citations[row.pmid]), digest=digests[row.pmid])
     }
+    # A summary-only pin from --no-fulltext has no verdict to misattribute.
+    # Its PMCID still permits a body retry if PubMed withholds today's summary,
+    # and its supplement flag can share a batch even while verdicts are deferred.
+    # A title saved during an outage cannot supply a count-only pin's missing PMCID.
+    deferred = {
+        row.pmid: row
+        for row in existing.values()
+        if row.pmid in stale_pins
+        and row.pmcid
+        and row.title
+        and row.quotes_authored == _quote_count(citations[row.pmid])
+        and row.quote_digest is None
+        and row.quotes_found is None
+        and row.fulltext_status is None
+    }
+    if rederive and check_fulltext:
+        # A weaker search may have reached only an abstract, or no text at all.
+        # Reopen its lookup too, so the report's --rederive remedy can restore the body.
+        stale_pins.update(
+            row.pmid
+            for row in existing.values()
+            if row.pmid in citations
+            and _has_quote(citations[row.pmid])
+            and row.quote_source not in ("fulltext", "supplement")
+        )
     if stale_pins and check_fulltext:
         logger.info(
             "Literature: re-fetching %d pinned citation(s) with changed or unverified locators: %s",
@@ -3294,14 +3353,17 @@ def enrich_literature(
         )
     # Against the rows rather than the dict's keys, which are merge-key tuples and not bare PMIDs.
     have = {row.pmid for row in existing.values()} - stale_pins
-    # With the check switched off, leave stale rows out of both refresh and incidental
+    # With the check switched off, keep stale verdicts out of both refresh and incidental
     # backfill. The tally still compares the stored locators with today's study rows.
+    # A summary can supply the title and clear a count after the last quote goes.
     wanted = [pmid for pmid in citations if pmid not in have and (check_fulltext or pmid not in stale_pins)]
     # A missing source flag is independent of the pinned body, quote counts and identifiers.
     backfill = {
         row.pmid: row
         for row in existing.values()
-        if row.pmid in have and row.pmid in citations and row.supplementary_files is None
+        if (row.pmid in have or (not check_fulltext and row.pmid in deferred))
+        and row.pmid in citations
+        and row.supplementary_files is None
     }
     fetched_at = now_utc_iso()
     result = LiteratureResult(
@@ -3322,7 +3384,17 @@ def enrich_literature(
     titled = [
         row.pmid
         for row in existing.values()
-        if row.pmid in have and row.pmid in citations and row.quote_digest is None and not row.quotes_authored
+        if row.pmid in citations
+        and (
+            (row.pmid in have and row.quote_digest is None and not row.quotes_authored)
+            or (
+                not check_fulltext
+                and (
+                    (not row.title and row.exists is not False)
+                    or (row.pmid in stale_pins and not _has_quote(citations[row.pmid]))
+                )
+            )
+        )
     ]
     # A current pin can still have an unanswered body request. Plan those retries
     # independently of summary requests, including when no citation needs a lookup.
@@ -3370,11 +3442,18 @@ def enrich_literature(
             wanted = [pmid for pmid in wanted if pmid in summaries]
             titled = [pmid for pmid in titled if pmid in summaries]
             # Fulltext retries and supplement backfills use the pin independently of its title.
+            if check_fulltext:
+                reask.extend(deferred[key] for key in unanswered if key in deferred)
         title_backfill = set(titled)
         for row in result.rows:
             if row.pmid in title_backfill:
                 row.title = bibliographic(summaries[row.pmid])["title"]
-                row.quote_digest = digests[row.pmid]
+                if not _has_quote(citations[row.pmid]):
+                    if row.quotes_authored:
+                        row.source = _REGISTRY_SOURCE
+                        row.quotes_found = row.quote_source = row.fulltext_status = None
+                    row.quotes_authored = 0
+                    row.quote_digest = digests[row.pmid]
 
         owned_epmc = europepmc is None
         epmc = europepmc or EuropePmcClient()
@@ -3386,7 +3465,12 @@ def enrich_literature(
         owned_bioc = bioc is None
         bioc = bioc or PmcBiocClient(gate=client.gate)
         try:
-            indexed = _lookup_with_backfill(epmc, wanted, backfill, fetched_at)
+            # A repeat search can lose the body to a definite 404. Include its
+            # abstract in the same batch so it can still answer today's question.
+            lookups = wanted + [row.pmid for row in reask]
+            for retry_row in reask:
+                backfill.pop(retry_row.pmid, None)
+            indexed = _lookup_with_backfill(epmc, lookups, backfill, fetched_at)
             # A PMID and a DOI-only citation can lead to the same PMCID. Resolve identities
             # first so only shared articles keep their documents. Each row still gets a
             # verdict about its own quotes, even when both share a single failed download.
@@ -3458,6 +3542,7 @@ def enrich_literature(
                 found: int | None = None
                 quote_source: str | None = None
                 fulltext_status: str | None = None
+                completed = not quotes
                 if check_fulltext and quotes:
                     # PMC serves an author manuscript for text mining where Europe PMC calls it
                     # closed or fails on it (RM257, S110). Any PMCID qualifies: an article outside
@@ -3466,8 +3551,10 @@ def enrich_literature(
                     search = shared.get(pmcid or "", _ArticleSearch())
                     article, fulltext_status = search.fulltext(epmc, bioc, pmcid, is_open)
                     if previous is not None and fulltext_status in (UNREACHABLE, RETIRED):
-                        # An outage cannot replace an earlier pin. Its digest still identifies
-                        # the old quotes, so the tally withholds and the next run retries.
+                        # Keep the earlier answer on outage. Remove its digest even on
+                        # explicit re-derivation, so the tally withholds and the next run retries.
+                        previous.quote_digest = None
+                        result._retry_quotes.append(pmid)
                         continue
                     supplements = _supplement_flag(supplements, article)
                     found, quote_source = _search_quotes(
@@ -3493,9 +3580,15 @@ def enrich_literature(
                         # the body was never searched — which is what `quote_source` records, and why
                         # this row still counts as unchecked below.
                         result.abstract_checked.append(pmid)
-                if previous is not None and quotes and found is None:
-                    # Neither a body nor an abstract nor a supplement settled a count.
-                    continue
+                    report = result._supplement_reports.get(pmid)
+                    completed = fulltext_status not in (UNREACHABLE, RETIRED) and not (
+                        report and report.retry_download
+                    )
+                    if not completed:
+                        result._retry_quotes.append(pmid)
+                        if previous is not None:
+                            previous.quote_digest = None
+                            continue
                 # What the retrieved text settled is tallied once, after the loop, over every row —
                 # see `_tally_quotes`. The per-row facts it reads (`quotes_authored`, `quotes_found`,
                 # `quote_source`) are written right here, so the tally is the same arithmetic applied
@@ -3519,7 +3612,7 @@ def enrich_literature(
                     # Which DOI that verdict is about. Without it the pin cannot say, and a
                     # re-run pairs the stored answer with whatever the author writes next.
                     doi_checked=target_doi if doi_exists is not None else None,
-                    quote_digest=digests[pmid] if not quotes or found is not None else None,
+                    quote_digest=digests[pmid] if completed else None,
                     title=title,
                     # PubMed is the row's source: it decides existence and supplies the
                     # identifiers. Europe PMC contributes `is_open_access` and the fulltext, but
@@ -3541,6 +3634,7 @@ def enrich_literature(
                             update=fresh.model_dump(
                                 include={
                                     "title",
+                                    "source",
                                     "quote_digest",
                                     "quotes_authored",
                                     "quotes_found",
@@ -3567,46 +3661,53 @@ def enrich_literature(
                 search = shared.get(row.pmcid or "", _ArticleSearch())
                 article, status = search.fulltext(epmc, bioc, row.pmcid, row.is_open_access)
                 # An unsuccessful retry must not erase a body already read or hits already pinned.
-                if (article is None or not article.text) and row.quote_source in ("fulltext", "supplement"):
-                    result._body_failures.append(row.pmid)
+                # Remove the binding so they cannot be counted before the retry succeeds.
+                if status in (UNREACHABLE, RETIRED):
+                    if row.quote_source in ("fulltext", "supplement"):
+                        result._body_failures.append(row.pmid)
+                    result._retry_quotes.append(row.pmid)
+                    row.quote_digest = None
                     continue
-                update: dict[str, object] = {"fulltext_status": status}
-                if article is not None:
-                    supplements = _supplement_flag(row.supplementary_files, article)
-                    quotes = [s for s in citations[row.pmid] if s.provenance_quote or s.provenance_regex]
-                    found, source = _search_quotes(
-                        quotes,
-                        article=article,
-                        abstract=None,
-                        supplements=supplements,
-                        epmc=epmc,
-                        pmcid=row.pmcid,
-                        is_open=row.is_open_access,
-                        subject=row.pmid,
-                        result=result,
-                        regex_timeout=regex_timeout,
-                        search=search,
-                        supplement_max_bytes=supplement_max_bytes,
-                        supplement_read_seconds=supplement_read_seconds,
-                    )
+                record = indexed.get(row.pmid, {})
+                supplements = _supplement_flag(
+                    record.get("supplementary_files")
+                    if row.supplementary_files is None
+                    else row.supplementary_files,
+                    article,
+                )
+                quotes = [s for s in citations[row.pmid] if s.provenance_quote or s.provenance_regex]
+                found, source = _search_quotes(
+                    quotes,
+                    article=article,
+                    abstract=record.get("abstract"),
+                    supplements=supplements,
+                    epmc=epmc,
+                    pmcid=row.pmcid,
+                    is_open=row.is_open_access,
+                    subject=row.pmid,
+                    result=result,
+                    regex_timeout=regex_timeout,
+                    search=search,
+                    supplement_max_bytes=supplement_max_bytes,
+                    supplement_read_seconds=supplement_read_seconds,
+                )
+                if article is not None and article.text:
                     result.fulltext_checked.append(row.pmid)
-                    if found is None:
-                        continue
-                    if row.quote_source in ("fulltext", "supplement") and (
-                        (source != "supplement" and found < (row.quotes_found or 0))
-                        or (
-                            row.quote_source == "supplement"
-                            and source != "supplement"
-                            and found < len(quotes)
-                        )
-                    ):
-                        continue
-                    update |= {
-                        "supplementary_files": supplements,
-                        "quote_source": source,
-                        "quotes_found": found,
-                        "quote_digest": digests[row.pmid],
-                    }
+                elif source == "abstract":
+                    result.abstract_checked.append(row.pmid)
+                report = result._supplement_reports.get(row.pmid)
+                if report and report.retry_download:
+                    result._retry_quotes.append(row.pmid)
+                    row.quote_digest = None
+                    continue
+                update: dict[str, object] = {
+                    "fulltext_status": status,
+                    "source": _REGISTRY_SOURCE,
+                    "supplementary_files": supplements,
+                    "quote_source": source,
+                    "quotes_found": found,
+                    "quote_digest": digests[row.pmid],
+                }
                 if all(getattr(row, name) == value for name, value in update.items()):
                     continue
                 healed = row.model_copy(update={**update, "fetched_at": fetched_at})
@@ -3655,6 +3756,16 @@ def enrich_literature(
         c.doi for c in result.doi_citations if c.exists is False and doi_key(c.doi) not in missing
     ]
     _tally_quotes(result, citations)
+    _report_overrides(result, citations, spec_dir=spec_dir)
+    for row in result.subject_rows:
+        prior = existing.get(merge_key(row))
+        if (
+            prior
+            and prior.quotes_found is not None
+            and (row.quotes_found is None or prior.quotes_found > row.quotes_found)
+        ):
+            after = row.quotes_found if row.quotes_found is not None else "unknown"
+            result._lower_counts.append(f"{row.pmid} ({prior.quotes_found} to {after})")
     _compare_identifiers(result, citations)
     logger.info("Literature: %s", result.coverage)
 
@@ -3689,8 +3800,43 @@ def enrich_literature(
             f"the two identifiers points at the wrong paper."
         )
     # A skipped refresh alone must leave even a pre-0.17 CSV byte-for-byte intact.
-    if write and (check_fulltext or wanted or titled):
+    upgrade_header = False
+    if write and check_fulltext and not authored_total and output_path.is_file():
+        with output_path.open(encoding="utf-8-sig", newline="") as stream:
+            upgrade_header = next(csv.reader(stream), []) != _FIELDNAMES
+    if write and (wanted or titled or reask or upgrade_header):
         _write_literature_csv(result.rows, output_path)
+    if write and not (wanted or titled or reask or ask_dois or unanswered or upgrade_header):
+        # A fully pinned lap can still follow an authored edit. Keep the old timestamp
+        # only for a valid attestation over these bytes with the same check results.
+        path = sidecar_path(spec_dir, VERIFICATION_JSON, error=LiteratureEnrichmentError)
+        if path.is_file():
+            try:
+                doc = read_verification(path)
+            except (OSError, ValueError):
+                pass  # record_verification diagnoses and replaces an unreadable document.
+            else:
+                records = _verification_records(result, check_fulltext=check_fulltext, check_doi=check_doi)
+                prior_checks = {r.check: r for r in doc.records}
+
+                def unchanged(record: VerificationRecord) -> bool:
+                    previous_check = prior_checks.get(record.check)
+                    if previous_check is None:
+                        return False
+                    # A pin records the hits but cannot distinguish a partial supplement
+                    # search from one never started. Keep the original, more precise detail
+                    # when the actual verdict, subjects, counts and witnesses still agree.
+                    omitted = {"checked_at"}
+                    if record.check == "provenance_quote" and any(
+                        row.supplementary_files is True for row in result.fulltext_misses
+                    ):
+                        omitted.add("detail")
+                    return record.model_dump(exclude=omitted) == previous_check.model_dump(exclude=omitted)
+
+                if attestation_failure(doc, module_binding(authored_input_entries(spec_dir))) is None and all(
+                    unchanged(record) for record in resolve_witnesses(records, spec_dir)
+                ):
+                    return result
     return _attest(result, spec_dir, write=write, check_fulltext=check_fulltext, check_doi=check_doi)
 
 
@@ -3895,7 +4041,33 @@ def _tally_existence(result: LiteratureResult, citations: dict[str, list[StudyRo
     result.doi_never_checked = never_checked
 
 
-def _tally_quotes(result: LiteratureResult, citations: dict[str, list[StudyRow]]) -> None:
+def _report_overrides(
+    result: LiteratureResult, citations: dict[str, list[StudyRow]], *, spec_dir: Path
+) -> None:
+    """Project the compiler's coverage without merging a correction into the pass's pin."""
+    overrides, errors, _ = load_overlay(spec_dir)
+    if errors or not any(change.table == "literature.csv" for change in overrides):
+        return
+    applied, errors, _ = apply_overrides("literature.csv", result.rows, overrides)
+    if errors:
+        return
+    view = LiteratureResult(
+        rows=[row for row in applied if isinstance(row, LiteratureRow)], cited=result.cited
+    )
+    _tally_quotes(view, citations, override_digests=quote_override_digests(overrides))
+    if (view.quotes_found, view.quotes_checked) != (result.quotes_found, result.quotes_checked):
+        result._override_note = (
+            f"overrides.csv changes manifest quote coverage to "
+            f"{view.quotes_found} found, {view.quotes_checked} checked. The pass reports the original pin"
+        )
+
+
+def _tally_quotes(
+    result: LiteratureResult,
+    citations: dict[str, list[StudyRow]],
+    *,
+    override_digests: dict[str, str | None] | None = None,
+) -> None:
     """Count what a retrieved text actually SETTLED, over the cited rows.
 
     Four numbers, and the split between the last two is the whole reason this is a function rather
@@ -3944,18 +4116,12 @@ def _tally_quotes(result: LiteratureResult, citations: dict[str, list[StudyRow]]
         if row.commercial_use is False:
             noncommercial.append(row.pmid)
         pinned = row.quotes_authored or 0
-        if (
-            pinned == authored_now
-            and row.fulltext_status == "absent"
-            and row.quotes_found is None
-            and row.quote_source is None
-            and row.quote_digest is None
+        if not quote_pin_is_current(
+            row,
+            count=authored_now,
+            digest=quote_digest(citations[row.pmid]),
+            override_digests=override_digests,
         ):
-            # Absence was established but there was no text to search. This explains the
-            # coverage gap without attaching a verdict or a digest to these quotes.
-            unchecked += authored_now
-            continue
-        if pinned != authored_now or row.quote_digest != quote_digest(citations[row.pmid]):
             unexamined += authored_now
             continue
         # The per-row arithmetic is `LiteratureRow.quotes_checked`, shared with the manifest block so
@@ -4547,12 +4713,12 @@ def _quote_gap_detail(result: LiteratureResult) -> str:
         )
     if result.quotes_unexamined and not result._missing_pins():
         parts.append(
-            f"{result.quotes_unexamined} never looked up, because literature.csv pinned their "
+            f"{result.quotes_unexamined} unexamined, because literature.csv pinned their "
             f"citation at another quote count or without a matching locator digest — re-run the pass online to re-derive it"
         )
     elif result.quotes_unexamined:
         parts.append(
-            f"{result.quotes_unexamined} never looked up because there was no matching literature row "
+            f"{result.quotes_unexamined} unexamined because there was no matching literature row "
             f"for the current locators — re-run the pass online"
         )
     return "; ".join(parts)

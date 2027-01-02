@@ -1856,8 +1856,9 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "citation_not_in_pubmed",  # a `pmid` PubMed has no record of
         "citation_not_open_access",  # Europe PMC serves an abstract and marks the paper non-OA
         "literature_row_uncited",  # a literature row nothing in the module cites — kept in the CSV
-        "quote_is_title",  # a quote repeats the title or words from it
-        "quote_counter_stale",  # `quotes_authored` disagrees with the quotes that cite it
+        "quote_is_title",  # a literal quote matches a known title or a whole-word excerpt
+        "quote_title_unknown",  # a literal quote has no usable title to compare
+        "quote_counter_stale",  # missing row, wrong count, stale or absent locator or override digest
         "quoted_article_license_restrictive",  # a quote from an article whose licence forbids sale
         # ── sources and licensing ──
         "source_row_unused",  # a sources.csv row no table in this module uses

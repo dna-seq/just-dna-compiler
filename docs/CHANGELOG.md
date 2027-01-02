@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-02 — RM809: completed quote searches stay pinned even without a verdict (a minor, for 0.17)
+
+The literature pass now remembers which quotes it searched even when the article has no
+retrievable text or a regex times out. An unanswered download is retried. A shorter search
+that replaces a stronger verdict names the affected PMID and explains how to search again.
+With `--no-fulltext`, titles and a count of zero can still be filled.
+
+The compiler names missing pins and withholds hand corrections without their own current
+digest (RM817, RM818). Both tiers compare titles without markup or punctuation. A missing
+title now has its own warning, `quote_title_unknown` (RM810).
+
 ## 2027-01-02 — RM820: suspect joins in body quotes stay unchecked (a minor, for 0.17)
 
 A number split across table cells or followed by a superscript can no longer settle a

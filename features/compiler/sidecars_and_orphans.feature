@@ -394,6 +394,8 @@ Feature: Derived sidecars, their arithmetic, and their orphans
     Then a warning names both numbers
     And the remedy is to re-run the literature pass online
     And that re-run re-fetches a pinned citation whose quote count changed
+    And the same warning names quoted PMIDs with no row or a missing or stale quote_digest
+    And a verdict corrected without its own current digest gets the digest to state in overrides.csv
     # The sidecar can be stale in exactly the way that matters and nothing said so: it is
     # merge-not-clobber, so a pass that ran while `provenance_quote` was empty wrote zero and every
     # later run treated that row as authoritative. Four published modules are in that state — 3,668
@@ -406,7 +408,18 @@ Feature: Derived sidecars, their arithmetic, and their orphans
     Given literature.csv records the article title
     When the module is compiled
     Then one warning names the PMID and counts whole titles and excerpts separately
-    And a regex-only row is unjudged and a missing title is unknown
+    And a regex-only row is unjudged
+
+  # source: compiler/src/just_dna_compiler/compiler/fact_checks.py
+  # anchor: _check_quote_titles
+  @code:quote_title_unknown @actionable @both_modes
+  Scenario: a literal quote has no usable title to compare
+    Given literature.csv carries an indexed PMID without a title
+    And studies.csv quotes that paper
+    When the module is compiled
+    Then a warning names the PMID and says to "run the pass online"
+    And no title match is claimed
+    And a PMID known to be absent from PubMed gets only the existence finding for that absence
 
   # source: compiler/src/just_dna_compiler/compiler/fact_checks.py
   # anchor: _check_fact_rows_contradict

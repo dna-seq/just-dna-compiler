@@ -23,6 +23,7 @@ The table is checked against the closed vocabularies of 0.16.0 (the `v0.16.0` ta
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM811) | `state_direction_disagree` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM811) | `clin_sig_opposite_sign` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM810) | `quote_is_title` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM810) | `quote_title_unknown` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM791) | `period_prevalence_missing_population` |
 
 A reader on 0.16 that validates a manifest or a verification document carrying any of these codes in a warnings summary rejects it.
@@ -42,7 +43,8 @@ For consumers of compiler results, the additional closed member is listed separa
 
 `LiteratureRow.quote_digest` and `LiteratureRow.title` are optional (RM809, RM810). Both travel
 through `literature.parquet` and reverse. Neither enters `content_signature` or `literature_signature`.
-The format tier adds `normalized_quote`, `quote_digest`, `compare_quote_titles` and `TitleComparison`.
+The format tier adds `normalized_quote`, `quote_digest`, `quote_pin_is_current`,
+`quote_override_digests`, `compare_quote_titles` and `TitleComparison`.
 The enricher exposes the counts as `LiteratureResult.title_comparison`.
 
 The enricher adds `EuropePmcClient.supplement_read_seconds` and
@@ -98,16 +100,21 @@ skips a file only if its basename occurs once in the ZIP and matches a successfu
 store download in both name and size. Coverage escapes and shortens all unread names,
 including those from the article XML, to at most 160 characters each. The stored counters and download limits keep their meanings.
 
-**Literature pins (RM809, RM810).** A module whose `literature.csv` predates 0.17 compiles with
-`quote_counter_stale` (digest missing) and `quote_is_title` ("title unknown") until the literature
-pass has run online once. Run with full text enabled to check
-changed locators even at an unchanged count. A successful summary supplies the title even if
-the body request fails. Offline, with `--no-fulltext` or after a failed refresh, treat stale
-verdicts as unexamined.
-Recompilation can change parquet bytes. Both tiers now compare current quotes per row.
-`quote_is_title` reports whole titles and whole-word excerpts separately, including alongside
-passages. Missing titles and regex-only rows stay outside the comparison. The enricher also
-checks DOI-only titles in memory.
+**Literature pins (RM809, RM810).** Run `just-dna-enricher literature SPEC_DIR` online after
+upgrading. A completed search records the current count and digest even for an absent PMID,
+no retrievable text or a regex timeout. A null `quotes_found` still settles nothing.
+An unanswered download or an expired download deadline keeps the old verdict for retry on
+the next plain run. A 404 or local limit can replace a stronger verdict, including a manual
+one. Replacements name the pass as source. Check each reported decrease, restore access,
+install `just-dna-enricher[supplements]` or raise the indicated byte or reading limit before
+`--rederive`. Offline the pin stays unchanged. With `--no-fulltext`, titles and a zero count
+can still be filled. Verdicts requiring a search wait.
+
+Recompilation can change parquet bytes. `quote_is_title` reports whole titles and whole-word
+excerpts. The comparison removes tags, decodes entities and compares letters and digits.
+A missing or empty title raises `quote_title_unknown` for a literal quote. Run the pass online
+to retrieve titles. A PMID PubMed lacks gets only `citation_not_in_pubmed` for that absence.
+Regex-only rows stay unjudged. The enricher compares DOI-only titles in memory.
 
 **Quote edits (RM817).** The digest sorts each citation's study rows by normalised quote and
 verbatim regex, keeping repeated pairs. Redistributing repeats or splitting or joining a pair
@@ -116,6 +123,10 @@ now prompts a fresh search. Swapping rows or respacing a literal leaves the pin 
 **Quote coverage (RM818).** The manifest counts the quotes now in `studies.csv`. A pin with
 the wrong count or a missing or stale digest contributes no checked or found quotes.
 Read `quotes_authored - quotes_checked` for the unsettled total, including unexamined quotes.
+Where the module carries `literature.csv`, `quote_counter_stale` also names any quoted PMID
+without a row. Recheck any `quotes_found` or `quote_source` correction and add a `quote_digest`
+entry for that PMID to `overrides.csv` using the digest in the warning. Until then the correction
+contributes no checked or found quotes. The pass shows differing manifest totals separately.
 
 - **Resolution (RM798).** The producer lists dbSNP. A non-human module with a human dbSNP placement
   now draws `derived_rows_of_another_species`. A cache link alone still leaves the authority unknown.

@@ -30,6 +30,9 @@ from just_dna_format.literature import (
     LITERATURE_FACT_FIELDS,
     LiteratureRow,
     compare_quote_titles,
+    quote_digest,
+    quote_override_digests,
+    quote_pin_is_current,
 )
 from just_dna_format.locus_genes import (
     COLOCALISATION_FACT_FIELDS,
@@ -39,6 +42,7 @@ from just_dna_format.locus_genes import (
 )
 from just_dna_format.overrides import (
     VINDICATING_OVERLAY_TABLES,
+    OverrideRow,
     classify_update_targets,
     classify_vindicated_answers,
 )
@@ -48,7 +52,7 @@ from just_dna_format.spelling import distinct_spellings
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.load import table_citations
-from just_dna_compiler.compiler.manifest import _quote_pin_is_current, _quoted_studies_by_pmid
+from just_dna_compiler.compiler.manifest import _quoted_studies_by_pmid
 from just_dna_compiler.compiler.resolution_step import _resolution_misses
 from just_dna_compiler.compiler.subjects import ModuleSubjects, ResolutionTable, row_positions
 from just_dna_compiler.compiler.table_checks import _examples
@@ -288,6 +292,8 @@ def _cross_check_literature(
     kind_rows: _Tables | None = None,
     *,
     all_citations_read: bool = True,
+    overrides: Sequence[OverrideRow] = (),
+    literature_present: bool = False,
 ) -> list[str]:
     """Two orphan directions, one finding that is not an orphan at all, and one licensing notice.
 
@@ -320,7 +326,7 @@ def _cross_check_literature(
     `all_citations_read` is `False` where a citing table had a row that did not load: that row may be the
     one that cites the paper, so no literature row is called uncited (RM565).
     """
-    if not rows:
+    if not rows and not literature_present:
         return []
     findings: list[str] = []
     kept, dropped = split_cited_literature(rows, studies, kind_rows)
@@ -345,7 +351,7 @@ def _cross_check_literature(
             )
         )
     findings.extend(_check_quoted_article_licenses(kept, studies))
-    findings.extend(_check_quote_counter_is_current(kept, studies, kind_rows))
+    findings.extend(_check_quote_counter_is_current(kept, studies, kind_rows, overrides=overrides))
     findings.extend(_check_quote_titles(kept, studies))
     return findings
 
@@ -476,6 +482,8 @@ def _check_quote_counter_is_current(
     rows: list[LiteratureRow],
     studies: list[StudyRow],
     kind_rows: _Tables | None = None,
+    *,
+    overrides: Sequence[OverrideRow] = (),
 ) -> list[str]:
     """`literature.csv`'s `quotes_authored` against the quotes `studies.csv` actually carries (S56).
 
@@ -509,56 +517,75 @@ def _check_quote_counter_is_current(
     for pmid in table_citations(kind_rows or {}):
         authored.setdefault(pmid, [])
 
+    missing = sorted({key for key, group in authored.items() if group} - {r.pmid for r in rows}, key=int)
+    bindings = quote_override_digests(overrides)
     counts = []
     digests = []
+    corrections = []
     for row in sorted(rows, key=lambda r: int(r.pmid)):
         locators = authored.get(row.pmid, [])
-        if _quote_pin_is_current(row, locators):
+        digest = quote_digest(locators)
+        if quote_pin_is_current(row, count=len(locators), digest=digest, override_digests=bindings):
             continue
         recorded = row.quotes_authored or 0
         if recorded != len(locators):
             counts.append(f"pmid {row.pmid} records {recorded} but {len(locators)} quote(s) cite it")
-        else:
+        if locators and bindings.get(row.pmid, digest) != digest:
+            corrections.append(f"pmid {row.pmid} quote_digest={digest}")
+        elif recorded == len(locators):
             digests.append(row.pmid)
-    if not counts and not digests:
-        return []
-    reason = ""
+    reasons = []
     if counts:
-        reason = (
+        reasons += [
             f"quotes_authored disagrees with studies.csv for {len(counts)} citation(s): {_examples(counts)}"
-        )
+        ]
     if digests:
-        if reason:
-            reason += "; "
-        reason += f"quote_digest missing or stale for {len(digests)} PMID(s): {_examples(digests)}"
+        reasons += [f"quote_digest missing or stale for {len(digests)} PMID(s): {_examples(digests)}"]
+    if missing:
+        reasons += [f"no literature row for {len(missing)} quoted PMID(s): {_examples(missing)}"]
+    if reasons:
+        reasons.append(
+            "re-run the literature pass online to re-check the current quotes (an offline run keeps the pin)"
+        )
+    if corrections:
+        reasons += [
+            f"overrides.csv has {len(corrections)} unbound verdict(s). Recheck each correction "
+            f"and state its current digest in overrides.csv: {_examples(corrections)}"
+        ]
+    if not reasons:
+        return []
     return [
         CodedWarning(
             "quote_counter_stale",
-            f"literature.csv's {reason} — treat these verdicts as unexamined and "
-            "re-run the literature pass online to re-check "
-            "the current quotes (an offline run keeps the pin)",
+            "literature.csv: " + "; ".join(reasons) + " — treat these verdicts as unexamined",
         )
     ]
 
 
 def _check_quote_titles(rows: list[LiteratureRow], studies: list[StudyRow]) -> list[str]:
-    """Report once per module, including coverage gaps even without a match (RM810)."""
+    """One warning per remedy, including coverage gaps even without a match (RM810)."""
     counts = compare_quote_titles(studies, rows)
-    if not counts.subjects:
-        return []
-    parts = [f"{len(counts.subjects)} PMID(s) affected: {_examples(sorted(counts.subjects, key=int))}"]
-    if counts.whole or counts.partial:
+    findings: list[str] = []
+    unjudged = f" {counts.regex_only} regex-only row(s) unjudged" if counts.regex_only else ""
+    if matches := counts.matched_subjects:
+        parts = [f"{len(matches)} PMID(s) affected: {_examples(sorted(matches, key=int))}"]
         parts.append(
             f"{counts.whole} of {counts.compared} compared study rows quote the article title, "
             f"{counts.partial} quote words from it. A match alone proves nothing about the claim."
         )
         if counts.whole:
             parts.append("Quote the passage the claim rests on.")
-    if counts.unknown:
-        parts.append(f"title unknown for {counts.unknown} row(s)")
-    if counts.regex_only:
-        parts.append(f"{counts.regex_only} regex-only row(s) unjudged")
-    return [CodedWarning("quote_is_title", " ".join(parts))]
+        findings.append(CodedWarning("quote_is_title", " ".join(parts) + unjudged))
+    if unknown := counts.unknown_subjects:
+        findings.append(
+            CodedWarning(
+                "quote_title_unknown",
+                f"title unknown for {counts.unknown} row(s) citing {len(unknown)} PMID(s): "
+                f"{_examples(sorted(unknown, key=int))} — run the pass online to retrieve the title."
+                + ("" if matches else unjudged),
+            )
+        )
+    return findings
 
 
 def _check_quoted_article_licenses(rows: list[LiteratureRow], studies: list[StudyRow]) -> list[str]:

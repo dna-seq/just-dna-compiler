@@ -23,6 +23,7 @@ from typing import Any
 import httpx
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
+from just_dna_compiler.compiler import manifest as compiler_manifest
 from just_dna_enricher import literature
 from just_dna_enricher.cli import app, pass_commands
 from just_dna_enricher.eutils import EutilsClient, EutilsSettings
@@ -45,7 +46,7 @@ from just_dna_enricher.literature import (
 from just_dna_enricher.net import PacingGate
 from just_dna_format import verification as verification_module
 from just_dna_format.layout import VERIFICATION_JSON
-from just_dna_format.literature import quote_digest
+from just_dna_format.literature import LiteratureRow, compare_quote_titles, quote_digest
 from just_dna_format.spec import StudyRow
 from just_dna_format.verification import read_verification
 from typer.testing import CliRunner
@@ -246,11 +247,10 @@ def test_partial_summary_keeps_only_answered_or_pinned_pmids(
     assert f"PubMed left 1 PMID(s) unanswered: {_REAL}" in caplog.text
     if pin == "stale":
         assert (
-            "not looked up, because literature.csv pins their citation at another quote count"
-            in result.coverage
+            "unexamined, because literature.csv pins their citation at another quote count" in result.coverage
         )
         assert (
-            "never looked up, because literature.csv pinned their citation at another quote count"
+            "unexamined, because literature.csv pinned their citation at another quote count"
             in _records(spec)["provenance_quote"].detail
         )
     if pin == "fresh":
@@ -272,7 +272,7 @@ def test_partial_summary_keeps_only_answered_or_pinned_pmids(
         assert run.exit_code == 0, run.output
         if pin == "stale":
             assert (
-                "authored quote(s) were never looked up: literature.csv pins their citation at another quote count"
+                "authored quote(s) remain unexamined: literature.csv pins their citation at another quote count"
                 in run.output
             )
         else:
@@ -410,7 +410,7 @@ def test_a_paywalled_article_is_never_checked_rather_than_failed(tmp_path: Path)
     assert result.abstract_checked == []  # this one has no abstract either
     assert result.rows[0].quote_source is None
     assert "1 with nothing retrievable" in result.coverage
-    assert result.rows[0].quote_digest is None
+    assert result.rows[0].quote_digest == _pin_digest(_PAYWALLED, "anything at all")
 
 
 def test_coverage_is_stated_as_a_fraction(tmp_path: Path) -> None:
@@ -422,7 +422,7 @@ def test_coverage_is_stated_as_a_fraction(tmp_path: Path) -> None:
     result = _run(spec)
     assert result.coverage == (
         "checked 1 of 2 authored quote(s) against retrieved text; 1 with nothing retrievable "
-        "(or only an abstract, where a miss is not a verdict)"
+        "(or only an abstract, where a miss is not a verdict, or a search left the count undecided)"
     )
 
 
@@ -1754,7 +1754,13 @@ def test_no_fulltext_defers_quote_refresh(
     )
     run = CliRunner().invoke(app, ["literature", str(spec), "--no-fulltext"])
     assert run.exit_code == 0, run.output
-    assert path.read_bytes() == before
+    if legacy:
+        with path.open() as stream:
+            [row] = csv.DictReader(stream)
+        assert row.get("title") == _title_of(_REAL)
+        assert not row["quote_digest"] and row["quotes_found"] == "1"
+    else:
+        assert path.read_bytes() == before
     assert "quotes: 0/1 found, 1 not checked" in run.output
     assert "without a matching locator digest" in run.output
     requests: list[str] = []
@@ -1808,6 +1814,14 @@ def test_quote_refresh_keeps_summary_when_no_text_answers(tmp_path: Path, status
         crossref=_crossref(),
     )
     assert result.titles_as_quotes == [_REAL]
+    if status == 404:
+        [pin] = result.rows
+        assert pin.quote_digest == _pin_digest(_REAL, quote)
+        assert pin.fulltext_status == "absent" and pin.quotes_found is None
+        assert not result.quotes_unexamined
+        requests: list[str] = []
+        assert _counted_pass(spec, requests).rows == result.rows and not requests
+        return
     assert result.quotes_unexamined == result.quotes_authored == 1
     assert result.quotes_found == result.quotes_checked == 0
     with path.open(newline="") as stream:
@@ -1836,7 +1850,10 @@ def test_quote_pin_unexamined(tmp_path: Path, offline: bool) -> None:
     )
     assert result.quotes_unexamined == result.quotes_unchecked == result.quotes_authored == 1
     assert result.quotes_checked == result.quotes_found == 0
-    assert result.rows == pin.rows
+    [previous] = pin.rows
+    assert result.rows == ([previous] if offline else [previous.model_copy(update={"quote_digest": None})])
+    if not offline:
+        assert "unanswered search for" in result.coverage
     compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
     assert compiled.success, compiled.errors
     assert compiled.warnings_summary["quote_counter_stale"] == 1
@@ -1896,7 +1913,10 @@ def test_quote_coverage_includes_unpinned_pmids_but_only_quoted_studies(tmp_path
     offline = enrich_literature(spec, offline=True, write=False)
     compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
     assert compiled.success, compiled.errors
-    assert "quote_counter_stale" not in compiled.warnings_summary
+    assert compiled.warnings_summary["quote_counter_stale"] == 1
+    assert any("no literature row" in w and _PAYWALLED in w for w in compiled.warnings)
+    assert compiled.warnings_summary["quote_is_title"] == 1  # The quoted words occur in the first title.
+    assert compiled.warnings_summary["quote_title_unknown"] == 1
     block = compiled.manifest.literature
     assert block.quotes_authored == offline.quotes_authored == len(pmids)
     assert block.quotes_checked == offline.quotes_checked == pin.quotes_checked
@@ -2076,7 +2096,11 @@ def test_a_pinned_row_whose_quote_is_a_real_passage_is_not_reported(tmp_path: Pa
 
 
 @pytest.mark.parametrize("answer", ["Y", "N", None])
-def test_fulltext_miss_coverage_matches_the_manifest(tmp_path: Path, answer: str | None) -> None:
+def test_fulltext_miss_coverage_matches_the_manifest(
+    tmp_path: Path, answer: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Leave supplements unsearched by a local limit. An unanswered download now defers the pin.
+    monkeypatch.setattr(literature, "_SUPPLEMENTS_AVAILABLE", False)
     # Vary only the supplement answer on the recorded search result and JATS body.
     search = _supplement_search(answer)
     body = extract_text(_FULLTEXT_XML)
@@ -2302,14 +2326,17 @@ def test_title_rows_offline_report(tmp_path: Path) -> None:
     assert run.exit_code == 0
     assert "1 of 1 compared study rows quote the article title" in run.output
     assert "title unknown" in run.output and _PAYWALLED in run.output
+    assert "run the pass online" in run.output
     reference = _ASSETS.parent / "reference_examples" / "rs334_dosage"
     (spec / "resolution.csv").write_bytes((reference / "resolution.csv").read_bytes())
     compiled = compile_module(spec, tmp_path / "out", strict=True)
     assert compiled.success, compiled.errors
     assert compiled.warnings_summary["quote_is_title"] == 1
     [line] = [w for w in compiled.warnings if "quote the article title" in w]
-    assert "1 of 1" in line and "title unknown" in line
-    assert {_REAL, _PAYWALLED} <= {token.strip(";,") for token in line.split()}
+    assert "1 of 1" in line and _REAL in line and _PAYWALLED not in line
+    assert compiled.warnings_summary["quote_title_unknown"] == 1
+    [unknown] = [w for w in compiled.warnings if "title unknown" in w]
+    assert _PAYWALLED in unknown and _REAL not in unknown and "run the pass online" in unknown
 
 
 @pytest.mark.parametrize("bioc", [False, True])
@@ -2344,3 +2371,187 @@ def test_rm801_regex_limit(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="regex_timeout must be positive and at most 86,400"):
         regex_matches("abc", "abc", timeout=86401)
     assert regex_matches("abc", "abc", timeout=86400) is True
+
+
+def test_quote_pin_shared_rule() -> None:
+    assert literature.quote_pin_is_current is compiler_manifest.quote_pin_is_current
+
+
+@pytest.mark.parametrize("case", ["A", "B", "C", "D2", "M"])
+def test_completed_quote_search(tmp_path: Path, case: str) -> None:
+    pmid = {"C": _ABSENT, "D2": _REAL, "M": _REAL}.get(case, _PAYWALLED)
+    prefix = f"rsid,pmid,provenance_quote,provenance_regex\nrs334,{pmid},"
+    spec = _spec(tmp_path / "spec", prefix + ("variant interpretations,\n" if case == "M" else ",\n"))
+    if case in {"B", "M"}:
+        _run(spec)
+    quote, regex = ("", "(a|aa)+(b|bb)+(.*)*$Q") if case == "D2" else ("edited words", "")
+    (spec / "studies.csv").write_text(prefix + f"{quote},{regex}\n")
+    search = _supplement_search(None)
+    if case == "M":
+        next(r for r in search["resultList"]["result"] if r["pmid"] == pmid).pop("abstractText")
+    result = enrich_literature(
+        spec,
+        eutils=_eutils(),
+        europepmc=_epmc(None, 404, search) if case == "M" else _epmc(),
+        bioc=_bioc(),
+        crossref=_crossref(),
+        regex_timeout=0.2,
+    )
+    [pin] = result.rows
+    expected = quote_digest(
+        [StudyRow(rsid="rs334", pmid=pmid, provenance_quote=quote or None, provenance_regex=regex or None)]
+    )
+    assert pin.quote_digest == expected and pin.quotes_authored == result.quotes_authored
+    assert pin.quotes_found is None and not result.quotes_unexamined
+    assert "not looked up" not in result.coverage
+    assert not result.title_comparison.unknown
+    compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert compiled.success, compiled.errors
+    assert (
+        not {"quote_counter_stale", "quote_is_title", "quote_title_unknown"}
+        & compiled.warnings_summary.keys()
+    )
+    assert ("citation_not_in_pubmed" in compiled.warnings_summary) == (case == "C")
+    assert compiled.manifest.literature.quotes_checked == result.quotes_checked == 0
+    requests: list[str] = []
+    path = spec / "literature.csv"
+    before = path.stat()
+    assert _counted_pass(spec, requests).rows == result.rows and not requests
+    assert path.stat().st_mtime_ns == before.st_mtime_ns
+
+
+def test_removed_quotes_need_no_body(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid\nrs334,{_REAL}\n")
+    _legacy_quote_pin(spec)
+    result = _run(spec, check_fulltext=False)
+    [pin] = result.rows
+    assert pin.quotes_authored == 0 and pin.quote_digest == quote_digest([])
+    assert pin.quotes_found is None and pin.title == _title_of(_REAL)
+    requests: list[str] = []
+    assert _counted_pass(spec, requests).rows == result.rows and not requests
+
+
+@pytest.mark.parametrize("source", ["manual", "pubmed"])
+def test_weaker_refresh_names_the_drop(tmp_path: Path, source: str) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},words outside the abstract\n")
+    (spec / "literature.csv").write_text(
+        f"pmid,quotes_authored,quotes_found,quote_source,source\n{_REAL},1,1,fulltext,{source}\n"
+    )
+    result = enrich_literature(
+        spec, eutils=_eutils(), europepmc=_epmc(None, 404), bioc=_bioc(), check_doi=False
+    )
+    [pin] = result.rows
+    assert (pin.source, pin.quote_source, pin.quotes_found) == ("pubmed", "abstract", 0)
+    assert "quotes_found fell" in result.coverage and _REAL in result.coverage
+    assert "restore access" in result.coverage and "--rederive" in result.coverage
+
+
+@pytest.mark.parametrize(
+    "markup", ["<i>{}</i>", "&lt;i&gt;{}&lt;/i&gt;", "{}?", "[{}]", "{} .", "{}&nbsp;!", "<i></i>&nbsp;?"]
+)
+def test_registry_title_markup(markup: str) -> None:
+    doi = "10.1093/nar/gkx1153"
+    title = _CROSSREF[doi]["message"]["title"][0].rstrip(".")
+    stored = markup.format(title)
+    for pmid in ("NONE", _REAL):
+        study = StudyRow(rsid="rs334", pmid=pmid, doi=doi, provenance_quote=title)
+        counts = compare_quote_titles(
+            [study], [LiteratureRow(pmid=_REAL, title=stored)], doi_titles={doi: stored}
+        )
+        assert (counts.whole, counts.partial, counts.unknown) == ((1, 0, 0) if title in stored else (0, 0, 1))
+
+
+@pytest.mark.parametrize("binding", ["missing", "old", "current"])
+def test_overlay_quote_report(tmp_path: Path, binding: str) -> None:
+    header = f"rsid,pmid,provenance_quote\nrs334,{_REAL},"
+    spec = _spec(tmp_path / "spec", header + "first words\n")
+    [old] = _run(spec).rows
+    quote = "variant interpretations"
+    digest = _pin_digest(_REAL, quote)
+    correction = f"literature.csv,{_REAL},quotes_found,update,0,hand checked\n"
+    if binding != "missing":
+        correction += f"literature.csv,{_REAL},quote_digest,update,{digest if binding == 'current' else old.quote_digest},bound\n"
+    (spec / "overrides.csv").write_text("table,subject,field,operation,value,reason\n" + correction)
+    (spec / "studies.csv").write_text(header + quote + "\n")
+    result = _run(spec, search=_supplement_search("N"))
+    assert result.rows[0].quotes_found == 1 and result.rows[0].quote_digest == digest
+    compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert compiled.success, compiled.errors
+    block = compiled.manifest.literature
+    assert block.quotes_found == 0
+    assert ("quote_counter_stale" in compiled.warnings_summary) == (binding != "current")
+    run = CliRunner().invoke(app, ["literature", str(spec), "--offline"])
+    assert run.exit_code == 0 and "overrides.csv changes manifest quote coverage" in run.output
+    for report in (result, enrich_literature(spec, offline=True)):
+        assert "overrides.csv changes manifest quote coverage" in report.coverage
+        assert f"{block.quotes_found} found, {block.quotes_checked} checked" in report.coverage
+
+
+@pytest.mark.parametrize("quote", ["variant interpretations", ""])
+def test_same_quote_lap_is_read_only(tmp_path: Path, quote: str) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},{quote}\n")
+    _run(spec)
+
+    def stamps() -> dict[Path, int]:
+        return {p: p.stat().st_mtime_ns for p in spec.rglob("*") if p.is_file()}
+
+    before = stamps()
+    requests: list[str] = []
+    _counted_pass(spec, requests)
+    assert not requests and stamps() == before
+
+
+def test_unknown_title_only(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec", f"rsid,pmid,provenance_quote\nrs334,{_REAL},variant interpretations\n")
+    _legacy_quote_pin(spec)
+    for result in (
+        validate_spec(spec, resolve_with_ensembl=False),
+        compile_module(spec, tmp_path / "out", resolve_with_ensembl=False),
+    ):
+        assert "quote_is_title" not in result.warnings_summary
+        assert result.warnings_summary["quote_title_unknown"] == 1
+        assert any("title unknown" in w and "run the pass online" in w for w in result.warnings)
+
+
+@pytest.mark.parametrize("status", [404, 503])
+def test_rederive_body_answer(tmp_path: Path, status: int) -> None:
+    quote = "variant interpretations"
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},{quote}\n")
+    [old] = _run(spec).rows
+    assert old.quotes_found
+    result = enrich_literature(
+        spec,
+        eutils=_eutils(),
+        europepmc=_epmc(None, status),
+        bioc=_bioc(status=status),
+        check_doi=False,
+        rederive=True,
+    )
+    [pin] = result.rows
+    if status == 404:
+        assert pin.fulltext_status == "absent" and pin.quote_digest == old.quote_digest
+        assert pin.quote_source == "abstract"
+    else:
+        assert pin == old.model_copy(update={"quote_digest": None})
+        assert result.quotes_unexamined == result.quotes_authored
+    requests: list[str] = []
+    _counted_pass(spec, requests)
+    assert bool(requests) == (status == 503)
+
+
+def test_no_fulltext_backfills_title_on_current_pin(tmp_path: Path) -> None:
+    quote = "variant interpretations"
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},{quote}\n")
+    [before] = _run(spec).rows
+    path = spec / "literature.csv"
+    with path.open(newline="") as stream:
+        [row] = csv.DictReader(stream)
+    row["title"] = ""
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=row)
+        writer.writeheader()
+        writer.writerow(row)
+    result = _run(spec, check_fulltext=False)
+    assert result.rows == [before] and not result.fulltext_checked
+    requests: list[str] = []
+    assert _counted_pass(spec, requests).rows == [before] and not requests

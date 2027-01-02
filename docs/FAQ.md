@@ -240,9 +240,11 @@ Only if it ran. A check that could not run reports *why* (`clin_sig_not_checked`
 says both "compared everything" and "never compared". → [ENRICHER.md](ENRICHER.md).
 
 **The manifest says `quotes_found: 0, quotes_unchecked: 0` — were the quotes checked and missed?**
-Not if the text searched was only the abstract: an abstract miss settles nothing, and
-`quotes_unchecked` counts only citations with no text at all. From the 0.8 line, read `quotes_found`
-against `quotes_checked`. On a 0.7.x manifest, which has no `quotes_checked`, a row in
+Those zeros alone cannot tell you. An abstract miss settles nothing. Since 0.17 a missing
+row, an older pin without a digest or a stale verdict can give the same zeros.
+`quotes_unchecked` counts stored citations with a null found count. From 0.8 onward,
+`quotes_checked - quotes_found` counts established misses and `quotes_authored - quotes_checked`
+counts unsettled quotes. On a 0.7.x manifest, which has no `quotes_checked`, a row in
 `literature.csv` with `quote_source` = `abstract` beside `quotes_found` = 0 is unsettled; holding only
 the manifest, `abstract_only_count > 0` beside `quotes_found < quotes_authored` is the case to treat as
 unchecked. → RM256 / RM264 / S109.
