@@ -54,6 +54,22 @@ note goes out when the last item is merged into `0.17`, after 0.16.0 is public. 
 attempt, stop at the third article with no answer; scripts in `/data/just-dna-repro/s290/rm822/` (move `out/attempts.jsonl` and `out/articles.jsonl` aside first).
 If that fails it stays open for 0.19 and the cut does not wait. Kit v0.8.56 is held for the daily batch, due 2027-01-02 20:06 CET.
 
+**Update 2027-01-02, about 07:00 UTC: REVIEW ROUND 1 OF 0.17 IS DONE AND PLACED, ITS FIXES ARE BUILDING.** Three Opus reviewers over `build/017-reader`
+at `2880bf21` (reports, git-ignored, in the main clone: `data/interim/review-017-reader-r1.md`, `-quotes-r1.md`, `-checks-r1.md`; probes in `data/interim/review-017/{a,b,c}/`)
+found 26 classes. The pm placed all of them in `docs/ROADMAP_0_17.md`, "The review round of 0.17" (main `9e069147`): every class is fixed in 0.17 under the item it
+completes, except the bare PermissionError on input files (RM823, 0.19). **Three builds:**
+(1) the reader classes with RM820's replaced rule: **done**, `4f75d75c` on `build/017-reader`, pushed; literature tests 500 passed; no acceptance run yet. I added to Codex's
+work: table parts, printer settings, `xl/metadata.xml` and themes are no workbook gap (8 of 15 real workbooks carry one), and a checkbox state is no filled PDF field.
+(2) the checks and schema classes: building in `.worktrees/017-checks` (branch `build/017-checks`, made from `build/017-reader` at `9f9ebb17`); item file
+`scratchpad/item-r1-checks.md`, Codex's report will be `scratchpad/codex-r1-checks/codex-build.txt`. When done: read the diff, commit by path, merge into `build/017-reader`.
+(3) the quote pin classes (quotes 1 to 9, reader 3): building in `.worktrees/017-reader` on top of (1); report in `scratchpad/codex-r1-quotes/codex-build.txt`.
+It adds the warning code `quote_title_unknown` (SCHEMAS count becomes 126 warning codes; § 1's old-reader table; a feature scenario).
+**Then:** one acceptance of `build/017-reader` with both merged (`--known-red` the `test_first_seen` node, as before), push, and **round 2, the last**: ONE reviewer on the
+merged fixes only, with the pm's tables as the known list, asked first what the fixes to RM809 and RM820 break beside the named cases; its classes go to the pm.
+Only a wrong answer or something worse than 0.16 then holds the cut. A Codex leftover sits in the reader worktree's `.venv/reader-baseline.*` (an old copy of the source, harmless).
+The sysadmin of october-mx asked about `/cache/just-dna-repro/lanes-1225`: answered that its `clinvar` folder (6.3 GB) may be deleted and the rest stays.
+Kit pin: v0.8.57.
+
 **What is left, in order:**
 1. **`DERIVATION_RECORDS["0.16.0"]`** in `enricher/src/just_dna_enricher/derivation_records.py`, with `_RELEASES` gaining `(16, 0)` (grep `_UNCUT` and the first-seen list too). An Opus agent was classifying all 45 "for 0.16" items against v0.15.3's code (correction, fill, new rows, words, the compiler's, fixed-inside-the-branch); **if its report is not in this session, run it again** (brief: the house categories in the comments above each earlier entry; check the code, never an entry's title). The likely corrections are `resolution.csv` for RM747 (its insertion half), RM783, RM808, RM745 and perhaps RM744; the literature items are fills unless 0.15.3 recorded a settled miss (RM789 is "in 0.15.3 too", so look there first). The lead decides and writes the comment in the house style.
 2. **`cut-release.py close 0.16.0 --shipped`** RM648, RM660, RM670, RM731, RM732, RM741 to RM748, RM750, RM752, RM755, RM757, RM761 to RM764, RM767, RM768, RM770, RM773 to RM784, RM786 to RM790, RM808. **Stay open:** RM653 (part 1 parked; its Residuals line still says "to file" for things done: reword), RM751 (the copy-number half parked with RM65), RM771 (the rest parked), RM674 and RM785 (0.17). Every closed entry has its Residuals line (checked 2027-01-01). Then CLAUDE.md's doc map for ROADMAP_0_16 to history and ROADMAP_0_17.
