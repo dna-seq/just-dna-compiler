@@ -15,6 +15,7 @@
 #
 #   accept: 013-rm541 ended, exit 0 (green): sh .claude/codex-build.sh accept-wait 013-rm541 0
 #   codex build: 013-rm541 ended, exit 0: /path/to/OUT/codex-build.txt
+#   codex build: 013-rm541 ended, exit 0, NO FILE CHANGED (an empty build): /path/to/OUT/codex-build.txt
 #
 # What was said is kept in the clone's git directory (watch-builds.said), one key a line: the log's path and
 # the run it holds. An acceptance log names its run on its first line (`accept start <UTC> pid <N>`, written by
@@ -75,7 +76,12 @@ poll() {
             key="$log $(stat -c %Y "$log")"
             if ! grep -qxF "$key" "$said"; then
                 printf '%s\n' "$key" >> "$said"
-                [ -n "$first" ] || printf 'codex build: %s ended, exit %s: %s/codex-build.txt\n' "$name" "$code" "$out"
+                # Codex commits nothing, so a build that wrote anything leaves the worktree dirty. A clean one
+                # built nothing (it stopped at the brief's scope rule, 2027-01-01, and read as a finished build).
+                empty=""
+                [ -n "$(git -C "$wt" status --porcelain 2> /dev/null)" ] || empty=", NO FILE CHANGED (an empty build)"
+                [ -n "$first" ] || printf 'codex build: %s ended, exit %s%s: %s/codex-build.txt\n' \
+                    "$name" "$code" "$empty" "$out"
             fi
         fi
     done
