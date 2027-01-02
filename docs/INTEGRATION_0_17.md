@@ -106,24 +106,29 @@ Read `quotes_authored - quotes_checked` for the unsettled total, including unexa
   now draws `derived_rows_of_another_species`. A cache link alone still leaves the authority unknown.
   The licence writer and orphan check still use the committed rows.
 - **Score overrides (RM799).** Pass an iterable or an array with `tolist()` as `authored_ident` to
-  `catalog_scores.override_rows`. The returned term carries a list. Strings and bytes are refused.
-- **Section facts (RM791, RM794).** Both modes warn once for `period_prevalence` rows with empty
+  `catalog_scores.override_rows`. The returned term carries a list. Each member must name an
+  identity column. Strings in place of lists, binary buffers and unreadable members raise `ValueError`.
+- **Section facts (RM791, RM794).** Both modes warn once for `period_prevalence` figures with empty
   `population`. Name the period there. A duplicate figure with two different intervals still fails
-  with `duplicate_row_key`, now naming the intervals to choose between.
-- **Unreadable readme (RM793).** Validation and compilation return `readme_unreadable` before
-  the compiler creates the output directory. Callers can use the same result channel as for an unreadable logo.
+  with `duplicate_row_key`, now naming the intervals across the whole group in either order.
+- **Unreadable files (RM793).** Validation and compilation return `readme_unreadable` before
+  creating output for an unreadable readme, `verification.json` or explicit log. The message names
+  the file. Both Python entry points accept `log_files`. The commands still discover logs.
 - **Scaffolding (RM795).** With no annotation table planned, requesting `heritability.csv`,
   `condition_facts.csv` or `sv_extents.csv` also plans the missing files of the variants and studies pair.
+  An existing lead or one supplied by another companion suffices. Plans still lacking a lead warn.
 - **Manifest statistics (RM796).** A missing preflight statistic stops manifest creation. Computed zeros
   and empty lists still publish as before.
 - **Panel companions (RM797).** The `duplicate_row_key` summary shows repeated keys alone in its examples.
 - **Strict coordinate refusals (RM816).** A blank ALT can point to the sibling whose ALT was judged a
   different event. With no verdict, the refusal suggests `enrich --rederive` if the reference can judge
-  the spelling, then correcting a persistent disagreement. Verdicts and best-effort warnings are unchanged.
+  the spelling, then correcting a persistent disagreement. A bare verdict can be refreshed for
+  a stated ALT. A different event recorded for a list containing it calls for a correction.
+  Verdicts and best-effort warnings are unchanged.
 
 **A row whose own cells disagree about the sign is warned about (RM811).** `validate` and `compile` warn, in both modes and
 never as an error, when one row states opposite signs: `state` against `direction` (`state_direction_disagree`), or `clin_sig`
-against `state`, `direction` or an affirmative `pathogenic` or `benign` flag (`clin_sig_opposite_sign`). Only cells stated on
+against `state`, `direction` or an affirmative `pathogenic` or `benign` flag (`clin_sig_opposite_sign`). Examples give CSV line numbers, including the header. Only cells stated on
 both sides are compared; `neutral`, `unknown`, `contested` and an empty cell take no part. The second can be true, a variant
 pathogenic for one trait and protective against another, and its message says so. Nothing is filled or changed: a module that
 compiled before compiles to the same bytes and digests, with the warning added to its summary.
@@ -150,6 +155,11 @@ were until recompiled. Coverage alone changes only the manifest. The two new col
 Only a module authoring `-0.0` there is affected. Expect a different `content_signature` on recompilation
 and a different `artifact.digest` where the sign reached parquet. Compare against the new signature
 when checking for duplicate content. Neither identity moved on the reference examples.
+
+**Signed zero in derived rows (RM792).** Recompiling a table holding `-0.0` can change its
+derived sidecar signature and `artifact.digest`. This affects frequencies, gene metrics,
+GWAS effects, expression effects, locus-to-gene scores, colocalisations and LD pairs.
+Refresh cached signatures on recompilation. This correction leaves `content_signature` alone.
 
 ## 2. Per-consumer check / change lists
 

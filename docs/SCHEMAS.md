@@ -293,10 +293,11 @@ leaves the digest and `content_signature` unchanged on recompilation.
   `clin_sig`, `stat_significance`, `evidence_level`, finite-`effect_size`) declared `check_fields=False`
   so each runs only for a field the subclass actually declares — per-field rules cannot drift model to
   model. (`ResolutionRow` is the deliberate exception — it is a fact, not an annotation; see below.)
-- **Signed zero (0.17, RM792).** An authored float that admits zero stores `-0.0` as `0.0` on load,
+- **Signed zero (0.17, RM792).** An authored or derived float that admits zero stores `-0.0` as `0.0` on load,
   before hashing or writing parquet. For example, reversing a variant with a negative zero `weight`
   writes `0`, which now recompiles to the same `content_signature` and `artifact.digest`.
-  Strictly positive fields still reject both signs.
+  A derived row likewise keeps its sidecar signature through reverse. Strictly positive fields
+  still reject both signs.
 - **Vocabulary idiom (Principle 6).** A constrained vocabulary is a `frozenset[str]` + a validator,
   never `Enum`/`Literal` — additive and inspectable. Live sets in `vocab.py`: `VALID_DIRECTIONS`,
   `VALID_SIGNIFICANCE`, `VALID_CLIN_SIG`, `VALID_EVIDENCE_LEVELS`, `VALID_RESOLUTION_STATUS`,
@@ -2893,7 +2894,9 @@ When reading the artifact, pass the model's `model_terms.parquet` rows through `
 (0.16, RM746). It keeps the resolved positions and drops a `ref` that resolution filled alone, since
 only an authored pair supplies the event's alleles. A row without `authored_ident` raises `ValueError`.
 Since 0.17 (RM799), the reader can supply `authored_ident` as an iterable or an array with `tolist()`.
-The returned term keeps the identifiers as a list. A string or bytes raises the same error as a missing cell.
+The returned term keeps the identifiers as a list. Each member must be text naming one of
+`IDENTITY_FIELDS`. A string in place of the list, a binary buffer, a nested list or an unknown
+name raises the same error as a missing cell. An empty list still means no identity cells were authored.
 For the base, select `CatalogScoreTermRow`'s `model_fields` and validate each row.
 
 ```python

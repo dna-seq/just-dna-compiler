@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.normalize import normalize_utc_timestamp
-from just_dna_format.vocab import VALID_LD_PAIR_STATUS, check_vocab, validate_finite
+from just_dna_format.vocab import VALID_LD_PAIR_STATUS, canonical_double, check_vocab
 
 #: The member a row carries when the reference gave a number.
 LD_RESOLVED = "resolved"
@@ -154,8 +154,7 @@ class LdPairRow(BaseModel):
     @field_validator("r2", "d_prime")
     @classmethod
     def _check_finite(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
-        validate_finite(v, info.field_name or "r2")
-        return v
+        return canonical_double(v, info.field_name or "r2")
 
     @field_validator("fetched_at", mode="before")
     @classmethod

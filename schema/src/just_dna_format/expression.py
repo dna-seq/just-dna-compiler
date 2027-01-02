@@ -67,8 +67,8 @@ from just_dna_format.spelling import ChromCell
 from just_dna_format.vocab import (
     VALID_EFFECT_DIRECTIONS,
     VALID_RESOLUTION_STATUS,
+    canonical_double,
     check_vocab,
-    validate_finite,
 )
 
 # Fact columns feeding `integrity.expression_effect_signature` — everything but the provenance
@@ -362,7 +362,7 @@ class ExpressionEffectRow(BaseModel):
     def _check_finite(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
         # `info.field_name` rather than a hardcoded name, the idiom RM96 arrived at: registered for
         # one field today, this still reports the right column the day it covers two.
-        return validate_finite(v, info.field_name or "effect_size")
+        return canonical_double(v, info.field_name or "effect_size")
 
     @field_validator("fetched_at", mode="before")
     @classmethod

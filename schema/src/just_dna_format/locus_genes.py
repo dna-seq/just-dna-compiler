@@ -38,7 +38,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 
 from just_dna_format.base import Companion, PairedFields, since, vocabulary
 from just_dna_format.normalize import normalize_utc_timestamp
-from just_dna_format.vocab import RECOMMENDED_QTL_STUDY_TYPES, validate_finite
+from just_dna_format.vocab import RECOMMENDED_QTL_STUDY_TYPES, canonical_double
 
 # Fact columns feeding `integrity.locus_to_gene_signature`: everything but the provenance columns
 # (`source`/`fetched_at`), so a hand-curated and a pass-filled table stating the same scores hash equal.
@@ -194,7 +194,7 @@ class LocusToGeneRow(BaseModel):
     @field_validator("l2g_score")
     @classmethod
     def _check_finite(cls, v: float | None) -> float | None:
-        return validate_finite(v, "l2g_score")
+        return canonical_double(v, "l2g_score")
 
     @field_validator("fetched_at", mode="before")
     @classmethod
@@ -348,7 +348,7 @@ class ColocalisationRow(PairedFields):
     @field_validator("h4", "clpp")
     @classmethod
     def _check_finite(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
-        return validate_finite(v, info.field_name or "h4")
+        return canonical_double(v, info.field_name or "h4")
 
     @field_validator("fetched_at", mode="before")
     @classmethod

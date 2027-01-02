@@ -482,3 +482,32 @@ def test_rm794_interval_advice_belongs_to_the_repeated_age(tmp_path: Path) -> No
         assert "Choose one interval" in interval and "Unit does not split" not in interval
         assert age["interval"] in interval and other["interval"] in interval
         assert "Unit does not split a group" in unit and "Choose one interval" not in unit
+
+
+def test_only_period_figures_need_population(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec")
+    unknown = {"category": "lipids", "kind": "period_prevalence", "status": "unknown"}
+    figures = [dict(_RANGE, kind=unknown["kind"]), dict(_RATE, kind=unknown["kind"], value="0")]
+    _write(spec / _C, [unknown, *figures])
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert not result.errors
+        assert any(f"{len(figures)} period_prevalence row(s)" in w for w in result.warnings)
+    _write(spec / _C, [unknown])
+    assert "period_prevalence_missing_population" not in validate_spec(spec).warnings_summary
+
+
+def test_interval_advice_uses_the_whole_duplicate_group(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec")
+    age = dict(_RATE, kind="age_at_first_record", statistic="median", value="61", unit="years")
+    middle = dict(age, value_low="53", value_high="71", interval="middle_half")
+    confidence = dict(age, value_low="60", value_high="62", interval="confidence_95")
+    advice = set()
+    for rows in ([age, middle, confidence], [middle, age, confidence]):
+        _write(spec / _C, rows)
+        errors = validate_spec(spec).errors
+        assert len(errors) == len(rows) - 1
+        for error in errors:
+            assert "Choose one interval" in error and "Unit does not split" not in error
+            assert middle["interval"] in error and confidence["interval"] in error
+            advice.add(error.split("Choose one interval")[1])
+    assert len(advice) == 1

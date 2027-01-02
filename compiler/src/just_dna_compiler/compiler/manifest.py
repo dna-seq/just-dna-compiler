@@ -440,6 +440,7 @@ def ancillary_errors(
     provenance_file: Path | None = None,
     logo_file: Path | None = None,
     readme_file: Path | None = None,
+    log_files: list[Path] | None = None,
     warnings_out: list[str] | None = None,
 ) -> list[str]:
     """Every refusal the ancillary files can draw, read-only, before anything is written (RM367).
@@ -454,10 +455,15 @@ def ancillary_errors(
     refusal checks before writing, so it probes readability again without repeating the logo format check.
     """
     errors: list[str] = []
+    # The manifest hashes every present spelling, even when two copies prevent
+    # publishing an attestation. Discovery already screens implicit logs.
+    verification = (spec_dir / name for name in sidecar_relative_names(VERIFICATION_JSON))
     for kind, src, allowed in (
         ("provenance", _provenance_source(spec_dir, provenance_file), None),
         ("logo", _logo_source(spec_dir, logo_file), LOGO_EXTENSIONS),
         ("readme", _readme_source(spec_dir, readme_file), README_EXTENSIONS),
+        *(("verification", path, None) for path in verification if path.is_file()),
+        *(("log", path, None) for path in dict.fromkeys(log_files or ()) if path.is_file()),
     ):
         if src is None:
             continue

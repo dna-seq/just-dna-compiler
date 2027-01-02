@@ -51,7 +51,6 @@ from just_dna_format.vocab import (
     canonical_double,
     check_vocab,
     validate_allele,
-    validate_finite,
     validate_rsid,
 )
 
@@ -411,14 +410,14 @@ class GwasEffectRow(CitationPair, PairedFields):
     def _check_status(cls, v: str | None) -> str | None:
         return check_vocab(v, VALID_RESOLUTION_STATUS, "status")
 
-    @field_validator("effect_size", "standard_error", "posterior_probability")
+    @field_validator("effect_size", "standard_error", "risk_allele_frequency", "posterior_probability")
     @classmethod
     def _check_finite(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
         # `info.field_name`, not a hardcoded name: registered for two fields, this reported
         # "effect_size must be a finite number" for an infinite `standard_error` and sent the author
         # to the wrong column (RM96). `gene_metrics._check_finite` passes `info.field_name` across
         # nine fields, so the correct idiom was one file over.
-        return validate_finite(v, info.field_name or "effect_size")
+        return canonical_double(v, info.field_name or "effect_size")
 
     @field_validator("fetched_at", mode="before")
     @classmethod

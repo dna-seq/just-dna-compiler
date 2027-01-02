@@ -14,6 +14,8 @@ from pathlib import Path
 from just_dna_compiler import cli
 from just_dna_compiler.compiler import check_paths, pipeline, validate
 
+from compiler.tests.test_cli_parity import _COMPILE_NOT_ON_THE_CLI
+
 #: What counts as a check: a callee named like one, plus the shared steps that judge without the name.
 _CHECK = re.compile(
     r"^_?(check|cross_check|cross_validate|verify|validate)_|_(checks|warnings|errors|error|refusals|refusal)$"
@@ -158,8 +160,14 @@ def test_the_compile_forwards_every_preflight_option_it_takes() -> None:
     assert _keywords_passed(_function(pipeline, "compile_module"), "_validate_spec") == shared
 
 
-def test_the_validate_command_exposes_every_validate_spec_option() -> None:
+def test_the_validate_command_exposes_every_cli_option_of_validate_spec() -> None:
     """`@off-switch-needs-a-probe`: `validate` lacked `--no-resolve`, so it could not pre-flight
     `compile --no-resolve` at all, and the two disagreed under `--strict`."""
     expected = set(inspect.signature(validate.validate_spec).parameters) - {"spec_dir"}
-    assert _keywords_passed(_function(cli, "validate"), "validate_spec") == expected
+    # RM278 keeps explicit paths on the API. Both commands discover logs beside the spec.
+    assert _keywords_passed(_function(cli, "validate"), "validate_spec") == expected - set(
+        _COMPILE_NOT_ON_THE_CLI
+    )
+    assert _keywords_passed(_function(validate, "validate_spec"), "_validate_spec") == expected - {
+        "authority_keys"
+    }

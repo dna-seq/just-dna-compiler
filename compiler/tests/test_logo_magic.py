@@ -5,7 +5,12 @@ import shutil
 from pathlib import Path
 
 import pytest
-from just_dna_compiler.compiler import LOG_IMAGE_MAGIC, compile_module, reverse_module, validate_spec
+from just_dna_compiler.compiler import (
+    LOG_IMAGE_MAGIC,
+    compile_module,
+    reverse_module,
+    validate_spec,
+)
 from just_dna_format import manifest
 from just_dna_format.integrity import sha256_file
 from just_dna_format.manifest import LOGO_EXTENSIONS
@@ -169,3 +174,47 @@ def test_rm793_explicit_readme_takes_precedence(spec: Path, tmp_path: Path) -> N
     assert result.errors_summary == {"readme_unreadable": 1}
     assert "chosen.md could not be read" in result.errors[0]
     assert not out.exists()
+
+
+@pytest.mark.parametrize("name", ["verification.json", "derived/verification.json", "run.log"])
+@pytest.mark.parametrize("strict", [False, True])
+def test_remaining_ancillary_files_refuse_before_output(
+    spec: Path, tmp_path: Path, name: str, strict: bool
+) -> None:
+    path = spec / name
+    logs = None
+    if name == "run.log":
+        path.touch()
+        logs = [path]
+    elif path.parent != spec:
+        path.parent.mkdir()
+        (spec / path.name).rename(path)
+    path.chmod(0)
+    try:
+        path.read_bytes()
+    except PermissionError:
+        pass
+    else:
+        pytest.skip("this user can read a mode-zero file")
+    out = tmp_path / "out"
+    pre = validate_spec(spec, strict=strict, log_files=logs)
+    built = compile_module(spec, out, strict=strict, log_files=logs)
+    assert not pre.valid and not built.success and not out.exists()
+    assert pre.errors == built.errors
+    assert pre.errors_summary == built.errors_summary == {"readme_unreadable": 1}
+    assert f"{path.name} could not be read" in pre.errors[0]
+
+
+def test_compile_refuses_explicit_unreadable_log_outside_spec(spec: Path, tmp_path: Path) -> None:
+    log = tmp_path / "external.log"
+    log.touch(mode=0)
+    try:
+        log.read_bytes()
+    except PermissionError:
+        pass
+    else:
+        pytest.skip("this user can read a mode-zero file")
+    out = tmp_path / "out"
+    built = compile_module(spec, out, log_files=[log])
+    assert built.errors_summary == {"readme_unreadable": 1}
+    assert log.name in built.errors[0] and not out.exists()

@@ -2355,6 +2355,9 @@ silent fills on loci missing a called allele and duplicate fills at the same sit
 `population` in one actionable warning, `period_prevalence_missing_population`. Neither mode refuses a row or
 interprets a filled cell. The figure and the blank cell survive reverse and recompilation.
 
+**Built (2027-01-02, on the `0.17` branch).** Only a figure with no population draws the warning. A measured zero
+and a reported range count. A row with no figure stays silent. No period is inferred.
+
 **Residuals** none.
 
 ## RM792 — no test walks the authored float fields for a negative zero, and `weight` in `variants.csv` loses one on the round trip
@@ -2371,6 +2374,10 @@ of zero, including vector members, without relaxing positive bounds. A real nega
 identities through reverse. The reference examples keep both identities under the old and new validators.
 Derived sidecars are unchanged.
 
+**Built (2027-01-02, on the `0.17` branch).** The guard now walks authored and derived models. All twenty remaining
+derived columns fold signed zero before hashing or writing parquet. A gene metric keeps its signature
+and artifact digest through reverse. No field type or bound changed.
+
 **Residuals** none.
 
 ## RM793 — an unreadable readme passes `validate` and stops the compile with a bare `PermissionError` after parquets are written
@@ -2384,6 +2391,10 @@ Derived sidecars are unchanged.
 **Built (2027-01-01, on the `0.17` branch).** One pass over the selected provenance document, logo and readme
 checks readability before output. The parser and logo check supply their own reads. A readme that cannot be
 read gives `readme_unreadable` in validation and compilation. No encoding requirement was added.
+
+**Built (2027-01-02, on the `0.17` branch).** Both preflights check the verification file and explicit logs before
+output. `validate_spec` accepts the same `log_files` override as `compile_module`. Discovery keeps its
+warning policy. Input file errors remain with RM823.
 
 **Residuals** none.
 
@@ -2399,6 +2410,9 @@ read gives `readme_unreadable` in validation and compilation. No encoding requir
 the refusal names both and asks for one. A change of unit alone still gets the scale advice. Neither the
 key nor the refusal code changed.
 
+**Built (2027-01-02, on the `0.17` branch).** Every duplicate refusal uses the stated intervals of the whole group,
+even if the first row gives none. The key and the unit-only advice stay the same.
+
 **Residuals** none.
 
 ## RM795 — `scaffold` plans a companion table alone and does not say that it cannot form a module
@@ -2412,6 +2426,9 @@ key nor the refusal code changed.
 **Built (2027-01-01, on the `0.17` branch).** With no lead table planned, `companions_for` offers the variants and
 studies pair for either section fact table or `sv_extents.csv`. The scaffold explains each addition. A requested
 lead or one supplied by the panel rules prevents an unnecessary pair. No composition rule changed.
+
+**Built (2027-01-02, on the `0.17` branch).** A lead on disk or supplied by any companion counts. Plans left
+without a lead warn, and only created files are called added. The compiler's composition rule stands.
 
 **Residuals** none.
 
@@ -2468,6 +2485,9 @@ for a cache row with no authority. No assembly-only check or new licence obligat
 **Built (2027-01-01, on the `0.17` branch).** `override_rows` reads an iterable or the result of `tolist()` once and
 keeps the list on the term. Strings, bytes and missing identifiers take the existing refusal. No array library
 is required.
+
+**Built (2027-01-02, on the `0.17` branch).** Every identifier must name an identity field. Nested lists, binary
+buffers and invalid members get the missing-identifier refusal. Empty lists remain valid.
 
 **Residuals** none.
 
@@ -2724,6 +2744,9 @@ with affected row counts and examples. `state_direction_disagree` compares the t
 the clinical call with each stated effect and affirmative legacy flag. Neither warning escalates under `strict`, fills a cell or
 changes the ClinVar cross-check. The unchanged examples give neither warning. The check cannot judge a lone sign.
 
+**Built (2027-01-02, on the `0.17` branch).** Both warnings cite the loaded row's CSV line, counting the header
+and rejected records. The comparison still requires two stated signs.
+
 **Residuals** The 41 reversals on rows with only one sign remain beyond an offline check, as decided. No new item.
 
 ## RM812 — at a mirrored site with a further unwitnessed ALT, the insertion reads `unplaced` though both stated events are witnessed
@@ -2854,6 +2877,10 @@ question, both in the article-body reader: RM820 and RM821.
 verdict binds it at this coordinate. With no verdict, it gives `enrich --rederive` conditionally and the
 correction for a persistent disagreement. The recorded NUDT15 window gives a verdict where a run without
 those bases returns `undecided`. No verdict, code or best-effort warning changed.
+
+**Built (2027-01-02, on the `0.17` branch).** The strict refusal now covers bare judgements, overlapping ALT lists
+and a blank ALT under a verdict for another coordinate. It says when to re-derive and when to correct
+the coordinate or allele. No judgement or best-effort text changed.
 
 **Residuals** none.
 

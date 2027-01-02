@@ -218,7 +218,12 @@ def spec_csv_reader(path: Path, *, error: type[Exception] | None = None) -> Iter
 
 
 def load_csv_rows[T: BaseModel](
-    path: Path, row_model: type[T], file_label: str, genome_build: str = DEFAULT_GENOME_BUILD
+    path: Path,
+    row_model: type[T],
+    file_label: str,
+    genome_build: str = DEFAULT_GENOME_BUILD,
+    *,
+    line_numbers_out: list[int] | None = None,
 ) -> tuple[list[T], list[str], list[str]]:
     """Load a CSV and validate each row against a Pydantic model. Returns (rows, errors, warnings).
 
@@ -282,6 +287,8 @@ def load_csv_rows[T: BaseModel](
                     if isinstance(row, AuthoredModel):
                         row.with_genome_build(genome_build)
                     rows.append(row)
+                    if line_numbers_out is not None:
+                        line_numbers_out.append(line_num)
                 except ValidationError as exc:
                     for err in exc.errors():
                         loc = " → ".join(str(x) for x in err["loc"])
@@ -308,6 +315,8 @@ def load_csv_rows[T: BaseModel](
                             errors.append(CodedError("row_rejected", text))
     except CodedRefusal as exc:
         # A prefix is not a table. Do not let a partial read determine coverage or a draft key.
+        if line_numbers_out is not None:
+            line_numbers_out.clear()
         return [], [exc.error], []
     for (_, field, _), (finding, line_numbers) in grouped.items():
         errors.append(
@@ -342,7 +351,9 @@ def _names_another_builds_contig(
 _load_csv_rows = load_csv_rows
 
 
-def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[AuthoredModel], list[str], list[str]]:
+def load_authored_table(
+    spec_dir: Path, csv_name: str, *, line_numbers_out: list[int] | None = None
+) -> tuple[list[AuthoredModel], list[str], list[str]]:
     """Read one authored table that is not a table kind and answer `(rows, errors, warnings)` (RM357).
 
     The one loader body for every `AUTHORED_NON_KIND_TABLES` entry, called by `validate_spec` and
@@ -372,7 +383,7 @@ def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[AuthoredMod
     if not path.is_file():
         return [], [], []
     model: type[AuthoredModel] = table.model
-    rows, errors, warnings = load_csv_rows(path, model, table.csv)
+    rows, errors, warnings = load_csv_rows(path, model, table.csv, line_numbers_out=line_numbers_out)
     if errors:
         return (rows if table.cites else []), errors, warnings
     if not rows:
@@ -384,16 +395,17 @@ def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[AuthoredMod
     if duplicates and table.model is ConditionFactRow:
         # Match each refusal to its own group, even when other keys intervene.
         keyfn = _TABLE_DUPE_KEYS[ConditionFactRow]
-        first: dict[_RowKey, ConditionFactRow] = {}
+        intervals: dict[_RowKey, set[str]] = {}
+        for row in _model_rows(rows, ConditionFactRow):
+            if row.interval:
+                intervals.setdefault(keyfn(row), set()).add(row.interval)
         repeated = iter(i for i, e in enumerate(key_errors) if error_code(e) == "duplicate_row_key")
-        for index, row in enumerate(_model_rows(rows, ConditionFactRow)):
-            previous = first.setdefault(keyfn(row), row)
-            if index not in duplicates:
-                continue
+        for index in sorted(duplicates):
+            choices = intervals.get(keyfn(rows[index]), set())
             i = next(repeated)
             advice = "Unit does not split a group. Keep one figure, on the scale the source prints."
-            if previous.interval and row.interval and previous.interval != row.interval:
-                advice = f"Choose one interval ({previous.interval} or {row.interval}) for this figure."
+            if len(choices) > 1:
+                advice = f"Choose one interval ({' or '.join(sorted(choices))}) for this figure."
             key_errors[i] = restate_error(key_errors[i], f"{key_errors[i]}. {advice}")
 
     if duplicates and table in _PANEL_COMPANIONS:

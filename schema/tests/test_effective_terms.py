@@ -221,3 +221,25 @@ def test_override_rows_refuses_scalar_identifiers(scalar: str | bytes) -> None:
     row = {name: getattr(_edit(_base()[0]), name) for name in ModelTermRow.model_fields}
     with pytest.raises(ValueError, match="row 0 has no authored_ident, so its authored alleles are unknown"):
         override_rows([{**row, "authored_ident": scalar}])
+
+
+@pytest.mark.parametrize(
+    "stamp",
+    [
+        [["ref", "alts"]],
+        [b"ref"],
+        [1],
+        ["ref", None],
+        ["ref,alts"],
+        ["variant_key"],
+        bytearray(b"ref"),
+        memoryview(b"ref"),
+        bytearray(),
+        memoryview(b""),
+    ],
+)
+def test_override_rows_refuses_non_identity_members(stamp: object) -> None:
+    edit = _edit(_base()[0], ref="A", alts="G", effect_allele="G")
+    row = {name: getattr(edit, name) for name in ModelTermRow.model_fields}
+    with pytest.raises(ValueError, match="row 0 has no authored_ident, so its authored alleles are unknown"):
+        override_rows([{**row, "authored_ident": stamp}])

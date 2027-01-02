@@ -7,6 +7,7 @@ from dataclasses import fields
 from pydantic import RootModel, TypeAdapter
 from pydantic.dataclasses import dataclass
 
+from just_dna_format.base import IDENTITY_FIELDS
 from just_dna_format.findings import CodedRefusal
 from just_dna_format.integrity import fact_signature
 from just_dna_format.keys import (
@@ -191,21 +192,25 @@ def override_rows(artifact_rows: Iterable[Mapping[str, object]]) -> list[ModelTe
     term by it, and so do the artifact's own `authored_ident` and `variant_key`.
 
     Array readers may supply the identifiers as an iterable or via `tolist()`.
-    A row with no `authored_ident` raises `ValueError`: which alleles were authored is then unknown.
+    A row with missing or unreadable `authored_ident` raises `ValueError`: which alleles were authored is then unknown.
     """
     rows: list[ModelTermRow] = []
     for index, artifact_row in enumerate(artifact_rows):
         stamps = {name: artifact_row.get(name) for name in ("authored_ident", "variant_key")}
         authored = stamps["authored_ident"]
         tolist = getattr(authored, "tolist", None)
-        if callable(tolist):
+        if callable(tolist) and not isinstance(authored, memoryview):
             authored = tolist()
-        if isinstance(authored, (str, bytes)) or not isinstance(authored, Iterable):
-            raise ValueError(
-                f"model_terms.parquet row {index} has no authored_ident, so its authored alleles are unknown"
-            )
         # Materialize once. Both allele checks and the returned stamp need the same identifiers.
+        # Check the type before comparing a member: a nested Series has no scalar truth value.
+        unknown = (
+            f"model_terms.parquet row {index} has no authored_ident, so its authored alleles are unknown"
+        )
+        if isinstance(authored, (str, bytes, bytearray, memoryview)) or not isinstance(authored, Iterable):
+            raise ValueError(unknown)
         authored = list(authored)
+        if any(not isinstance(name, str) or name not in IDENTITY_FIELDS for name in authored):
+            raise ValueError(unknown)
         stamps["authored_ident"] = authored
         cells = {
             name: artifact_row.get(name)

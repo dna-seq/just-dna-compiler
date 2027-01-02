@@ -61,7 +61,10 @@ def _check_trait_facts(
         1
         for rows in facts.values()
         for row in rows
-        if isinstance(row, ConditionFactRow) and row.kind == "period_prevalence" and not row.population
+        if isinstance(row, ConditionFactRow)
+        and row.kind == "period_prevalence"
+        and row.status == "estimated"  # Includes a reported range without a point estimate.
+        and not row.population
     )
     if missing_period:
         warnings.append(
