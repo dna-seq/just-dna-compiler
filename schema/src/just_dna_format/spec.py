@@ -71,10 +71,10 @@ from just_dna_format.vocab import (
     VALID_SAMPLE_UNITS,
     VALID_SIGNIFICANCE,  # noqa: F401 — re-exported for backward compat
     VALID_SUPERPOPULATIONS,
+    canonical_double,
     check_vocab,
     reject_template_placeholders,
     validate_allele,
-    validate_finite,
 )
 from just_dna_format.vocab import MULTI_SEP as _MULTI_SEP
 from just_dna_format.vrs import normalize_chrom as normalize_chrom
@@ -1035,7 +1035,7 @@ class VariantRow(ConclusionRegisters):
     @field_validator("min_quality")
     @classmethod
     def _validate_min_quality(cls, v: float | None) -> float | None:
-        return validate_finite(v, "min_quality")
+        return canonical_double(v, "min_quality")
 
     @model_validator(mode="after")
     def _freeze_identity(self) -> "VariantRow":
@@ -1232,7 +1232,7 @@ class VariantRow(ConclusionRegisters):
     @field_validator("weight")
     @classmethod
     def _validate_weight(cls, v: float | None) -> float | None:
-        return validate_finite(v, "weight")
+        return canonical_double(v, "weight")
 
     @field_validator("flags", mode="before")
     @classmethod
@@ -1830,8 +1830,7 @@ class StudyRow(CitationPair, AuthoredModel):
     @field_validator("age_min", "age_max")
     @classmethod
     def _validate_age(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
-        validate_finite(v, info.field_name or "age")
-        return v
+        return canonical_double(v, info.field_name or "age")
 
     @field_validator("age_of")
     @classmethod

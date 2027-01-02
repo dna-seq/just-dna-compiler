@@ -112,6 +112,31 @@ locators and refreshes older pins once. Offline, with `--no-fulltext` or if the 
 the pass keeps the stored verdict without writing a new digest. It reports stale quotes as
 unexamined and the compiler warns with `quote_counter_stale`. There is no need to delete the
 article row after editing a quote.
+
+## 2027-01-01 — RM799: score overrides accept an array of authored identifiers (a minor, for 0.17)
+
+`catalog_scores.override_rows` reads `authored_ident` from an iterable or an array with `tolist()`.
+It keeps the list on the replayed term. A string, bytes or a missing cell still cannot say which alleles were authored.
+
+## 2027-01-01 — RM798: the species warning names human dbSNP placements (a minor, for 0.17)
+
+On a non-human module, validation and compilation now name `dbsnp` when it answered a resolution row.
+A cache row with an empty authority still gives no species warning. Licence attribution is unchanged.
+
+## 2027-01-01 — RM792: a negative zero keeps both identities on reverse (a minor, for 0.17)
+
+The first compile now stores either sign of zero as `0.0` in these authored fields.
+
+- `VariantRow` — `weight`, `effect_size`, `min_quality`
+- `StudyRow` — `effect_size`, `age_min`, `age_max`
+- `MeasureBinRow`, `ActivityPhenotypeRow`, `RepeatAlleleRow` and `HeteroplasmyRow` — `measure_min` and `measure_max` on each
+- `CopyNumberRow` — `measure_min`, `measure_max`, `modifier_copy_number`
+- `AlleleFunctionRow` — `activity_value`
+- `PgsRow` — `match_rate_floor`
+
+Only a module authoring `-0.0` there is affected. Recompiling it changes `content_signature` and can change
+`artifact.digest`. Both now survive reverse and recompilation. Neither moved on any reference example.
+
 ## 2027-01-01 — RM816: strict coordinate refusals identify the sibling or the missing judgement (a minor, for 0.17)
 
 At a respelled coordinate, a row with no ALT can share a refusal with a row that states

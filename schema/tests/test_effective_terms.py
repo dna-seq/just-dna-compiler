@@ -1,6 +1,7 @@
 """A format-only reader can reproduce a bound score and diagnose an ambiguous edit (RM680)."""
 
 import csv
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -196,3 +197,27 @@ def test_override_rows_refuses_a_row_that_cannot_say_what_was_authored() -> None
     ):
         with pytest.raises(ValueError, match="row 0 has no authored_ident"):
             override_rows([unstated])
+
+
+class _Array:
+    def __init__(self, values: list[str]) -> None:
+        self.values = values
+
+    def tolist(self) -> list[str]:
+        return self.values.copy()
+
+
+@pytest.mark.parametrize("wrap", [_Array, iter])
+def test_override_rows_reads_array_and_one_shot_identifiers(wrap: Callable[[list[str]], object]) -> None:
+    edit = _edit(_base()[0], ref="A", alts="G", effect_allele="G")
+    assert edit.authored_ident
+    row = {name: getattr(edit, name) for name in ModelTermRow.model_fields}
+    row["authored_ident"] = wrap(edit.authored_ident)
+    assert override_rows([row]) == [edit]
+
+
+@pytest.mark.parametrize("scalar", ["rsid", b"rsid"])
+def test_override_rows_refuses_scalar_identifiers(scalar: str | bytes) -> None:
+    row = {name: getattr(_edit(_base()[0]), name) for name in ModelTermRow.model_fields}
+    with pytest.raises(ValueError, match="row 0 has no authored_ident, so its authored alleles are unknown"):
+        override_rows([{**row, "authored_ident": scalar}])

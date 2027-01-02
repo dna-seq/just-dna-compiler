@@ -68,12 +68,12 @@ from just_dna_format.vocab import (
     VALID_EVIDENCE_LEVELS,
     VALID_SIGNIFICANCE,
     VCF_POINTER_COMPANIONS,
+    canonical_double,
     check_vocab,
     reject_misplaced,
     reject_reserved,
     reject_template_placeholders,
     validate_field_token,
-    validate_finite,
     validate_rsid,
     validate_trait_ids,
 )
@@ -951,7 +951,7 @@ class AuthoredModel(PairedFields):
     @field_validator("effect_size", check_fields=False)
     @classmethod
     def _validate_effect_size(cls, v: float | None) -> float | None:
-        return validate_finite(v, "effect_size")
+        return canonical_double(v, "effect_size")
 
     @field_validator("source_field", "callable_from", "quality_from", check_fields=False)
     @classmethod

@@ -39,9 +39,9 @@ from just_dna_format.spelling import ChromCell, gene_key
 from just_dna_format.vocab import (
     VALID_PHENOTYPE_CATEGORIES,
     VALID_RECOMMENDATION_STRENGTH,
+    canonical_double,
     check_vocab,
     validate_allele,
-    validate_finite,
     validate_phenotype_categories,
 )
 
@@ -501,7 +501,7 @@ class AlleleFunctionRow(AuthoredModel):
     @field_validator("activity_value")
     @classmethod
     def _validate_activity_value(cls, v: float | None) -> float | None:
-        return validate_finite(v, "activity_value")
+        return canonical_double(v, "activity_value")
 
     @field_validator("function_status")
     @classmethod

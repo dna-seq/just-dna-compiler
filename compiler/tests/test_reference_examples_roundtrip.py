@@ -21,9 +21,11 @@ Three signatures, because they answer different questions and only one of them i
 * `artifact.digest` — the parquet bytes, hence row order and column types. The strictest of the three.
 """
 
+import csv
 import shutil
 from pathlib import Path
 
+import polars as pl
 import pytest
 from just_dna_compiler.compiler import (
     _DERIVED_FILES,
@@ -33,6 +35,8 @@ from just_dna_compiler.compiler import (
     validate_spec,
 )
 from just_dna_compiler.compiler.reverse import REVERSE_MANIFEST_EXCLUDED, reconstructed_projection
+from just_dna_format import base, binning, pgs, pgx, vocab
+from just_dna_format import spec as spec_models
 from just_dna_format.layout import VERIFICATION_JSON, resolve_sidecar, sidecar_relative_names
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
@@ -214,3 +218,50 @@ def test_the_corpus_covers_more_than_one_build() -> None:
             if line.startswith("genome_build:"):
                 builds.add(line.split(":", 1)[1].strip())
     assert len(builds) > 1, f"every example declares the same build: {builds}"
+
+
+def test_negative_zero_weight_round_trips(tmp_path: Path) -> None:
+    spec = shutil.copytree(_EXAMPLES / "hfe_hemochromatosis", tmp_path / "spec")
+    path = spec / "variants.csv"
+    with path.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    rows[0]["weight"] = "-0.0"
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+
+    first = compile_module(spec, tmp_path / "first")
+    assert first.success, first.errors
+    weights = pl.read_parquet(tmp_path / "first" / "weights.parquet")
+    assert str(weights["weight"][0]) == "0.0"
+    reverse_module(tmp_path / "first", tmp_path / "reversed")
+    second = compile_module(tmp_path / "reversed", tmp_path / "second")
+    assert second.success, second.errors
+    assert _signatures(first) == _signatures(second)
+
+
+def test_signed_zero_correction_leaves_reference_identities_unchanged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Compare against the old finite-only validators under the very same parquet toolchain."""
+
+    def identities(directory: Path) -> dict[str, tuple[str, str]]:
+        results = {}
+        for example in _specs():
+            compiled = compile_module(example, directory / example.name)
+            assert compiled.success, compiled.errors
+            results[example.name] = _signatures(compiled)
+        return results
+
+    def previous_double(value: float | None, field_name: str) -> float | None:
+        # The catalog coefficient in pgs.py already folded zero before RM792.
+        if field_name == "coefficient":
+            return vocab.canonical_double(value, field_name)
+        return vocab.validate_finite(value, field_name)
+
+    with monkeypatch.context() as before:
+        for module in (base, binning, pgs, pgx, spec_models):
+            before.setattr(module, "canonical_double", previous_double)
+        previous = identities(tmp_path / "previous")
+    assert identities(tmp_path / "current") == previous

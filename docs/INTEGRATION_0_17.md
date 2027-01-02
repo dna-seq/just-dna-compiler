@@ -102,6 +102,11 @@ now prompts a fresh search. Swapping rows or respacing a literal leaves the pin 
 the wrong count or a missing or stale digest contributes no checked or found quotes.
 Read `quotes_authored - quotes_checked` for the unsettled total, including unexamined quotes.
 
+- **Resolution (RM798).** The producer lists dbSNP. A non-human module with a human dbSNP placement
+  now draws `derived_rows_of_another_species`. A cache link alone still leaves the authority unknown.
+  The licence writer and orphan check still use the committed rows.
+- **Score overrides (RM799).** Pass an iterable or an array with `tolist()` as `authored_ident` to
+  `catalog_scores.override_rows`. The returned term carries a list. Strings and bytes are refused.
 - **Section facts (RM791, RM794).** Both modes warn once for `period_prevalence` rows with empty
   `population`. Name the period there. A duplicate figure with two different intervals still fails
   with `duplicate_row_key`, now naming the intervals to choose between.
@@ -131,6 +136,20 @@ Run `just-dna-enricher literature SPEC_DIR` with full text enabled (the default)
 recompile for the full figure the retrieved texts settle. Published artifacts stay as they
 were until recompiled. Coverage alone changes only the manifest. The two new columns in
 `literature.parquet` change `artifact.digest` on recompilation without changing `content_signature`.
+
+**Signed zero in authored rows (RM792).** Earlier compilers could store a negative zero that
+`reverse` wrote as `0`. The first compile now stores positive zero in all of these fields.
+
+- `VariantRow` — `weight`, `effect_size`, `min_quality`
+- `StudyRow` — `effect_size`, `age_min`, `age_max`
+- `MeasureBinRow`, `ActivityPhenotypeRow`, `RepeatAlleleRow` and `HeteroplasmyRow` — `measure_min` and `measure_max` on each
+- `CopyNumberRow` — `measure_min`, `measure_max`, `modifier_copy_number`
+- `AlleleFunctionRow` — `activity_value`
+- `PgsRow` — `match_rate_floor`
+
+Only a module authoring `-0.0` there is affected. Expect a different `content_signature` on recompilation
+and a different `artifact.digest` where the sign reached parquet. Compare against the new signature
+when checking for duplicate content. Neither identity moved on the reference examples.
 
 ## 2. Per-consumer check / change lists
 
