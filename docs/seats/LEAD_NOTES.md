@@ -45,7 +45,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 **Update 2027-01-02, early UTC: EVERY ITEM OF 0.17'S SCOPE IS BUILT OR MOVED OUT.** `build/017-reader` (`5991760b`, pushed) is accepted green with the one `--known-red`: it holds pieces 2 and 4, RM817, RM818, RM801 and the RM815 probe. `0.17` (`b2ebd606`) holds pieces 1, 5, 6. Filed and unsized, with the pm: RM820, RM821, RM822. Asked the pm (657930001) when the preview and the first review round start. **Nothing is buildable now; two things wake this seat:** (1) the publish of 0.16.0 (the `pypi` watcher): run the post-publish steps of the 08:09 update, then at the tag merge `0.17` into `build/017-reader`, run `test_first_seen`, `test_old_reader_breaks`, `test_new_table_names` with the tag present, fast-forward `0.17`, push, unlock `017-quotes` and `017-reader`, and cut 0.16.1 (RM813, RM814; the lead publishes a patch); (2) the pm's word on the preview and review. The kit pin is v0.8.53.
 
-**Update 2027-01-02, about 04:00 UTC: RM820 AND RM821 ARE BUILT, ALL OF 0.17 IS ON `build/017-reader`.** `39f97327` (RM820, RM821; accepted green,
+**Update 2027-01-02, 02:23 UTC: RM820 AND RM821 ARE BUILT, ALL OF 0.17 IS ON `build/017-reader`.** `39f97327` (RM820, RM821; accepted green,
 16838 passed), then `0.17` merged in (`aa9c2f7d`, pushed; piece 6 was missing there), its acceptance running. **Next, at green:** start the first review
 round of 0.17 over `build/017-reader` (the pm, zulip 658048701: it does not wait for the 0.16.0 upload; the tag-dependent tests hold the cut only). The preview
 note goes out when the last item is merged into `0.17`, after 0.16.0 is public. **RM822:** timed once on a degraded route (main `7dc86bc3`); the pm decided
@@ -54,7 +54,7 @@ note goes out when the last item is merged into `0.17`, after 0.16.0 is public. 
 attempt, stop at the third article with no answer; scripts in `/data/just-dna-repro/s290/rm822/` (move `out/attempts.jsonl` and `out/articles.jsonl` aside first).
 If that fails it stays open for 0.19 and the cut does not wait. Kit v0.8.56 is held for the daily batch, due 2027-01-02 20:06 CET.
 
-**Update 2027-01-02, about 07:00 UTC: REVIEW ROUND 1 OF 0.17 IS DONE AND PLACED, ITS FIXES ARE BUILDING.** Three Opus reviewers over `build/017-reader`
+**Update 2027-01-02, 03:33 UTC: REVIEW ROUND 1 OF 0.17 IS DONE AND PLACED, ITS FIXES ARE BUILDING.** Three Opus reviewers over `build/017-reader`
 at `2880bf21` (reports, git-ignored, in the main clone: `data/interim/review-017-reader-r1.md`, `-quotes-r1.md`, `-checks-r1.md`; probes in `data/interim/review-017/{a,b,c}/`)
 found 26 classes. The pm placed all of them in `docs/ROADMAP_0_17.md`, "The review round of 0.17" (main `9e069147`): every class is fixed in 0.17 under the item it
 completes, except the bare PermissionError on input files (RM823, 0.19). **Three builds:**
@@ -70,14 +70,14 @@ Only a wrong answer or something worse than 0.16 then holds the cut. A Codex lef
 The sysadmin of october-mx asked about `/cache/just-dna-repro/lanes-1225`: answered that its `clinvar` folder (6.3 GB) may be deleted and the rest stays.
 Kit pin: v0.8.57.
 
-**Update 2027-01-02, about 09:30 UTC: ALL THREE FIX BUILDS OF ROUND 1 ARE MERGED ON `build/017-reader` (`1795a546`, pushed).** The reader `4f75d75c`, the quote pin
+**Update 2027-01-02, 04:17 UTC: ALL THREE FIX BUILDS OF ROUND 1 ARE MERGED ON `build/017-reader` (`1795a546`, pushed).** The reader `4f75d75c`, the quote pin
 `95febea5`, the checks and schema `83aec655` merged from `build/017-checks` (its worktree `.worktrees/017-checks` is done: unlock it). **Running:** the acceptance of
 `1795a546` (log `.worktrees/017-reader/data/interim/accept.out`; the `builds` watcher says its verdict), and **review round 2, the last** (one Opus reviewer, report
 to `data/interim/review-017-r2.md`, probes in `data/interim/review-017/r2/`). **Next:** the round 2 report goes to the pm for placement (only a wrong answer or something worse
 than 0.16 holds the cut); fix what they place; then wait for the `v0.16.0` tag to merge into `0.17`. Open with the pm: whether the new error code `readme_unreadable`
 is renamed before 0.17 ships (my default: keep; zulip 658124358). SCHEMAS' warning-code count after `quote_title_unknown`: check it at the cut.
 
-**Update 2027-01-02, about 12:45 UTC: BOTH REVIEW ROUNDS ARE DONE AND THEIR FIXES BUILT; THE LAST ACCEPTANCE IS RUNNING.** Round 2 (one reviewer, report
+**Update 2027-01-02, 05:46 UTC: BOTH REVIEW ROUNDS ARE DONE AND THEIR FIXES BUILT; THE LAST ACCEPTANCE IS RUNNING.** Round 2 (one reviewer, report
 `data/interim/review-017-r2.md`, probes `data/interim/review-017/r2/`) found 7 classes; the pm placed all in 0.17 with no third round (`docs/ROADMAP_0_17.md`, the round 2
 section, main `3a4e07c9`; RM820's entry has "The sign"). Built and pushed on `build/017-reader`: `b344a171` (round 2: fresh rows always get a digest, `source` left alone,
 an unbound overlay verdict compiles without a digest, the sign rule, the error code renamed `file_unreadable`), on top of `8030cdee` (a PAR twin's refusal keeps its own
