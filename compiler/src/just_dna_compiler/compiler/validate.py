@@ -136,6 +136,7 @@ from just_dna_compiler.compiler.subjects import (
 from just_dna_compiler.compiler.sv_extent_checks import check_sv_extents
 from just_dna_compiler.compiler.table_checks import (
     _KNOWN_SPEC_FILES,
+    _SIGN_TABLES,
     _check_breed_on_human_module,
     _check_derived_species,
     _check_misspelled_tables,
@@ -398,6 +399,7 @@ def validate_spec(
     strict: bool = False,
     resolve_with_ensembl: bool = True,
     ba1_threshold: float = BA1_ALLELE_FREQUENCY_THRESHOLD,
+    log_files: list[Path] | None = None,
 ) -> ValidationResult:
     """Validate a module spec directory without producing output.
 
@@ -431,6 +433,8 @@ def validate_spec(
     `ba1_threshold` mirrors it too (RM367): the ACMG BA1 lint is warning-only, but the pre-flight owes
     the same findings as the compile it precedes, and this number decides which variants it names.
 
+    Pass the same explicit `log_files` as the compile to check their readability instead of discovering logs.
+
     Stats include `genes`/`categories` as lists (filtering None) plus `variant_count`,
     `gene_count`, `study_count`, and the ClinVar quality counts
     (`clinvar_count`/`pathogenic_count`/`benign_count`) — the fields the manifest needs. See
@@ -447,6 +451,7 @@ def validate_spec(
         strict=strict,
         resolve_with_ensembl=resolve_with_ensembl,
         ba1_threshold=ba1_threshold,
+        log_files=log_files,
     )[0]
 
 
@@ -565,6 +570,7 @@ def _validate_spec(
             provenance_file=provenance_file,
             logo_file=logo_file,
             readme_file=readme_file,
+            log_files=log_files,
             warnings_out=all_warnings,
         )
     )
@@ -681,9 +687,14 @@ def _validate_spec(
     # *nothing here matches* asks this set about the tables it looked in, and withholds that claim alone:
     # what it found in the rows that did load is still reported (RM565). Derived tables join it as read.
     not_fully_read: set[str] = set()
+    sign_lines: dict[str, list[int]] = {name: [] for name in _SIGN_TABLES}
     if has_variants:
         variants, var_errors, var_warnings = _load_csv_rows(
-            variants_path, VariantRow, "variants.csv", genome_build=declared_build
+            variants_path,
+            VariantRow,
+            "variants.csv",
+            genome_build=declared_build,
+            line_numbers_out=sign_lines.get("variants.csv"),
         )
         all_errors.extend(var_errors)
         if not _unreadable_csv(var_errors) and (
@@ -709,7 +720,7 @@ def _validate_spec(
         if not kind_path.exists():
             continue
         rows, kind_errors, kind_warnings = _load_csv_rows(
-            kind_path, model, csv_name, genome_build=declared_build
+            kind_path, model, csv_name, genome_build=declared_build, line_numbers_out=sign_lines.get(csv_name)
         )
         all_errors.extend(kind_errors)
         all_warnings.extend(kind_warnings)
@@ -777,7 +788,10 @@ def _validate_spec(
     # Every authored table that is not a table kind is loaded here, once, by the one loader (RM357); each
     # table's findings are reported where its own checks run, the overlay's here and the meta-table's and
     # model-organism table's further down, once `studies` is in hand.
-    non_kind = {table.csv: load_authored_table(spec_dir, table.csv) for table in AUTHORED_NON_KIND_TABLES}
+    non_kind = {
+        table.csv: load_authored_table(spec_dir, table.csv, line_numbers_out=sign_lines.get(table.csv))
+        for table in AUTHORED_NON_KIND_TABLES
+    }
     panel_files = set(loaded_kinds)
     for companion in _PANEL_COMPANIONS:
         if (spec_dir / companion.csv).is_file():
@@ -1101,7 +1115,11 @@ def _validate_spec(
     has_studies = studies_path.exists()
     if has_studies:
         studies, study_errors, study_warnings = _load_csv_rows(
-            studies_path, StudyRow, "studies.csv", genome_build=declared_build
+            studies_path,
+            StudyRow,
+            "studies.csv",
+            genome_build=declared_build,
+            line_numbers_out=sign_lines.get("studies.csv"),
         )
     authored_survivors = _apply_symbolic_drops(variants, would_drop.get("variants.csv", set()))
     other_warnings: list[str] = []
@@ -1723,7 +1741,7 @@ def _validate_spec(
         **{table.csv: non_kind[table.csv][0] for table in AUTHORED_NON_KIND_TABLES},
     }
     all_warnings.extend(_check_half_stated_pairs(authored_tables))
-    all_warnings.extend(_check_row_signs(authored_tables))
+    all_warnings.extend(_check_row_signs(authored_tables, line_numbers=sign_lines))
 
     return (
         ValidationResult(

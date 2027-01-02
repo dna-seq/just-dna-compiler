@@ -1120,3 +1120,9 @@ def test_auc_does_not_join_distribution_checks(tmp_path: Path) -> None:
     _write(spec, "meta.csv", meta)
     _write(spec, "model_terms.csv", terms)
     _refused(spec, "requires link identity")
+
+
+@pytest.mark.parametrize("stamp", [pl.Series([["ref", "alts"]]), pl.Series(["ref,alts"])])
+def test_override_rows_refuses_an_unreadable_series(stamp: pl.Series) -> None:
+    with pytest.raises(ValueError, match="row 0 has no authored_ident, so its authored alleles are unknown"):
+        override_rows([{**TERM, **PLACEMENT, "authored_ident": stamp}])

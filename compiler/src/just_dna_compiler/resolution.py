@@ -2013,6 +2013,22 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                         "`enrich --rederive` cannot clear this disagreement. "
                         "Please correct the ALT or the coordinate."
                     )
+                elif any(
+                    lo.judged_coordinate
+                    and len(lo.judged_coordinate.split(":", 3)) == 4
+                    and "different_event" in recorded_verdicts(v.chrom, v.start, v.ref, [lo], alts=v.alts)
+                    for lo in loci
+                ):
+                    refusal += (
+                        " The judged ALT list overlaps this spelling and records a different event. "
+                        "Please correct the ALT or the coordinate."
+                    )
+                else:
+                    refusal += (
+                        " The recorded verdict covers the coordinate alone. Run "
+                        "`just-dna-enricher enrich --rederive` to judge the current ALT. "
+                        "If the disagreement persists, correct the ALT or the coordinate."
+                    )
             elif not v.alts and "different_event" in verdicts:
                 # A coordinate-only verdict names no sibling. Only quote an ALT bound here.
                 for lo in loci:
@@ -2027,7 +2043,17 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                             "correct the row stating it, or re-derive if no row states it any more."
                         )
                         break
-            elif not twin and not any(lo.judged_coordinate for lo in loci):
+                else:
+                    refusal += (
+                        " The coordinate itself was judged a different event. Please correct the coordinate."
+                    )
+            elif not twin and any(lo.judged_coordinate for lo in loci):
+                refusal += (
+                    " No recorded verdict applies to this coordinate. Run "
+                    "`just-dna-enricher enrich --rederive` to judge it. "
+                    "If the disagreement persists, correct the coordinate."
+                )
+            elif not twin:
                 refusal += (
                     " With no verdict recorded, run `just-dna-enricher enrich --rederive` if the reference can judge "
                     "this spelling, then correct the ALT or the coordinate if this refusal is still here after re-deriving."

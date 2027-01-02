@@ -2061,7 +2061,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         # ── the files shipped beside the parquets ──
         "provenance_invalid",  # provenance.json does not validate
         "provenance_unreadable",  # provenance.json could not be read
-        "readme_unreadable",  # the selected readme could not be read
+        "readme_unreadable",  # the selected readme, verification file or explicit log could not be read
         "logo_unreadable",  # the selected logo could not be read
         "ancillary_extension_unsupported",  # a logo or readme whose extension the manifest cannot carry
         # ── the overlay (overrides.csv) ──

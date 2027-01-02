@@ -65,6 +65,19 @@ shortens every escaped name in coverage (RM804). Supplement and regex limits abo
 86,400 seconds are refused before the run. A dead reader no longer costs the next file
 its search (RM801).
 
+## 2027-01-02 — 0.17 review round 1, checks and schema: RM795, RM793, RM816, RM792, RM799, RM794, RM811, RM791 (a minor, for 0.17)
+
+Adding a companion to a module no longer invites unnecessary variants and studies stubs.
+The scaffold warns if the tables still cannot form a module and reports only actual additions.
+Validation and compilation check `verification.json` and explicit logs before writing (RM793).
+Strict coordinate refusals say when to re-derive and when to correct the spelling (RM816).
+
+Derived floats now fold negative zero before the first compile, so a sidecar signature and
+the artifact digest can change on recompilation (RM792). Score overrides refuse unreadable
+identity lists (RM799). Duplicate figures name the competing intervals in any order (RM794),
+sign warnings give CSV lines even after a rejected row (RM811), and only a period prevalence
+figure needs a population hint (RM791).
+
 ## 2027-01-02 — RM820: body quotes match across inline markup (a minor, for 0.17)
 
 The literature pass ignores whitespace in literal body quotes. A regex can match either

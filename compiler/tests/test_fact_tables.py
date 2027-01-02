@@ -10,6 +10,7 @@ The two properties that matter most are opposites of each other, and both are pi
 
 import csv
 import hashlib
+import shutil
 from pathlib import Path
 
 import polars as pl
@@ -2038,3 +2039,24 @@ def test_missing_regex_pin(tmp_path: Path, table: str) -> None:
         assert result.warnings_summary["quote_counter_stale"] == 1
         assert "quote_title_unknown" not in result.warnings_summary
         assert any(study["pmid"] in w and "no literature row" in w for w in result.warnings)
+
+
+def test_derived_negative_zero_keeps_signature_and_digest(tmp_path: Path) -> None:
+    spec = shutil.copytree(
+        Path(__file__).resolve().parents[2] / "reference_examples/hboc_palb2", tmp_path / "spec"
+    )
+    path = spec / "gene_metrics.csv"
+    with path.open(newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    next(row for row in rows if row["mis_z"])["mis_z"] = "-0.0"
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    first = compile_module(spec, tmp_path / "first").manifest
+    reverse_module(tmp_path / "first", tmp_path / "reverse")
+    second = compile_module(tmp_path / "reverse", tmp_path / "second").manifest
+    assert first and second and first.gene_metrics and second.gene_metrics
+    assert first.content_signature == second.content_signature
+    assert first.gene_metrics.signature == second.gene_metrics.signature
+    assert first.artifact.digest == second.artifact.digest

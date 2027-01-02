@@ -42,7 +42,7 @@ from just_dna_compiler.compiler.tables import (
     _partner_message,
 )
 from just_dna_compiler.compiler.trait_fact_checks import _TRAIT_TABLES
-from just_dna_compiler.draft import field_category, model_for, stub_template
+from just_dna_compiler.draft import DRAFTABLE, field_category, model_for, stub_template
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +111,7 @@ _BINDING_TABLE = "pgs.csv"
 _RECOGNIZED_TABLES: frozenset[str] = frozenset(_TABLE_KIND_CSVS) | {"variants.csv"}
 
 
-def companions_for(kinds: Sequence[str]) -> list[str]:
+def companions_for(kinds: Sequence[str], *, existing: Sequence[str] = ()) -> list[str]:
     """The kinds to scaffold *beside* those asked for, with `COMPANION_KINDS`' conditional half applied.
 
     Public because a consumer passing the raw mapping through answers a question it cannot answer
@@ -120,7 +120,7 @@ def companions_for(kinds: Sequence[str]) -> list[str]:
 
     `variants.csv` still pulls `studies.csv` unconditionally — that direction has no condition, since
     the compiler requires grounding evidence for a variant claim however the module is composed.
-    `studies.csv` pulls `variants.csv` **only when nothing else recognised was requested**, which is
+    `studies.csv` pulls `variants.csv` **only when no lead is present or planned**, which is
     the "alone" its own justification always named: beside a binning table the studies row grounds the
     bins through `pmid` and the module needs no variant at all.
 
@@ -128,24 +128,26 @@ def companions_for(kinds: Sequence[str]) -> list[str]:
     same SNP core, including the studies its variants require (RM795).
 
     `model_terms.csv` and `score_references.csv` pull a local model's companions **unless `pgs.csv` is
-    requested** beside them, the author's signal that the model is bound (S231).
+    requested or present** beside them, the author's signal that the model is bound (S231).
+    Pass the nonempty tables already on disk as `existing` when extending a module.
     """
     requested = list(dict.fromkeys(kinds))
-    panel = _panel_additions(set(requested))
-    grounded_by_another_table = bool(_RECOGNIZED_TABLES.intersection(requested + list(panel)))
-    bound = _BINDING_TABLE in requested
+    present = set(requested).union(existing)
+    panel = _panel_additions(present) if not set(requested).isdisjoint(_PANEL_FILES) else ()
+    bound = _BINDING_TABLE in present
     companions: list[str] = []
+    fallback: list[str] = []
     for kind in requested:
-        if kind in _PANEL_FILES:
+        if kind in _PANEL_FILES or (kind in _MODEL_KINDS and bound):
             continue
-        if grounded_by_another_table and (kind == "studies.csv" or kind in _CORE_COMPANIONS):
-            continue
+        # Defer the SNP core until even a lead supplied by a companion counts.
+        target = fallback if kind == "studies.csv" or kind in _CORE_COMPANIONS else companions
         for companion in COMPANION_KINDS.get(kind, ()):
-            if companion in requested or companion in companions:
-                continue
-            if kind in _MODEL_KINDS and bound:
-                continue
-            companions.append(companion)
+            # Keep an existing required companion in the per-file refusal report.
+            if companion not in requested and companion not in target:
+                target.append(companion)
+    if _RECOGNIZED_TABLES.isdisjoint(present.union(companions, panel)):
+        companions.extend(fallback)
     return [*companions, *panel]
 
 
@@ -251,37 +253,16 @@ def scaffold_module(
     for kind in requested:
         model_for(kind)  # raises DraftError for a kind this format does not define
 
-    companions = companions_for(requested)
+    existing = [kind for kind in DRAFTABLE if _exists(spec_dir / kind)]
+    companions = companions_for(requested, existing=existing)
     plan = ScaffoldPlan(spec_dir=spec_dir)
     planned = requested + companions
-    # Explain each addition from the tables which prompted it. Later additions may
-    # also depend on it, but citing them here can make the explanation circular.
-    present = set(requested)
-    trigger = next((kind for kind in requested if kind in _CORE_COMPANIONS), None)
-    for companion in companions:
-        if companion in _PANEL_FILES:
-            users, options = _missing_partners(present)[0]
-            present.add(companion)
-            plan.warnings.append(f"{companion} added. {_partner_message(users, options)}")
-            continue
-        if companion == "variants.csv" and trigger is not None:
-            plan.warnings.append(
-                f"variants.csv added: {trigger} is a companion and the request has no annotation table."
-            )
-            continue
-        if companion == "studies.csv" and trigger is not None:
-            plan.warnings.append("studies.csv added: variants.csv requires grounding evidence.")
-            continue
-        plan.warnings.append(
-            f"{companion} added: a module carrying {', '.join(k for k in requested if companion in COMPANION_KINDS.get(k, ()))}"
-            f" does not compile without it."
-        )
-
-    local_model = bool(_MODEL_KINDS & set(planned)) and _BINDING_TABLE not in planned
+    present = set(planned).union(existing)
+    local_model = bool(_MODEL_KINDS & set(planned)) and _BINDING_TABLE not in present
     targets: list[tuple[Path, str]] = [(spec_dir / MODULE_SPEC, module_spec_template(name=name))]
     for kind in planned:
         text = _outcome_stub(rows) if kind == META_CSV and local_model else stub_template(kind, rows=rows)
-        if kind == _AXES_CSV and _PEOPLE_CSV in planned:
+        if kind == _AXES_CSV and _PEOPLE_CSV in present:
             # An axis alone has no required scale. With people every axis needs one.
             header, *body = text.splitlines()
             index = header.split(",").index("singular_value")
@@ -302,4 +283,32 @@ def scaffold_module(
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
     plan.written = bool(plan.created) and not dry_run
+
+    # Explain each addition from the tables which prompted it. Later additions may
+    # also depend on it, but citing them here can make the explanation circular.
+    present = set(requested).union(existing)
+    if requested and _RECOGNIZED_TABLES.isdisjoint(present.union(companions)):
+        plan.warnings.append("These tables cannot form a module alone. Add an annotation table.")
+    action = "planned" if dry_run else "added"
+    trigger = next((kind for kind in requested if kind in _CORE_COMPANIONS), None)
+    for companion in companions:
+        if spec_dir / companion not in plan.created:
+            present.add(companion)
+            continue
+        if companion in _PANEL_FILES:
+            users, options = _missing_partners(present)[0]
+            present.add(companion)
+            plan.warnings.append(f"{companion} {action}. {_partner_message(users, options)}")
+            continue
+        if companion == "variants.csv" and trigger is not None:
+            plan.warnings.append(
+                f"variants.csv {action}: {trigger} is a companion and the request has no annotation table."
+            )
+            continue
+        if companion == "studies.csv" and trigger is not None:
+            plan.warnings.append(f"studies.csv {action}: variants.csv requires grounding evidence.")
+            continue
+        reason = next(k for k in requested if companion in COMPANION_KINDS.get(k, ()))
+        plan.warnings.append(f"{companion} {action}: a module carrying {reason} does not compile without it.")
+
     return plan

@@ -386,3 +386,33 @@ def test_bound_lists_need_one_shared_member_at_the_judged_coordinate() -> None:
     assert recorded_verdicts(*place, [bound], alts="<DEL:92>") == set()
     assert recorded_verdicts("13", AUTHORED_START, "GG", [bound]) == set()
     assert recorded_verdicts("13", AUTHORED_START + 1, "G", [bound]) == set()
+
+
+@pytest.mark.parametrize("alt", [None, "T"])
+@pytest.mark.parametrize("binding", ["absent", "bare", "T", "GT", "GT,T", "elsewhere"])
+def test_strict_instruction_for_each_binding(alt: str | None, binding: str) -> None:
+    row = VariantRow(
+        rsid=RSID,
+        chrom=LOCUS[0],
+        start=AUTHORED_START,
+        ref="G",
+        alts=alt,
+        genotype=f"G/{alt or 'G'}",
+        state="risk",
+        conclusion="NUDT15",
+    )
+    start = AUTHORED_START + 6 if binding == "elsewhere" else AUTHORED_START
+    bound = {"bare": None, "absent": None, "elsewhere": "T"}.get(binding, binding)
+    judged = authored_coordinate_key(row.chrom, start, row.ref, alts=bound)
+    locus = _locus(None if binding == "absent" else "different_event", judged=judged)
+    outcome = resolve_from_table([row], {RSID: [locus]})
+    (refusal,) = outcome.channels(strict=True)[0]
+    advice = refusal.partition("compile without strict.")[2]
+    if binding in {"absent", "elsewhere"} or (alt and binding in {"bare", "GT"}):
+        assert "enrich --rederive" in advice
+    elif not alt and bound:
+        assert "correct the row stating it" in advice
+    elif not alt:
+        assert "correct the coordinate" in advice
+    else:
+        assert "correct the ALT or the coordinate" in advice

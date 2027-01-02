@@ -150,7 +150,12 @@ def test_only_stated_signs_take_part(effect: str, call: str) -> None:
         _row(state=effect, direction=effect, clin_sig=None, pathogenic=True, benign=True),
         _row(state=effect, direction=effect, clin_sig=call, pathogenic=False, benign=False),
     ]
-    assert table_checks._check_row_signs({"variants.csv": rows}) == []
+    assert (
+        table_checks._check_row_signs(
+            {"variants.csv": rows}, line_numbers={"variants.csv": range(2, 2 + len(rows))}
+        )
+        == []
+    )
 
 
 @pytest.mark.parametrize(
@@ -166,7 +171,7 @@ def test_only_stated_signs_take_part(effect: str, call: str) -> None:
 )
 def test_opposite_boolean_without_a_direction(call: str, flag: str) -> None:
     row = _row(state="neutral", direction=None, clin_sig=call, **{flag: True})
-    (message,) = table_checks._check_row_signs({"variants.csv": [row]})
+    (message,) = table_checks._check_row_signs({"variants.csv": [row]}, line_numbers={"variants.csv": [2]})
     assert f"{flag}=True" in message and f"clin_sig={call!r}" in message
 
 
@@ -214,7 +219,7 @@ def test_warnings_are_the_only_change_and_the_row_survives_reverse(
     assert again.manifest.artifact.digest == built.manifest.artifact.digest
     assert _findings(again.warnings) == _findings(built.warnings)
 
-    monkeypatch.setattr(validate, "_check_row_signs", lambda tables: [])
+    monkeypatch.setattr(validate, "_check_row_signs", lambda tables, *, line_numbers: [])
     baseline = tmp_path / "baseline"
     quiet = compile_module(spec, baseline)
     assert quiet.success and quiet.manifest is not None
@@ -227,3 +232,18 @@ def test_warnings_are_the_only_change_and_the_row_survives_reverse(
         del compilation.warnings_summary[code]
     compilation.compiled_at = quiet.manifest.compilation.compiled_at
     assert built.manifest == quiet.manifest
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_sign_examples_keep_the_file_line(tmp_path: Path, refused: bool) -> None:
+    spec = shutil.copytree(_EXAMPLES / "grch37_build", tmp_path / "spec")
+    rows = _read(spec / "variants.csv")
+    if refused:
+        rows[0]["chrom"] = "99"
+    rows[-1].update(state="protective", direction="risk", clin_sig="benign")
+    _write(spec / "variants.csv", rows)
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert bool(result.errors) == refused
+        effect, clinical = _findings(result.warnings)
+        for finding in (effect, clinical):
+            assert f"line {len(rows) + 1} " in finding

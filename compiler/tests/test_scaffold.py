@@ -10,6 +10,7 @@ recompile fixed point.
 import csv
 import io
 import shutil
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -67,7 +68,7 @@ _FILL_BY_KIND = {
 }
 
 
-def _fill_csv(path: Path) -> None:
+def _fill_csv(path: Path, **cells: str) -> None:
     """A closed-vocabulary column takes a member read off the field's own marker; everything else
     falls back to `"1"`, which is valid for a number or a free string and for nothing else. Derived
     rather than listed, so a new vocabulary column needs no edit here (S21 arrived as `layer: '1'`)."""
@@ -83,6 +84,7 @@ def _fill_csv(path: Path) -> None:
         for column, cell in row.items():
             if cell == TEMPLATE_PLACEHOLDER:
                 row[column] = values.get(column, "1")
+        row.update(cells)
         if row.get("unresolved") == "false" and not row.get("measure_min"):
             row["measure_min"] = "1"
         if path.name == "meta.csv" and path.with_name("model_terms.csv").exists():
@@ -689,3 +691,66 @@ def test_rm795_companions_alone_get_a_grounded_core(tmp_path: Path, kind: str) -
     assert companions_for([kind, "studies.csv"]) == ["variants.csv"]
     assert companions_for([kind, "variants.csv"]) == ["studies.csv"]
     assert all("variants.csv" not in companions_for([kind, t]) for t in _RECOGNIZED_TABLES)
+
+
+@pytest.mark.parametrize("kind", ["heritability.csv", "condition_facts.csv", "studies.csv"])
+def test_existing_lead_grounds_new_companion(tmp_path: Path, kind: str) -> None:
+    spec = shutil.copytree(_CYP2C19, tmp_path / "spec")
+    plan = scaffold_module(spec, kinds=[kind])
+    assert plan.created == [spec / kind]
+    _fill_csv(spec / kind)
+    result = validate_spec(spec)
+    assert result.valid, result.errors
+
+
+def test_existing_files_are_never_announced_as_added(tmp_path: Path) -> None:
+    spec = shutil.copytree(_CYP2C19.parent / "cyp2d6_structural", tmp_path / "spec")
+    first = scaffold_module(spec, kinds=["sv_extents.csv"])
+    assert first.created == [spec / "sv_extents.csv"]
+    assert not any("added" in w for w in first.warnings)
+    plan = scaffold_module(spec, kinds=["sv_extents.csv"])
+    assert not plan.created
+    assert not any("added" in w for w in plan.warnings)
+
+
+def test_dry_run_does_not_claim_to_have_added_a_file(tmp_path: Path) -> None:
+    plan = scaffold_module(tmp_path, kinds=["heritability.csv"], dry_run=True)
+    assert plan.warnings and all("added" not in w for w in plan.warnings)
+
+
+def test_companion_can_supply_the_lead() -> None:
+    for pair in (["heritability.csv", "score_references.csv"], ["studies.csv", "score_references.csv"]):
+        assert companions_for(pair) == ["model_terms.csv", "meta.csv"]
+        assert companions_for(pair[::-1]) == companions_for(pair)
+
+
+def test_every_single_and_pair_has_a_module_shape_or_an_explanation(tmp_path: Path) -> None:
+    unexplained = {}
+    for size in (1, 2):
+        for kinds in combinations(sorted(DRAFTABLE), size):
+            spec = tmp_path / "+".join(kinds)
+            plan = scaffold_module(spec, kinds=kinds, name="demo")
+            assert set(kinds) <= {path.name for path in plan.created}
+            _fill_module(spec)
+            # The generic fill gives every table the same rsID. A site cannot be
+            # both open and defining. Use a second site for this pair.
+            if set(kinds) == {"haplotypes.csv", "haplotype_open_positions.csv"}:
+                with (_CYP2C19 / "haplotypes.csv").open(newline="") as stream:
+                    site = next(csv.DictReader(stream))
+                _fill_csv(spec / "haplotype_open_positions.csv", rsid=site["rsid"])
+            # Beside a binding the terms come from the Catalog pass. Supply its
+            # actual sidecar and fill the requested tables with that model.
+            if "pgs.csv" in kinds and {"score_references.csv", "model_terms.csv"}.intersection(kinds):
+                catalog = _CYP2C19.parent / "metaprs_cad_override"
+                for name in ("pgs.csv", "catalog_score_terms.csv"):
+                    shutil.copyfile(catalog / name, spec / name)
+                if "model_terms.csv" in kinds:
+                    shutil.copyfile(catalog / "model_terms.csv", spec / "model_terms.csv")
+                else:
+                    with (catalog / "pgs.csv").open(newline="") as stream:
+                        binding = next(csv.DictReader(stream))
+                    _fill_csv(spec / "score_references.csv", model=binding["model"])
+            result = validate_spec(spec)
+            if not result.valid and not any("cannot form a module" in w for w in plan.warnings):
+                unexplained[kinds] = result.errors
+    assert unexplained == {}

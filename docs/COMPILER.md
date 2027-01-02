@@ -40,12 +40,14 @@ sources/licence gate and the verification blocks), `parquets` (the SNP-core and 
 `reverse` (`reverse_module`). A test that monkeypatches a private helper patches the submodule that
 looks the name up, not the package.
 
-- **`validate_spec(spec_dir, authority_keys=None, *, strict=False) -> ValidationResult`** — validate a
+- **`validate_spec(spec_dir, authority_keys=None, *, strict=False, resolve_with_ensembl=True,
+  ba1_threshold=BA1_ALLELE_FREQUENCY_THRESHOLD, log_files=None) -> ValidationResult`** — validate a
   spec dir without producing output; strips inject-only authority keys pre-validation (dropped keys →
   `.info`), runs `validate_bins` and the duplicate/identity checks, populates `.stats`. `strict` grades
   the mode-ladder findings at the severity a `strict` compile would, so a caller can *report* what
   strict would refuse without building anything — note it cannot see the unresolved-position gate,
   which lives in `compile_module` and needs a resolution table.
+  Pass the same `log_files` list to both Python calls to check the explicit logs before compilation.
 - **`content_signature(spec_dir) -> str`** — the stable, name-/Ensembl-independent content identity over
   the raw authored data CSVs (no compile, no resolution). It raises `ValueError` if a present data CSV is
   invalid or `load_spec` rejects `module_spec.yaml` (including missing, non-UTF-8 or malformed YAML).
@@ -96,7 +98,7 @@ looks the name up, not the package.
   metadata argument left `None` is read from the artifact's own `manifest.json`, and falls back to the
   bare-directory default only when there is no manifest (RM241, § Reverse).
 
-- **`load_csv_rows(path, row_model, file_label, genome_build=DEFAULT_GENOME_BUILD) -> (rows, errors,
+- **`load_csv_rows(path, row_model, file_label, genome_build=DEFAULT_GENOME_BUILD, *, line_numbers_out=None) -> (rows, errors,
   warnings)`** — the authored-CSV loader, **public since 0.5.1** (RM41). It was `_load_csv_rows`, and it
   was public in practice: `just-dna-enricher` consumes it across a package boundary in a dozen places,
   and a consumer wiring the pipeline server-side had the choice of a private symbol or a
@@ -105,6 +107,8 @@ looks the name up, not the package.
   `Optional` field like `MeasureBinRow.measure_kind` receives `None` rather than its default and fails
   on *type*) and **`genome_build` is told to each row** rather than read from it. `_load_csv_rows`
   remains as an alias, so nothing that imported it breaks.
+  Pass an empty list as `line_numbers_out` to collect the CSV line of each loaded row in order.
+  The header counts as line 1. A rejected record consumes its line without adding a row.
   Since 0.15 an encoding or CSV parser failure returns no rows, even if the failure came after a valid
   prefix. The error names the file. An encoding error gives the zero-based byte offset in the whole file.
 - **`just_dna_compiler.compiler.load.spec_csv_reader(path, *, error=None)`** (0.15, RM693) is the
@@ -974,6 +978,8 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
    carries, and the selected logo and readme are readable) — still before `output_dir.mkdir()`.
    Both commands report “README.md could not be read” for an unreadable `README.md`
    (`readme_unreadable`, RM793). An explicit readme path replaces the discovered one for this check too.
+   The same refusal names an unreadable `verification.json` at either location or an unreadable
+   explicit log. A readable but malformed attestation still draws `verification_unreadable`.
    Every `CompilationResult(success=False, …)` in
    `compile_module` sits above that call, held by an AST walk (`test_check_paths.py`, RM367): a refusal
    after the first write leaves a half-written artifact, and seven did until 0.8.
@@ -1018,7 +1024,7 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
    does not parse, and a `.jsonl` line that does not parse (the first such line numbered, blanks
    counted). The reason carries no interpreter error message, since it reaches `manifest.json`. There is
    no cap and no `_examples` truncation: the decision was to name each file, and `warnings_summary`
-   counts them. An explicit `log_files` list skips discovery, ships what it names and draws no warning. `validate_spec` runs the
+   counts them. An explicit `log_files` list skips discovery and checks readability before copying. `validate_spec` runs the
    same discovery (`discover_logs`), so the pre-flight names what will stay behind (RM367).
    A file beside the spec that is not `*.log` is outside this: the top level discovers `*.log` only, and
    an unknown file there is the spec directory's ordinary tolerance. The readme is discovered from
@@ -2092,11 +2098,11 @@ The preflight checks categories against surviving annotation rows whose models d
 `category`. Without such a table it withholds `trait_category_unused`. A table with that column
 but no section names still allows the check. Case and spacing differences compare equal.
 A repeated condition key is a duplicate even across units. Keep the figure in one source unit.
-When two rows for the same figure give different intervals, the refusal names both and says
+When a group states different intervals, even beside rows with none, each refusal names the choices and says
 “Choose one interval” (RM794). For example, report the median with either its middle half or its
 95% confidence interval. The key and the refusal code stay the same.
 
-For `period_prevalence`, put the observation period in `population`. An empty cell draws a warning
+For a `period_prevalence` figure, put the observation period in `population`. An empty cell draws a warning
 in both modes (RM791). The compiler cannot tell whether a filled free-text cell names a period.
 A source name joins to the annotation
 layer of `licensing.csv` (also read as `sources.csv`), including under `derived/`. This is the
@@ -2191,7 +2197,7 @@ enricher's identifier rosters), and the enricher's `gene_metrics._NOT_THE_MODULE
 tier cannot import the compiler, so `reference._AUTHORED_NON_KIND_MODELS` is declared there and a test
 asserts it equals the registry's models.
 
-**One loader**, `load_authored_table(spec_dir, csv_name)`, in this order: absent is `([], [], [])`; the
+**One loader**, `load_authored_table(spec_dir, csv_name, *, line_numbers_out=None)`, with the same optional line list as `load_csv_rows`. In order, absent is `([], [], [])`; the
 rows parse or they do not; a present file with no rows is refused; the duplicate key; the entry's
 `row_checks`. Both entry points load all three once, through this loader. **A refused table keeps its
 rows for the other checks.** Both entry points refuse before a parquet is built, but the pre-flight's
@@ -2499,6 +2505,7 @@ Other values, including `neutral`, `unknown`, `contested` and empty cells, suppl
 
 Validate and compile warn once per table and code, even under `strict`. Each warning counts
 affected rows and shows up to three examples in authored order with the conflicting values.
+Each example gives `line N` in the file, counting the header and any earlier rejected rows.
 A row counts once for a clinical call even if several cells oppose it. No value is inferred
 or changed. The enricher’s comparison with ClinVar is independent.
 
@@ -2712,8 +2719,9 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 
 - **section facts** (0.16) — `trait_category_unused` identifies an `unused category` once per affected table.
   `condition_source_terms_unknown` says `commercial terms are unknown` once for the affected sources.
-  `period_prevalence_missing_population` (0.17, RM791) counts affected rows once per table
-  and says “Name the period in population.” The figure is kept, including under `strict`.
+  `period_prevalence_missing_population` (0.17, RM791) counts figures with an empty `population`
+  in one warning for `condition_facts.csv`. A zero or a reported range counts. A row with no
+  figure does not. The warning says “Name the period in population.” The figure is kept, including under `strict`.
   Both commands report these in either mode and keep the rows.
 - **structural-variant extents** (0.15) — `sv_extent_describes_nothing`: `describe nothing the module matches`,
   in both modes
@@ -3132,6 +3140,10 @@ coordinate.” The best-effort warning is unchanged.
 Two further strict messages cover a blank ALT and a missing verdict (RM816). When the verdict
 binds a different event to an ALT at the blank row's coordinate, “ALT … was judged at this coordinate as a different event”
 names the allele to inspect, and says to re-derive if no row states it any more (the verdict outlives a deleted row). A verdict on the coordinate alone cannot identify that sibling.
+For a blank ALT, correct the coordinate if it was judged a different event. If the judgement
+belongs to another coordinate, re-derive first. For a stated ALT, re-derive a coordinate-only
+judgement to check the allele. If a judged list containing that ALT records a different event,
+correct the ALT or the coordinate.
 With neither verdict nor judged coordinate, run `just-dna-enricher enrich --rederive` if the
 reference can judge the spelling. If the disagreement persists, correct the ALT or the coordinate.
 Without the needed bases a new judgement can still be `undecided`.
@@ -3500,7 +3512,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `provenance_invalid` | provenance.json does not validate | Make `provenance.json` a valid provenance document. | `manifest.py:ancillary_errors` |
 | `provenance_unreadable` | provenance.json could not be read | Make `provenance.json` readable (permissions, encoding, the path given). | `manifest.py:ancillary_errors` |
 | `logo_unreadable` | the selected logo could not be read | Check the file permissions or replace the logo. | `manifest.py:ancillary_errors` |
-| `readme_unreadable` | the selected readme could not be read | Check the file permissions or replace the readme. | `manifest.py:ancillary_errors` |
+| `readme_unreadable` | the selected readme, verification file or explicit log could not be read | Check permissions or replace the named file. | `manifest.py:ancillary_errors` |
 | `ancillary_extension_unsupported` | a logo or readme whose extension the manifest cannot carry | Rename the logo or readme to an extension the manifest carries. | `manifest.py:_extension_error` |
 | `overlay_operations_mixed` | one key group carrying more than one operation | Give each overlay key group one operation. | `overrides.py:overlay_coherence_errors`, `overrides.py:_spelling_errors` |
 | `overlay_field_stated_twice` | one cell stated twice under two spellings of a key | State each overlay cell once, under one spelling of the key. | `overrides.py:_spelling_errors` |
@@ -3538,15 +3550,18 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 
 For `scaffold`, a request for `heritability.csv`, `condition_facts.csv` or `sv_extents.csv` with
 no annotation table adds `variants.csv` and its grounding `studies.csv` if missing (RM795).
-`companions_for` checks the whole plan, including panel additions. With a lead table such as
-`haplotypes.csv` already planned, these companions add neither file.
+`scaffold_module` passes the nonempty tables in the directory as `existing` to `companions_for`.
+A lead on disk, in the request or supplied by another rule (including panel additions and
+local model terms) suffices. If the plan still lacks an annotation table, the scaffold warns
+that the tables cannot form a module alone. A dry run says “planned”. Only a file created
+by the run is called “added”.
 
 `just-dna-compiler` (Typer) is a thin shell over the Python API. Exit 0/1, CI/registry-gateable.
 `validate`, `compile` and `close` print `error codes: <code>=<count>, …` after their error lines (RM378).
 
 | Command | Python API | Notes |
 |---|---|---|
-| `validate <spec>` | `compiler.validate_spec` | `--strip-identity` / `--authority-key`, `--strict/--best-effort`, `--resolve/--no-resolve` and `--ba1-threshold` (RM367: pass the switches the compile will get). Read-only — it never stamps a closure. `test_check_paths.py` asserts the command forwards every `validate_spec` parameter |
+| `validate <spec>` | `compiler.validate_spec` | `--strip-identity` / `--authority-key`, `--strict/--best-effort`, `--resolve/--no-resolve` and `--ba1-threshold` (RM367: pass the switches the compile will get). Read-only — it never stamps a closure. `test_check_paths.py` asserts the command forwards every `validate_spec` parameter except the API-only `log_files` |
 | `close <spec>` | `compiler.close_module` | `--by`, `--private-key`. Writes the RM73 closure into `verification.json`, bound to the authored bytes. Refuses an invalid spec; a warning does not refuse |
 | `compile <spec> <out>` | `compiler.compile_module` | `--strict/--no-strict`, `--resolve/--no-resolve`, `--compression`, `--compiled-by`, `--ensembl-reference`, `--ba1-threshold` (RM278), and the **deprecated** `--ensembl-cache` (routes to the enricher; removed at 1.0). Prints `digest`, `content_signature`, `resolution_mode`/`fully_resolved`/`resolution_signature`; `fully_resolved: True (over N variant row(s), every position authored, so nothing needed resolving)` when no resolution table and no `--ensembl-cache` filled a position (RM684), the bare `(over N variant row(s))` otherwise |
 | `signature <spec>` | `compiler.content_signature` | No compile, no reference. On `ValueError` the command writes the diagnosis to stderr, leaves stdout empty and exits 1. |

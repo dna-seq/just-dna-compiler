@@ -32,6 +32,7 @@ from just_dna_format.normalize import normalize_utc_timestamp
 from just_dna_format.spelling import ChromCell
 from just_dna_format.vocab import (
     VALID_FREQUENCY_STATUS,
+    canonical_double,
     check_vocab,
     normalize_population,
     validate_population,
@@ -218,6 +219,11 @@ class FrequencyRow(BaseModel):
         if self.allele_count is None or not self.allele_number:
             return None
         return self.allele_count / self.allele_number
+
+    @field_validator("faf95")
+    @classmethod
+    def _canonical_faf95(cls, value: float | None) -> float | None:
+        return canonical_double(value, "faf95")
 
     @field_validator("population")
     @classmethod

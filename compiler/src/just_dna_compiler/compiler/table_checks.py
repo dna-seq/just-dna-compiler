@@ -1224,7 +1224,7 @@ def _stated_sign(row: BaseModel, field: str) -> int | None:
 
 
 def _sign_example(row: BaseModel, index: int, fields: Sequence[str]) -> str:
-    label = f"row {index}"
+    label = f"line {index}"
     if isinstance(row, VariantRow):
         label += f" ({row.variant_key} genotype {row.genotype})"
     elif hasattr(row, "_KEY_FIELDS"):
@@ -1234,7 +1234,7 @@ def _sign_example(row: BaseModel, index: int, fields: Sequence[str]) -> str:
     return f"{label}: " + ", ".join(f"{name}={getattr(row, name)!r}" for name in fields)
 
 
-def _check_row_signs(tables: _Tables) -> list[str]:
+def _check_row_signs(tables: _Tables, *, line_numbers: Mapping[str, Sequence[int]]) -> list[str]:
     """Compare the original authored rows once, regardless of locus expansion. Never infer a sign.
 
     One example per row and reason, even when the clinical call opposes several cells.
@@ -1244,7 +1244,10 @@ def _check_row_signs(tables: _Tables) -> list[str]:
     for name in sorted(_SIGN_TABLES):
         effects: list[str] = []
         clinical: list[str] = []
-        for index, row in enumerate(tables.get(name, ()), start=1):
+        rows = tables.get(name, ())
+        if not rows:
+            continue
+        for index, row in zip(line_numbers[name], rows, strict=True):
             state = _stated_sign(row, "state")
             direction = _stated_sign(row, "direction")
             if state is not None and direction is not None and state != direction:

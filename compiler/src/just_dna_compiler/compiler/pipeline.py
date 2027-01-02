@@ -980,7 +980,11 @@ def compile_module(
     # were judged while being copied, after the parquets, so a malformed `provenance.json` refused a
     # compile that had already filled its output directory.
     ancillary = ancillary_errors(
-        spec_dir, provenance_file=provenance_file, logo_file=logo_file, readme_file=readme_file
+        spec_dir,
+        provenance_file=provenance_file,
+        logo_file=logo_file,
+        readme_file=readme_file,
+        log_files=log_files,
     )
     if ancillary:
         return CompilationResult(success=False, errors=ancillary, warnings=all_warnings)
