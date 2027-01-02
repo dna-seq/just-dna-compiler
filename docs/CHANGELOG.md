@@ -77,7 +77,7 @@ shortens every escaped name in coverage (RM804). Supplement and regex limits abo
 86,400 seconds are refused before the run. A dead reader no longer costs the next file
 its search (RM801).
 
-## 2027-01-02 — 0.17 review round 1, checks and schema: RM795, RM793, RM816, RM792, RM799, RM794, RM811, RM791 (a minor, for 0.17)
+## 2027-01-02 — RM795, RM793, RM816, RM792, RM799, RM794, RM811, RM791: 0.17 review round 1, the checks and schema classes (a minor, for 0.17)
 
 Adding a companion to a module no longer invites unnecessary variants and studies stubs.
 The scaffold warns if the tables still cannot form a module and reports only actual additions.
