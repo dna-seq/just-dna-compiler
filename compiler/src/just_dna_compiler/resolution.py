@@ -2023,7 +2023,8 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                         " The judged ALT list overlaps this spelling and records a different event. "
                         "Please correct the ALT or the coordinate."
                     )
-                else:
+                elif not twin:
+                    # A PAR twin already ends in its own instruction: author the X spelling.
                     refusal += (
                         " The recorded verdict covers the coordinate alone. Run "
                         "`just-dna-enricher enrich --rederive` to judge the current ALT. "
@@ -2044,9 +2045,8 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                         )
                         break
                 else:
-                    refusal += (
-                        " The coordinate itself was judged a different event. Please correct the coordinate."
-                    )
+                    if not twin:
+                        refusal += " The coordinate itself was judged a different event. Please correct the coordinate."
             elif not twin and any(lo.judged_coordinate for lo in loci):
                 refusal += (
                     " No recorded verdict applies to this coordinate. Run "
