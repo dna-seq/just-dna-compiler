@@ -2901,23 +2901,62 @@ that reaches compile with a DOI-only citation a check needs pinned.
 
 ## RM820 — a quote that crosses inline markup is searched with a space the page does not have, and the miss can be settled as absent
 
-**Severity** medium · **Status** open — **a minor, release undecided** (found by RM815's measurement, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature._jats_article`) · *related* RM815, RM119, `@quote-attestation`
+**Severity** medium · **Status** open — **a minor, decided: 0.17** (found by RM815's measurement, the lead, 2027-01-01; sized by the pm, 2027-01-02, after a measurement) · **Owner** enricher (`literature._jats_article`) · *related* RM815, RM119, `@quote-attestation`
 
 **What happens.** The article body is built from the JATS by joining text with a space at every tag. A quote copied from the page has no space there. Reproduced on PMC's own XML (the probe `docs/probes/S290_ARCHIVES.md` § 6.2, on the `build/017-s290` branch until it merges): in PMC5764389 `(Table <xref>1</xref>) were` is searched as `(Table 1 ) were`, so the verbatim quote `(Table 1) were` is not found; in PMC7366647 `<italic>N</italic><sub>cases</sub>` is searched as `N cases` against the quote `Ncases`.
 
 **Why it matters.** Where every supplement of the article was read, the search counts as complete and the miss is settled: a quote that is in the paper is recorded as absent from it. That is the one answer the pass must never give wrongly.
 
-**Proposed.** Join inline elements (`xref`, `italic`, `bold`, `sub`, `sup`, and the like) without a space, and block elements with one; or search a second spelling with the tag-boundary spaces removed. Measure on the recorded payloads which quotes of the curated modules change verdict, in both directions, before choosing.
+**Measured (the pm, 2027-01-02).** Every distinct (PubMed id, quote) pair in the `studies.csv` files of this machine's repositories (615 files,
+copies and fixtures among them, so this is no sample of published modules) was searched in the JATS body from PMC's store: 1,923 pairs on 135 articles.
+
+| Found in the body | Pairs |
+|---|---|
+| under both spellings | 187 |
+| only with inline elements joined without a space: **missed today** | **77** |
+| only with today's space at every tag | 20 |
+| under neither, but with white space left out of both sides: **missed today** | **5** |
+| not in the body at all (mostly rows of supplement tables) | 1,634 |
+
+So 82 of the 289 quotes that are in a body, 28 %, are missed today. **Joining inline elements alone would lose 20 that are found today**: they were
+copied from text spelled with the spaces (`in HFE , with`). Leaving white space out invents nothing that was seen: each quote searched in 25
+articles it does not cite (48,075 trials, run twice with different draws) was found there and not by the two spellings 16 and 11 times. All 11 of the second run, and the six printed of the
+first, are a paper's title, standing in the other article's reference list. Scripts and bodies: `/data/just-dna-repro/rm820/`.
+
+**Decided.** A quote is in an article's body when it is there **with all white space left out of both sides**, case folded as today. It is one comparison and it covers all four
+found rows. It applies to every article body (JATS, BioC, a preprint's JATS); a quote's search in a supplement stays as it is, unmeasured. A regex cannot be
+compared so: it runs over the body with inline elements joined, then over today's text, and matches if either does, each run under the usual time limit. An unknown element counts as a block.
+`normalized_quote` does not change, since RM809's digest is made with it.
+
+**Why 0.17 and no patch.** A settled miss is not asked again by 0.16. In 0.17 every row without RM809's digest is searched again by the next online
+run, so the wrong "absent" verdicts already stored are corrected there. The two must ship together.
+
+**Tests.** The two articles above, one quote of each of the four found rows, and a quote with one changed digit, which must stay not found.
 
 ## RM821 — a licence or accession link inside a supplement's markup is taken for a supplement file, so a complete search reads as incomplete
 
-**Severity** low · **Status** open — **a minor, release undecided** (found by RM815's measurement, the lead, 2027-01-01; to be sized by the pm) · **Owner** enricher (`literature._jats_article`) · *related* RM815, RM767, RM803
+**Severity** low · **Status** open — **a minor, decided: 0.17** (found by RM815's measurement, the lead, 2027-01-01; sized by the pm, 2027-01-02) · **Owner** enricher (`literature._jats_article`) · *related* RM815, RM767, RM803
 
 **What happens.** `_jats_article` takes every `xlink:href` inside `<supplementary-material>` as a supplement's name. F1000Research puts the data's licence there, so `http://creativecommons.org/publicdomain/zero/1.0/` becomes a file called `1.0`; an `<ext-link>` to a DOI or an accession does the same, and three articles carry an unfilled template, `${data-license-link}`. PMC's store has no such file, so the pass asks Europe PMC for its archive and names the file unread. Measured in `docs/probes/S290_ARCHIVES.md` § 6.1 (on the `build/017-s290` branch until it merges): 53 of 80 F1000Research articles, none of the other 38; in 12 of the 53 it is the only gap, so it alone keeps a miss open and costs one archive request.
 
 **The direction of the error is the safe one:** a verdict is withheld, never wrong.
 
-**Proposed.** Take a supplement's name only from the elements that carry a file (`media`, `graphic`, `inline-supplementary-material` and the element's own `xlink:href`), never from `license` or `ext-link`, and never a name that is a URL's last path segment of another host.
+**Decided.** Leave out a link on a `license` element, or on anything inside `permissions`, and nothing else. **An `ext-link` stays a name that was not read**: in two of the
+three articles with one to a URL it is a DOI of the article's own data (`dx.doi.org/10.5256/f1000research…`), so dropping it would settle a miss that is open. Counted on the 124 article files of the probe: `license` holds
+63 of the 77 links that are not a `media` file, in 51 files. An `ext-link` holds the other 14, in 5. Of the 135 other cited articles read for RM820, none has either.
+
+## RM822 — the download deadline an article was measured on PMC's store only; Europe PMC's archive route was never timed
+
+**Severity** low · **Status** open — **a patch, decided: a probe beside 0.17, which does not wait for it** (a residual of RM801's build and of RM815's measurement, the lead, 2027-01-01; sized by the pm, 2027-01-02) · **Owner** enricher (`literature`, `supplement_seconds`) · *related* RM801, RM815, RM803
+
+**What is missing.** RM801 gives an article one download deadline, `supplement_seconds` (300 s), shared by the store's listing, its objects and Europe PMC's archive. RM815 measured the store alone (the slowest article: 8.9 s): its bounds excluded Europe PMC, whose archive the pass would have asked for in 53 of the 118 articles. An archive is one request for all of an article's files, so its time is not bounded by what the store showed.
+
+**Measure.** Time Europe PMC's archive for the same 118 articles, within its rate limits, and say whether the slowest finishes in half of `supplement_seconds`, the rule RM815 applied to the store. If it does not, the deadline becomes twice
+the slowest article, rounded up to a minute. It returns to the pm past 10 minutes, or when more than one article in ten gets no answer.
+
+**Bounds (the pm, 2027-01-02).** One request at a time, 20 GB, bytes under `/data/just-dna-repro/s290/`, the counts in the same probe. Europe PMC's `fullTextXML` answered 500 to one request
+at about 01:20 CET on 2027-01-02, so check that the archive route answers before the run. If it is down until the cut, 0.17 ships with the deadline it has and the
+known issue says so: an article out of time stays open, which is the safe direction.
 
 # Not format scope
 

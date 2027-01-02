@@ -8,7 +8,7 @@ in [ROADMAP_HISTORY.md](ROADMAP_HISTORY.md) § The 0.16 minor.
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.17** (the odd minor after 0.16) | fixes | Placed in 0.17 as RM_TOC records each: the classes 0.16's review rounds placed here, RM791 to RM804 (the pm, 2026-12-30; the rounds are in [history/ROADMAP_0_16.md](history/ROADMAP_0_16.md)); RM809 to RM811, and RM816 to RM818. RM674, a mirrored indel site split into its two events, left for 0.19 with RM785 on 2027-01-01, after its sixth pass ([PROPOSAL_0_17](proposals/PROPOSAL_0_17.md)). RM815 is a measurement beside them. RM805 and RM683's part 2 are placed in 0.18. Scoped by the pm on 2027-01-01, below |
+| **0.17** (the odd minor after 0.16) | fixes | Placed in 0.17 as RM_TOC records each: the classes 0.16's review rounds placed here, RM791 to RM804 (the pm, 2026-12-30; the rounds are in [history/ROADMAP_0_16.md](history/ROADMAP_0_16.md)); RM809 to RM811, RM816 to RM818, and RM820 and RM821. RM674, a mirrored indel site split into its two events, left for 0.19 with RM785 on 2027-01-01, after its sixth pass ([PROPOSAL_0_17](proposals/PROPOSAL_0_17.md)). RM815 and RM822 are measurements beside them. RM805 and RM683's part 2 are placed in 0.18. Scoped by the pm on 2027-01-01, below |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
@@ -27,7 +27,7 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 # 0.17's scope
 
 An odd minor: fixes and decided work (RELEASE_CYCLE.md § Tic/tac). **Scoped by the pm, 2027-01-01**: 19 items and one
-measurement, all decided (the same evening RM674 and RM785 left and RM817 and RM818 joined), so no interview is owed. Each has its entry in [ROADMAP.md](ROADMAP.md). They are built as six
+measurement, all decided (the same evening RM674 and RM785 left and RM817 and RM818 joined, and the next night RM820 and RM821), so no interview is owed. Each has its entry in [ROADMAP.md](ROADMAP.md). They are built as six
 pieces, in this order:
 
 | # | Piece | Items | Why together, and in this place |
@@ -35,7 +35,7 @@ pieces, in this order:
 | 1 | A row that contradicts itself | RM811 | Medium, and the widest gain: it would report 105 of 146 reversed cells that `strict` passes today. Needs nothing else |
 | 2 | What a quote's verdict was about | RM809, RM810, RM817, RM818 | Medium; one digest column and one title column in `literature.csv`, one round |
 | 3 | *Out: mirrored indel sites* | *RM674, with RM785, to 0.19* | Two passes here, after four in 0.16, and the sixth stopped at its own gate on one input set. By the limit set beforehand it leaves, and holds no cut |
-| 4 | The literature reader | RM815 first, then RM800 to RM804 | One module. The measurement may move RM801's budget |
+| 4 | The literature reader | RM815 first, then RM800 to RM804, then RM820 and RM821; RM822 beside them | One module. RM815 set RM801's budget at 2 minutes. RM820 ships with RM809, whose digest makes the stored wrong verdicts searched again |
 | 5 | Messages and guards in the compiler | RM791, RM793 to RM797, RM816 | Small, independent, words or one check each |
 | 6 | The schema tier | RM792, RM798, RM799 | Small; the `-0.0` walk touches every authored float |
 
@@ -44,6 +44,12 @@ No new feature: that is 0.18's, with RM805, RM683's part 2 and AlphaMissense's s
 
 **When it cuts:** not before the three consumers have integrated 0.16 (D24). The branch opens now, from the cut of
 0.16.0: building waits on no publish.
+
+**The review and the preview (the pm, 2027-01-02).** The first review round waits on no publish: it starts when RM820 and RM821 are on
+`build/017-reader`, `0.17` is merged into that branch, and its full acceptance is green, and it reads the whole of 0.17 there. What needs the `v0.16.0` tag (three test files, and the
+fast-forward of `0.17`) runs when the tag is there and holds the cut, not the review. **0.17 has a consumers' preview**, though an odd minor: it adds fields to
+`literature.csv` that an older reader refuses, and a recompiled module publishes zero checked quotes until one online run, so consumers must move something. The note goes out when the
+last planned item is merged into `0.17`, so after 0.16.0 is public; nobody can try 0.17 before they have 0.16.
 
 **0.16.1, the patch beside it:** RM813 and RM814 on `main`, RM813 first, since it can turn a parallel run red by chance.
 
