@@ -501,7 +501,7 @@ def ancillary_errors(
             elif kind == "logo":
                 errors.append(CodedError("logo_unreadable", f"{name} could not be read: {exc}"))
             else:
-                errors.append(CodedError("readme_unreadable", f"{name} could not be read: {exc}"))
+                errors.append(CodedError("file_unreadable", f"{name} could not be read: {exc}"))
     return errors
 
 

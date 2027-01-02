@@ -154,7 +154,7 @@ def test_rm793_unreadable_readme_refuses_before_output(spec: Path, tmp_path: Pat
     compiled = compile_module(spec, out, strict=strict)
     assert not checked.valid and not compiled.success
     assert checked.errors == compiled.errors
-    assert checked.errors_summary == compiled.errors_summary == {"readme_unreadable": 1}
+    assert checked.errors_summary == compiled.errors_summary == {"file_unreadable": 1}
     assert "README.md could not be read" in checked.errors[0]
     assert not out.exists()
 
@@ -171,7 +171,7 @@ def test_rm793_explicit_readme_takes_precedence(spec: Path, tmp_path: Path) -> N
     assert validate_spec(spec).valid
     out = tmp_path / "out"
     result = compile_module(spec, out, readme_file=chosen)
-    assert result.errors_summary == {"readme_unreadable": 1}
+    assert result.errors_summary == {"file_unreadable": 1}
     assert "chosen.md could not be read" in result.errors[0]
     assert not out.exists()
 
@@ -201,7 +201,7 @@ def test_remaining_ancillary_files_refuse_before_output(
     built = compile_module(spec, out, strict=strict, log_files=logs)
     assert not pre.valid and not built.success and not out.exists()
     assert pre.errors == built.errors
-    assert pre.errors_summary == built.errors_summary == {"readme_unreadable": 1}
+    assert pre.errors_summary == built.errors_summary == {"file_unreadable": 1}
     assert f"{path.name} could not be read" in pre.errors[0]
 
 
@@ -216,5 +216,5 @@ def test_compile_refuses_explicit_unreadable_log_outside_spec(spec: Path, tmp_pa
         pytest.skip("this user can read a mode-zero file")
     out = tmp_path / "out"
     built = compile_module(spec, out, log_files=[log])
-    assert built.errors_summary == {"readme_unreadable": 1}
+    assert built.errors_summary == {"file_unreadable": 1}
     assert log.name in built.errors[0] and not out.exists()

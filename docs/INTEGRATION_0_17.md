@@ -37,7 +37,7 @@ For consumers of compiler results, the additional closed member is listed separa
 
 | New result code | Vocabulary | Where it appears |
 | --- | --- | --- |
-| `readme_unreadable` | `VALID_ERROR_CODES` | `errors_summary` on validation or compilation failure (RM793) |
+| `file_unreadable` | `VALID_ERROR_CODES` | `errors_summary` on validation or compilation failure (RM793) |
 
 ### New public names and fields
 
@@ -64,6 +64,10 @@ in any combination or between a digit and a period or comma. Joining across inli
 markup alone is suspect only between digits. One clean occurrence settles a hit, even
 after a suspect one. No occurrence gives a body miss. Only suspect occurrences leave
 the quote unchecked unless a regex or supplement supplies a hit.
+
+Spacing changes around a sign before a number are suspect when they turn a range
+or subtraction into a signed number or vice versa. For example, `0.2 - 0.5` cannot
+by itself confirm `-0.5`. Inline markup alone makes no difference.
 
 A JATS regex can match either joined inline text or the earlier spaced spelling. A miss
 on BioC or a text-only client stays unchecked because the joined spelling is unavailable.
@@ -103,9 +107,15 @@ including those from the article XML, to at most 160 characters each. The stored
 **Literature pins (RM809, RM810).** Run `just-dna-enricher literature SPEC_DIR` online after
 upgrading. A completed search records the current count and digest even for an absent PMID,
 no retrievable text or a regex timeout. A null `quotes_found` still settles nothing.
-An unanswered download or an expired download deadline keeps the old verdict for retry on
-the next plain run. A 404 or local limit can replace a stronger verdict, including a manual
-one. Replacements name the pass as source. Check each reported decrease, restore access,
+A fresh search counts hits in readable text even if a download fails. Only an unreachable
+body with an open quote prompts an automatic retry on a current pin. Repeat unanswered
+supplement requests with `--rederive`. A failed store listing remains a gap through the archive
+fallback. Refused media and HTTP 4xx except 408, 425 and 429 are definite answers.
+A stale pin waits without a digest after an outage unless every quote was found.
+A current pin keeps its counts and digest when `--rederive` gets no answer. Failure to
+retrieve the abstract does not prevent a body search. The pass refreshes the quote fields
+and leaves `source` naming whoever supplied the identifiers. A decrease is reported only
+for unchanged locators or an older digestless row with the same count. Restore access,
 install `just-dna-enricher[supplements]` or raise the indicated byte or reading limit before
 `--rederive`. Offline the pin stays unchanged. With `--no-fulltext`, titles and a zero count
 can still be filled. Verdicts requiring a search wait.
@@ -126,7 +136,8 @@ Read `quotes_authored - quotes_checked` for the unsettled total, including unexa
 Where the module carries `literature.csv`, `quote_counter_stale` also names any quoted PMID
 without a row. Recheck any `quotes_found` or `quote_source` correction and add a `quote_digest`
 entry for that PMID to `overrides.csv` using the digest in the warning. Until then the correction
-contributes no checked or found quotes. The pass shows differing manifest totals separately.
+contributes no checked or found quotes and the compiled and reversed rows carry no digest.
+The pass shows differing manifest totals separately.
 
 - **Resolution (RM798).** The producer lists dbSNP. A non-human module with a human dbSNP placement
   now draws `derived_rows_of_another_species`. A cache link alone still leaves the authority unknown.
@@ -137,7 +148,7 @@ contributes no checked or found quotes. The pass shows differing manifest totals
 - **Section facts (RM791, RM794).** Both modes warn once for `period_prevalence` figures with empty
   `population`. Name the period there. A duplicate figure with two different intervals still fails
   with `duplicate_row_key`, now naming the intervals across the whole group in either order.
-- **Unreadable files (RM793).** Validation and compilation return `readme_unreadable` before
+- **Unreadable files (RM793).** Validation and compilation return `file_unreadable` before
   creating output for an unreadable readme, `verification.json` or explicit log. The message names
   the file. Both Python entry points accept `log_files`. The commands still discover logs.
 - **Scaffolding (RM795).** With no annotation table planned, requesting `heritability.csv`,

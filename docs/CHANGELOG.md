@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-02 — RM809: hits in readable text survive an incomplete search (a minor, for 0.17)
+
+A fresh search records which quotes it counted. An unreachable body is retried while a
+quote remains open. For unanswered supplements the report names the article and suggests
+`--rederive`. A failed repeat search keeps a current verdict. An abstract lookup failure
+no longer blocks a body search, and editing a quote no longer triggers a count drop report.
+
+A curator's identifiers keep their source. An unbound correction loses the digest on
+compile, so reverse cannot certify it. The body reader checks whether spacing changes a
+sign's role (RM820). The new refusal for an unreadable ancillary file is `file_unreadable`
+(RM793).
+
 ## 2027-01-02 — RM809: completed quote searches stay pinned even without a verdict (a minor, for 0.17)
 
 The literature pass now remembers which quotes it searched even when the article has no
@@ -209,7 +221,7 @@ and asks the author to choose one. The grouping rule is unchanged.
 ## 2027-01-01 — RM793: an unreadable readme stops the compile before the first write (a minor, for 0.17)
 
 A selected `README.md` with no read permission used to pass validation and leave a partial
-artifact when copying failed. The shared ancillary check now reports `readme_unreadable`
+artifact when copying failed. The shared ancillary check now reports `file_unreadable`
 through both commands before the compiler creates the output directory. The same check
 covers an explicit readme path. Logo and provenance failures keep their own codes.
 

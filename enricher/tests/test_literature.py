@@ -538,8 +538,9 @@ _MAINTENANCE = "<html><body>Scheduled maintenance</body></html>"
         (500, None, "unreachable"),
         # RM361: before it, every status below 500 and every 200 that was not JSON read as `absent`,
         # which is permanent — a throttle, a retired route and a maintenance page were never asked again.
+        # RM809 makes refusals definite at the pass boundary, keeping the retired route distinct.
         (429, None, "unreachable"),
-        (403, None, "unreachable"),
+        (403, None, "absent"),
         (410, None, "retired"),
         (200, _MAINTENANCE, "unreachable"),
     ],
@@ -553,6 +554,7 @@ def test_every_way_bioc_has_no_text_reads_as_not_retrieved(
     and the 500 is a request that never got an answer, which the next run asks again. Until RM258 all
     three wrote the same row, and the 500's was never asked about again. RM361 narrowed `absent` to
     those first two: anything else the service sends never answered the question.
+    Since RM809 a 403 also ends the search, while 410 keeps its own retired status.
     """
     spec = _spec(tmp_path / "s", f"rsid,pmid,provenance_quote\nrs334,{_REAL},anything\n")
     result = enrich_literature(
@@ -1803,7 +1805,7 @@ def test_quote_refresh_keeps_summary_when_no_text_answers(tmp_path: Path, status
     spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},{quote}\n")
     path = _legacy_quote_pin(spec, verdict=verdict)
     search = _supplement_search(None)
-    if status == 404:
+    if status in (404, 410):
         # Neither a body nor an abstract to search, even though both hosts answered.
         next(r for r in search["resultList"]["result"] if r["pmid"] == _REAL).pop("abstractText")
     result = enrich_literature(
@@ -1814,10 +1816,10 @@ def test_quote_refresh_keeps_summary_when_no_text_answers(tmp_path: Path, status
         crossref=_crossref(),
     )
     assert result.titles_as_quotes == [_REAL]
-    if status == 404:
+    if status in (404, 410):
         [pin] = result.rows
         assert pin.quote_digest == _pin_digest(_REAL, quote)
-        assert pin.fulltext_status == "absent" and pin.quotes_found is None
+        assert pin.fulltext_status == ("absent" if status == 404 else "retired") and pin.quotes_found is None
         assert not result.quotes_unexamined
         requests: list[str] = []
         assert _counted_pass(spec, requests).rows == result.rows and not requests
@@ -2441,7 +2443,7 @@ def test_weaker_refresh_names_the_drop(tmp_path: Path, source: str) -> None:
         spec, eutils=_eutils(), europepmc=_epmc(None, 404), bioc=_bioc(), check_doi=False
     )
     [pin] = result.rows
-    assert (pin.source, pin.quote_source, pin.quotes_found) == ("pubmed", "abstract", 0)
+    assert (pin.source, pin.quote_source, pin.quotes_found) == (source, "abstract", 0)
     assert "quotes_found fell" in result.coverage and _REAL in result.coverage
     assert "restore access" in result.coverage and "--rederive" in result.coverage
 
@@ -2532,11 +2534,11 @@ def test_rederive_body_answer(tmp_path: Path, status: int) -> None:
         assert pin.fulltext_status == "absent" and pin.quote_digest == old.quote_digest
         assert pin.quote_source == "abstract"
     else:
-        assert pin == old.model_copy(update={"quote_digest": None})
-        assert result.quotes_unexamined == result.quotes_authored
+        assert pin == old
+        assert result.quotes_found == result.quotes_checked == old.quotes_found
     requests: list[str] = []
     _counted_pass(spec, requests)
-    assert bool(requests) == (status == 503)
+    assert not requests
 
 
 def test_no_fulltext_backfills_title_on_current_pin(tmp_path: Path) -> None:
@@ -2555,3 +2557,199 @@ def test_no_fulltext_backfills_title_on_current_pin(tmp_path: Path) -> None:
     assert result.rows == [before] and not result.fulltext_checked
     requests: list[str] = []
     assert _counted_pass(spec, requests).rows == [before] and not requests
+
+
+@pytest.mark.parametrize("second", ["", "words nowhere at all"])
+def test_abstract_hit_during_outage(tmp_path: Path, second: str) -> None:
+    quote = "freely available"
+    rows = [quote, second] if second else [quote]
+    spec = _spec(
+        tmp_path / "spec", "rsid,pmid,provenance_quote\n" + "".join(f"rs334,{_REAL},{q}\n" for q in rows)
+    )
+    result = enrich_literature(
+        spec, eutils=_eutils(), europepmc=_epmc(None, 503), bioc=_bioc(), crossref=_crossref()
+    )
+    [pin] = result.rows
+    assert pin.quote_digest == _pin_digest(_REAL, *rows)
+    assert pin.fulltext_status == "unreachable"
+    assert result.quotes_checked == result.quotes_found == 1
+    assert result.quotes_unchecked == len(rows) - 1
+    block = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False).manifest.literature
+    assert block.quotes_checked == block.quotes_found == result.quotes_found
+    requests: list[str] = []
+    _counted_pass(spec, requests)
+    assert bool(requests) == bool(second)
+
+
+@pytest.mark.parametrize("path", ["refresh", "reset", "rederive"])
+@pytest.mark.parametrize("author", ["registry", "curator"])
+def test_manual_identifier_across_searches(tmp_path: Path, path: str, author: str) -> None:
+    ids = {entry["idtype"]: entry["value"] for entry in _ESUMMARY["result"][_REAL]["articleids"]}
+    curator = "10.1000/curator"
+    doi = ids["doi"] if author == "registry" else curator
+    quote = "variant interpretations"
+    header = "rsid,pmid,doi,provenance_quote\n"
+    spec = _spec(tmp_path, header + f"rs334,{_REAL},{doi},{'' if path == 'reset' else quote}\n")
+    digest = _pin_digest(_REAL, quote) if path == "rederive" else ""
+    (spec / "literature.csv").write_text(
+        "pmid,doi,pmcid,is_open_access,quotes_authored,quotes_found,quote_source,fulltext_status,source,status,exists,quote_digest,license,commercial_use\n"
+        f"{_REAL},{curator},{ids['pmc']},true,1,1,fulltext,retrieved,manual,resolved,true,{digest},cc by-nc,false\n"
+    )
+    for lap in range(2):
+        if lap:
+            (spec / "studies.csv").write_text(
+                header + f"rs334,{_REAL},{doi},{quote}\nrs334,{_REAL},{doi},ClinVar\n"
+            )
+        result = _run(
+            spec,
+            mode="strict",
+            check_fulltext=bool(lap) or path != "reset",
+            rederive=not lap and path == "rederive",
+            check_doi=False,
+        )
+        assert not result.doi_conflicts and not result.pmcid_conflicts
+        assert _records(spec)["citation_identifier"].skipped == "no_reference"
+        [pin] = result.rows
+        assert (pin.source, pin.doi) == ("manual", curator)
+        assert pin.quote_digest and pin.quotes_authored == (2 if lap else int(path != "reset"))
+        with (spec / "literature.csv").open() as stream:
+            [stored] = csv.DictReader(stream)
+        assert stored["license"] == "cc by-nc" and pin.commercial_use is False
+
+
+@pytest.mark.parametrize("edit", ["delete", "replace", "legacy-delete"])
+def test_changed_quotes_do_not_report_a_weaker_search(tmp_path: Path, edit: str) -> None:
+    header = "rsid,pmid,provenance_quote\n"
+    first = f"rs334,{_REAL},variant interpretations\n"
+    spec = _spec(tmp_path, header + first + f"rs334,{_REAL},ClinVar\n")
+    old = _run(spec)
+    if edit == "legacy-delete":
+        (spec / "literature.csv").write_text(f"pmid,quotes_authored,quotes_found\n{_REAL},2,2\n")
+    replacement = f"rs334,{_REAL},words nowhere at all\n" if edit == "replace" else ""
+    (spec / "studies.csv").write_text(header + first + replacement)
+    result = _run(spec, search=_supplement_search("N"))
+    assert result.quotes_found < old.quotes_found
+    assert "quotes_found fell" not in result.coverage
+
+
+def test_rederive_optional_search(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},variant interpretations\n")
+    _run(spec)
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/search"):
+            return httpx.Response(503)
+        return httpx.Response(200, text="<article><p>different words</p></article>")
+
+    client = EuropePmcClient(
+        min_request_interval=0, _client=httpx.Client(transport=httpx.MockTransport(serve))
+    )
+    result = enrich_literature(spec, eutils=_eutils(), europepmc=client, check_doi=False, rederive=True)
+    assert result.rows[0].quotes_found == 0
+    assert "quotes_found fell" in result.coverage
+
+
+@pytest.mark.parametrize("field,value", [("quotes_found", "1"), ("quote_source", "abstract")])
+@pytest.mark.parametrize("binding", ["missing", "old", "current"])
+def test_reverse_verdict_binding(tmp_path: Path, field: str, value: str, binding: str) -> None:
+    header = f"rsid,pmid,provenance_quote\nrs334,{_REAL},"
+    spec = _spec(tmp_path / "spec", header + "variant interpretations\n")
+    [old] = _run(spec).rows
+    quote = "words nowhere in this article"
+    digest = _pin_digest(_REAL, quote)
+    changes = f"literature.csv,{_REAL},{field},update,{value},hand checked\n"
+    if binding != "missing":
+        changes += f"literature.csv,{_REAL},quote_digest,update,{digest if binding == 'current' else old.quote_digest},binding\n"
+    (spec / "overrides.csv").write_text("table,subject,field,operation,value,reason\n" + changes)
+    (spec / "studies.csv").write_text(header + quote + "\n")
+    assert _run(spec, search=_supplement_search("N")).quotes_found == 0
+    first = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    reverse = reverse_module(tmp_path / "out", tmp_path / "rev")
+    again = compile_module(reverse, tmp_path / "again", resolve_with_ensembl=False)
+    assert again.manifest.artifact.digest == first.manifest.artifact.digest
+    with next(reverse.rglob("literature.csv")).open() as stream:
+        [restored] = csv.DictReader(stream)
+    assert restored["quote_digest"] == (digest if binding == "current" else "")
+    block = first.manifest.literature
+    offline = enrich_literature(reverse, offline=True)
+    assert (offline.quotes_found, offline.quotes_checked) == (block.quotes_found, block.quotes_checked)
+    if binding != "current":
+        if binding == "old":
+            next(reverse.rglob("overrides.csv")).unlink()
+        requests: list[str] = []
+        refreshed = _counted_pass(reverse, requests)
+        assert requests and refreshed.quotes_found == 0
+        after = compile_module(reverse, tmp_path / "after", resolve_with_ensembl=False)
+        assert after.manifest.literature.quotes_found == refreshed.quotes_found
+        assert after.manifest.literature.quotes_checked == refreshed.quotes_checked
+
+
+@pytest.mark.parametrize("sign", list("-−–‐‑－+"))
+@pytest.mark.parametrize(
+    "fragment,quote",
+    [
+        ("0.2 @ 0.5 per allele", "@0.5 per allele"),
+        ("<table><tr><td>0.2</td><td>@0.5</td></tr></table>", "0.2@0.5"),
+        ("x @ .5", "@.5"),
+        ("a] @5", "a]@5"),
+        ("8% @ 5", "@5"),
+        ("(4)@5", "(4) @5"),
+    ],
+)
+def test_sign_changes_role(sign: str, fragment: str, quote: str) -> None:
+    article = literature._jats_article(f"<article><p>{fragment.replace('@', sign)}</p></article>")
+    assert article is not None
+    assert literature._Body.from_article(article).matches(quote.replace("@", sign)) is None
+
+
+@pytest.mark.parametrize(
+    "fragment,quote",
+    [
+        ("β = - 0.5", "β = -0.5"),
+        ("10<sup>-5</sup>", "10-5"),
+        ("10<sup>-5</sup>", "10 -5"),
+        ("0.2 - 0.5", "0.2-0.5"),
+        ("0.2 ± 0.5", "±0.5"),
+        ("x - 5 and y = -5", "-5"),
+        ("x-5", "-5"),
+        ("x - 5", "- 5"),
+    ],
+)
+def test_sign_keeps_role_or_spacing(fragment: str, quote: str) -> None:
+    article = literature._jats_article(f"<article><p>{fragment}</p></article>")
+    assert article is not None
+    assert literature._Body.from_article(article).matches(quote) is True
+
+
+def test_legacy_pin_fully_found_in_abstract(tmp_path: Path) -> None:
+    quote = "freely available"
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},{quote}\n")
+    _legacy_quote_pin(spec)
+    result = enrich_literature(
+        spec, eutils=_eutils(), europepmc=_epmc(None, 503), bioc=_bioc(), crossref=_crossref()
+    )
+    [pin] = result.rows
+    assert pin.quote_digest == _pin_digest(_REAL, quote)
+    assert pin.quote_source == "abstract" and result.quotes_checked == result.quotes_found == 1
+    requests: list[str] = []
+    _counted_pass(spec, requests)
+    assert not requests
+
+
+def test_rederive_keeps_abstract_if_lookup_fails(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},freely available\n")
+    first = enrich_literature(
+        spec, eutils=_eutils(), europepmc=_epmc(None, 404), bioc=_bioc(), check_doi=False
+    )
+    assert first.quotes_found == 1
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503 if request.url.path.endswith("/search") else 404)
+
+    client = EuropePmcClient(
+        min_request_interval=0, _client=httpx.Client(transport=httpx.MockTransport(serve))
+    )
+    second = enrich_literature(
+        spec, eutils=_eutils(), europepmc=client, bioc=_bioc(), check_doi=False, rederive=True
+    )
+    assert second.rows == first.rows and second.quotes_found == first.quotes_found

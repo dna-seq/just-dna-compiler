@@ -30,6 +30,8 @@ from enricher.tests.test_literature import (
     _FULLTEXT_XML,
     _REAL,
     _bioc,
+    _counted_pass,
+    _crossref,
     _eutils,
     _pin_digest,
     _spec,
@@ -594,9 +596,9 @@ def test_pinned_search_retains_hits_during_body_outage(tmp_path: Path) -> None:
     assert "could not fetch body again" in result.coverage and _REAL in result.coverage
     assert not result.unread_supplements and "supplementaryFiles" not in result.coverage
     [pin] = result.rows
-    assert pin.quotes_found == 1 and pin.quote_digest is None
-    assert result.quotes_unexamined == pin.quotes_authored
-    assert result.quotes_found == result.quotes_checked == 0
+    assert pin.quotes_found == 1 and pin.quote_digest == _pin_digest(_REAL, "first", "second")
+    assert not result.quotes_unexamined
+    assert result.quotes_found == result.quotes_checked == pin.quotes_found
 
 
 def test_no_file_list_reports_a_gap(tmp_path: Path) -> None:
@@ -1242,8 +1244,10 @@ def test_store_fallback(tmp_path: Path, status: int, reason: str, archive_ok: bo
     )
     assert asked == ["store"] * (3 if status == 503 else 1) + ["archive"]
     assert f"PMC store {reason}" in result.coverage
-    assert result.quotes_checked == (2 if archive_ok else 0)
     assert result.quotes_found == int(archive_ok)
+    # A listing outage leaves the other quote open even if the ZIP yielded a hit.
+    complete = archive_ok and status != 503
+    assert result.quotes_checked == (result.quotes_authored if complete else result.quotes_found)
 
 
 @pytest.mark.parametrize("failure", ["empty", "missing", "oversize", "retired"])
@@ -1273,11 +1277,8 @@ def test_store_gap_keeps_other_hits(tmp_path: Path, failure: str) -> None:
     )
     [pin] = result.rows
     assert pin.quotes_found == 1
-    if failure == "retired":
-        assert pin.quote_digest is None and result.quotes_unexamined == pin.quotes_authored
-        assert result.quotes_found == result.quotes_checked == 0
-    else:
-        assert result.quotes_found == result.quotes_checked == pin.quotes_found
+    assert pin.quote_digest == _pin_digest(_REAL, "found", "missing")
+    assert result.quotes_found == result.quotes_checked == pin.quotes_found
     reason = {
         "empty": "empty at the source",
         "missing": "could not fetch",
@@ -2606,3 +2607,144 @@ def test_supplement_refresh_by_cause(tmp_path: Path, cause: str, monkeypatch: py
     assert bool(downloads) == retry
     assert second.rows[0].quote_digest == _pin_digest(_REAL, phrase)
     assert second.quotes_found == int(retry)
+
+
+@pytest.mark.parametrize("failure", ["outage", "deadline", "403", "html", "all-found", "legacy-found"])
+def test_partial_search_counts_readable_hits(tmp_path: Path, failure: str) -> None:
+    phrase = "only in the table"
+    complete = failure.endswith("found")
+    quotes = ["variant interpretations", phrase if complete else "words nowhere at all"]
+    spec = _study(tmp_path / "spec", *quotes)
+    if failure == "legacy-found":
+        (spec / "literature.csv").write_text(f"pmid,quotes_authored,quotes_found\n{_REAL},2,0\n")
+    files = {f"{_PMC}.1/b.txt": b"zz"}
+    if complete:
+        files[f"{_PMC}.1/a.txt"] = phrase.encode()
+
+    def store(request: httpx.Request) -> httpx.Response:
+        if failure == "outage":
+            return httpx.Response(503)
+        if request.url.path == "/":
+            return _listing(files)
+        if request.url.path.endswith("a.txt"):
+            return httpx.Response(200, content=phrase.encode())
+        if failure == "html":
+            return httpx.Response(200, content=b"zz", headers={"content-type": "text/html"})
+        return httpx.Response(403 if failure == "403" else 503)
+
+    client = _article(lambda: httpx.Response(503 if failure == "outage" else 404), store=store)
+    if failure == "deadline":
+        client.supplement_seconds = 1e-9
+    result = enrich_literature(spec, eutils=_eutils(), europepmc=client, crossref=_crossref())
+    [pin] = result.rows
+    assert pin.quote_digest == _pin_digest(_REAL, *quotes)
+    if failure != "legacy-found":
+        [stored] = enrich_literature(spec, offline=True, write=False).rows
+        assert stored.license == "cc by-nc" and stored.commercial_use is False
+    expected = len(quotes) if complete else 1
+    assert result.quotes_found == result.quotes_checked == expected
+    assert result.quotes_unchecked == len(quotes) - expected and not result.quotes_unexamined
+    if failure not in {"403", "html"}:
+        assert (
+            "unanswered supplement requests for" in result.coverage
+            and "--rederive" in result.coverage
+            and _REAL in result.coverage
+        )
+    compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert "quote_counter_stale" not in compiled.warnings_summary
+    block = compiled.manifest.literature
+    assert block.quotes_checked == block.quotes_found == expected
+    requests: list[str] = []
+    stamps = {p: p.stat().st_mtime_ns for p in spec.rglob("*") if p.is_file()}
+    _counted_pass(spec, requests)
+    assert not requests and stamps == {p: p.stat().st_mtime_ns for p in spec.rglob("*") if p.is_file()}
+
+
+@pytest.mark.parametrize("response", [403, 408, 410, 425, 429, "text/html", "application/json"])
+def test_supplement_refusal_or_outage(tmp_path: Path, response: int | str) -> None:
+    spec = _study(tmp_path, "only in the table")
+    (spec / "literature.csv").write_text(
+        f"pmid,quotes_authored,quotes_found,quote_source\n{_REAL},1,1,supplement\n"
+    )
+
+    def store(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/":
+            return _listing({f"{_PMC}.1/a.txt": b"zz"})
+        if isinstance(response, int):
+            return httpx.Response(response)
+        return httpx.Response(200, content=b"zz", headers={"content-type": response})
+
+    client = _article(lambda: httpx.Response(404), store=store)
+    [pin] = enrich_literature(spec, eutils=_eutils(), europepmc=client, check_doi=False).rows
+    retry = response in (408, 425, 429)
+    assert (pin.quote_digest is None) == retry
+    assert pin.quotes_found == int(retry)
+
+
+@pytest.mark.parametrize("archive", [b"PK not a zip", _zip({}), _zip({"other.txt": b"no hit"})])
+def test_listing_outage_survives_archive(tmp_path: Path, archive: bytes) -> None:
+    phrase = "only in the table"
+    spec = _study(tmp_path, phrase)
+    (spec / "literature.csv").write_text(
+        f"pmid,quotes_authored,quotes_found,quote_source\n{_REAL},1,1,supplement\n"
+    )
+    client = _article(lambda: httpx.Response(200, content=archive), store=lambda request: httpx.Response(503))
+    [pin] = enrich_literature(spec, eutils=_eutils(), europepmc=client, check_doi=False).rows
+    assert (pin.quotes_found, pin.quote_source, pin.quote_digest) == (1, "supplement", None)
+    restored = _article(lambda: httpx.Response(200, content=_zip({"a.txt": phrase.encode()})))
+    [healed] = enrich_literature(spec, eutils=_eutils(), europepmc=restored, check_doi=False).rows
+    assert healed.quotes_found == 1 and healed.quote_digest == _pin_digest(_REAL, phrase)
+
+
+def test_current_supplement_pin_survives_outage(tmp_path: Path) -> None:
+    spec = _study(tmp_path, "only in the table")
+    client = _article(lambda: httpx.Response(200, content=_zip({"a.txt": b"only in the table"})))
+    first = enrich_literature(spec, eutils=_eutils(), europepmc=client, check_doi=False)
+    second = enrich_literature(
+        spec,
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(503)),
+        check_doi=False,
+        rederive=True,
+    )
+    assert second.rows == first.rows and second.quotes_checked == second.quotes_found == 1
+    assert "--rederive" in second.coverage
+    requests: list[str] = []
+    _counted_pass(spec, requests)
+    assert not requests
+
+
+def test_shared_doi_and_pmid_during_outage(tmp_path: Path) -> None:
+    record = next(r for r in _supplement_search("Y")["resultList"]["result"] if r["pmid"] == _REAL)
+    rows = "".join(
+        f"rs334,{pmid},{doi},{q}\n"
+        for pmid, doi in [(_REAL, ""), ("NONE", record["doi"])]
+        for q in ["variant interpretations", "words nowhere at all"]
+    )
+    spec = _spec(tmp_path, "rsid,pmid,doi,provenance_quote\n" + rows)
+    client = _article(lambda: httpx.Response(503), store=lambda request: httpx.Response(503))
+    result = enrich_literature(spec, eutils=_eutils(), europepmc=client, crossref=_crossref())
+    [citation] = result.doi_citations
+    assert (
+        result.quotes_found
+        == result.quotes_checked
+        == citation.quotes_checked()
+        == citation.quotes_found
+        == 1
+    )
+    assert "--rederive" in result.coverage
+
+
+def test_body_retry_closes_even_if_a_supplement_still_fails(tmp_path: Path) -> None:
+    spec = _study(tmp_path, "variant interpretations", "words nowhere at all")
+    outage = _article(lambda: httpx.Response(503), xml="<html/>")
+    first = enrich_literature(spec, eutils=_eutils(), europepmc=outage, crossref=_crossref(), bioc=_bioc())
+    assert first.rows[0].fulltext_status == "unreachable"
+    body = _article(lambda: httpx.Response(503))
+    second = enrich_literature(spec, eutils=_eutils(), europepmc=body, crossref=_crossref())
+    assert second.rows[0].fulltext_status == "retrieved"
+    assert second.quotes_checked == second.quotes_found == 1
+    assert "--rederive" in second.coverage
+    requests: list[str] = []
+    _counted_pass(spec, requests)
+    assert not requests

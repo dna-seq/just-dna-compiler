@@ -2390,11 +2390,15 @@ and artifact digest through reverse. No field type or bound changed.
 
 **Built (2027-01-01, on the `0.17` branch).** One pass over the selected provenance document, logo and readme
 checks readability before output. The parser and logo check supply their own reads. A readme that cannot be
-read gives `readme_unreadable` in validation and compilation. No encoding requirement was added.
+read gives `file_unreadable` in validation and compilation. No encoding requirement was added.
 
 **Built (2027-01-02, on the `0.17` branch).** Both preflights check the verification file and explicit logs before
 output. `validate_spec` accepts the same `log_files` override as `compile_module`. Discovery keeps its
 warning policy. Input file errors remain with RM823.
+
+**Built (2027-01-02, on the `0.17` branch).** The readme, verification file and named log share
+`file_unreadable`. The published logo and provenance codes are unchanged. Input files
+remain with RM823.
 
 **Residuals** none.
 
@@ -2671,7 +2675,16 @@ no verdict is possible. Unanswered downloads retry. Definite absences and local 
 a count, reported by PMID with the remedy. Replacement verdicts use the pass's source.
 `--no-fulltext` fills titles and clears removed quotes without searching for passages.
 
-**Residuals** RM817 (repeat counts and row pairings) and RM818 (current manifest coverage),
+**Built (2027-01-02, on the `0.17` branch).** A fresh search binds its counts even on an outage.
+The next run retries an unreachable body with an open quote. Supplement outages survive
+archive fallback and the report gives `--rederive` as the remedy. A stale verdict waits
+unless all quotes were found. A current one survives an unanswered repeat search. The
+abstract lookup is optional for a retry. The pass preserves identifier sources and limits
+drop reports to comparable counts. Compile clears unbound verdict digests before reverse.
+No column or status was added.
+
+**Residuals** none.
+RM817 (repeat counts and row pairings) and RM818 (current manifest coverage),
 both filed and built here on 2027-01-01. RM810's DOI-only residual is RM819, parked with RM358.
 
 ## RM810 — a title quoted as evidence is reported only when every quote of the paper is one, and nothing in the module records it
@@ -3067,7 +3080,12 @@ or supplement hit can still settle it. JATS retains both regex spellings with a 
 inline list. A plain body supplies only whitespace boundaries and cannot settle a regex
 miss. The digest, refresh loop, abstract and supplement comparisons are unchanged.
 
-**Residuals** to file: Update the BioC regex miss expectation in `test_could_not_ask.py` to withhold the count.
+**Built (2027-01-02, on the `0.17` branch).** The reader checks the role of a sign before a number
+when the spacing differs. Inline tags alone leave the match intact. The digest spelling,
+regexes and supplement search are unchanged. The BioC regex expectation already withholds
+the count.
+
+**Residuals** none.
 
 ## RM821 — a licence or accession link inside a supplement's markup is taken for a supplement file, so a complete search reads as incomplete
 

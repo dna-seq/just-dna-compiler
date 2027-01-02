@@ -453,7 +453,7 @@ leaves the digest and `content_signature` unchanged on recompilation.
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
   | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
   | `VALID_WARNING_CODES` | 126 (closed) | codes for compiler and enricher findings, including `state_direction_disagree` and `clin_sig_opposite_sign` for opposite signs on one row (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 94 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_ERROR_CODES` | 94 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`, including `file_unreadable` for an unreadable readme, verification file or explicit log (RM793); disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -2057,12 +2057,16 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
   unescaped. The result is
   `sha256:` followed by lowercase hex. `normalized_quote` folds case and collapses whitespace
   for literal search. Regex patterns retain their spelling because escapes and spaces matter.
-  A finished search records this digest even if `quotes_found` is null. Both tiers call
+  A fresh search records this digest even if `quotes_found` is null or some text was
+  unavailable. It identifies the locators, without promising a complete search.
+  `LiteratureRow.source` names the supplier of the identifiers. Refreshing the quote
+  fields leaves that name alone, even when the pass searches a curator's row. Both tiers call
   `quote_pin_is_current(row, count=…, digest=…, override_digests=…)` before counting a verdict.
   The count must agree and a quoted citation needs the matching digest. For post-overlay rows,
   pass `quote_override_digests(overrides)`, which maps each PMID with corrected `quotes_found`
   or `quote_source` to the overlay's own digest or null. A missing or stale binding withholds
-  the verdict. The compiler reports `quote_counter_stale` for these gaps and for a missing
+  the verdict and clears the compiled row's digest. The compiler reports
+  `quote_counter_stale` for these gaps and for a missing
   quoted PMID in an existing literature table.
 - **`LiteratureRow.title` holds the PubMed summary title (RM810).** `compare_quote_titles` reads
   today's study rows, the pinned titles and optionally `doi_titles` for DOI-only rows. Its
@@ -2082,8 +2086,8 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
   The last records a search of the body and every supplementary file. One unread file leaves a
   body search at `fulltext` with `supplementary_files=true`, even if another file supplied a hit.
 - **`fulltext_status` records how the fulltext question ended** (0.8, RM258): `retrieved`, `absent` (no
-  service holds a copy, permanent) or `unreachable` (never answered, asked again next run). Null is the
-  fourth reading, *not asked*. Outside `literature_signature`, like every other column here but the four
+  available copy), `retired` (HTTP 410) or `unreachable` (asked again while a quote
+  remains open). Null means *not asked*. Outside `literature_signature`, like every other column here but the four
   identity facts, so a re-ask that heals a row moves no signature.
 - **Quote coverage is two integer counts, not a boolean.** A quote is authored per *study row* while
   this table's grain is the citation, and two study rows may cite one paper with different quotes, so a

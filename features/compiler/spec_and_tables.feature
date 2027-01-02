@@ -137,7 +137,7 @@ Feature: The spec directory and the cells inside it
   Scenario: the selected readme cannot be opened
     Given a spec directory with an unreadable README.md
     When the module is validated and compiled
-    Then both refuse with readme_unreadable saying the readme "could not be read"
+    Then both refuse with file_unreadable saying the readme "could not be read"
     And the compiler leaves the output directory absent
 
   # source: compiler/src/just_dna_compiler/compiler/manifest.py

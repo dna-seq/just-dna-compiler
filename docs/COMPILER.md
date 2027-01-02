@@ -977,7 +977,7 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
    (`ancillary_errors`: `provenance.json` parses, a logo's or readme's extension is one the manifest
    carries, and the selected logo and readme are readable) — still before `output_dir.mkdir()`.
    Both commands report “README.md could not be read” for an unreadable `README.md`
-   (`readme_unreadable`, RM793). An explicit readme path replaces the discovered one for this check too.
+   (`file_unreadable`, RM793). An explicit readme path replaces the discovered one for this check too.
    The same refusal names an unreadable `verification.json` at either location or an unreadable
    explicit log. A readable but malformed attestation still draws `verification_unreadable`.
    Every `CompilationResult(success=False, …)` in
@@ -2684,7 +2684,10 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   with “no literature row”, including regex-only citations. A correction to `quotes_found` or
   `quote_source` must state the current `quote_digest` in `overrides.csv` for the same PMID.
   For an unbound verdict, `quote_counter_stale` prints the digest to enter after rechecking
-  the correction. An online refresh alone cannot validate a curator's judgement.
+  the correction. The compiler clears the digest on the corrected row before writing
+  `literature.parquet`. Reverse preserves the overlay and its reason, but the hand verdict
+  cannot inherit a search digest even if the correction is then removed. An online
+  refresh alone cannot validate a curator's judgement.
   Independently, `quote_is_title`
   (RM810) compares current quotes with stored titles even under `strict`. One warning names
   affected PMIDs and reports how many compared rows “quote the article title” and how many
@@ -3512,7 +3515,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `provenance_invalid` | provenance.json does not validate | Make `provenance.json` a valid provenance document. | `manifest.py:ancillary_errors` |
 | `provenance_unreadable` | provenance.json could not be read | Make `provenance.json` readable (permissions, encoding, the path given). | `manifest.py:ancillary_errors` |
 | `logo_unreadable` | the selected logo could not be read | Check the file permissions or replace the logo. | `manifest.py:ancillary_errors` |
-| `readme_unreadable` | the selected readme, verification file or explicit log could not be read | Check permissions or replace the named file. | `manifest.py:ancillary_errors` |
+| `file_unreadable` | the selected readme, verification file or explicit log could not be read | Check permissions or replace the named file. | `manifest.py:ancillary_errors` |
 | `ancillary_extension_unsupported` | a logo or readme whose extension the manifest cannot carry | Rename the logo or readme to an extension the manifest carries. | `manifest.py:_extension_error` |
 | `overlay_operations_mixed` | one key group carrying more than one operation | Give each overlay key group one operation. | `overrides.py:overlay_coherence_errors`, `overrides.py:_spelling_errors` |
 | `overlay_field_stated_twice` | one cell stated twice under two spellings of a key | State each overlay cell once, under one spelling of the key. | `overrides.py:_spelling_errors` |

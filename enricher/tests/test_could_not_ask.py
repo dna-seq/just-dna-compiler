@@ -657,6 +657,9 @@ def test_an_unanswered_fulltext_is_recorded_as_such_and_asked_again(
         return httpx.Response(200, json=_BIOC_CLINVAR)
 
     [again] = _run(spec, healed).rows
+    if recorded == RETIRED:
+        assert not asked and again == row
+        return
     assert asked, "a row whose question went unanswered was never asked again"
     assert again.fulltext_status == "retrieved"
 

@@ -833,6 +833,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("literature", "could not fetch body again", "test_literature_supplements.py"),
     Carried("literature", "PMC store search on", "test_literature_supplements.py"),
     Carried("literature", "unread supplements", "test_literature_supplements.py"),
+    Carried("literature", "unanswered supplement requests for", "test_literature_supplements.py"),
     Carried("literature", "a search left the count undecided", "test_literature.py"),
     Carried("literature", "unexamined, because literature.csv pins", "test_literature.py"),
     Carried("literature", "no matching literature row", "test_literature.py"),

@@ -19,7 +19,12 @@ from just_dna_format.integrity import resolution_signature as _resolution_signat
 from just_dna_format.keys import key_text, key_variant
 from just_dna_format.layout import SOURCES_CSV, VERIFICATION_JSON, SidecarCollision, sidecar_write_path
 from just_dna_format.ld_pairs import LdPairRow
-from just_dna_format.literature import LiteratureRow
+from just_dna_format.literature import (
+    LiteratureRow,
+    quote_digest,
+    quote_override_digests,
+    quote_pin_is_current,
+)
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import VerificationDoc, write_manifest
 from just_dna_format.meta import MetaRow
@@ -110,6 +115,7 @@ from just_dna_compiler.compiler.manifest import (
     _literature_block,
     _locus_to_gene_block,
     _module_binding,
+    _quoted_studies_by_pmid,
     _source_checks,
     _sources_block,
     _verification_block,
@@ -940,6 +946,18 @@ def compile_module(
             kept_literature, _dropped = split_cited_literature(
                 _model_rows(rows, LiteratureRow), studies, citing_rows
             )
+            # Reverse emits these rows beside the overlay. Never let a hand verdict inherit
+            # the pass's digest, even if the author later removes the correction from that copy.
+            bindings = quote_override_digests(overrides)
+            if bindings:
+                quoted = _quoted_studies_by_pmid(studies)
+                for row in kept_literature:
+                    if row.pmid in bindings:
+                        locators = quoted.get(row.pmid, [])
+                        if not locators or not quote_pin_is_current(
+                            row, count=len(locators), digest=quote_digest(locators), override_digests=bindings
+                        ):
+                            row.quote_digest = None
             rows = [*kept_literature]
         fact_rows[model] = rows
         if check_errors:

@@ -6352,6 +6352,14 @@ gives a body miss. A matching regex or a supplement hit can still settle the quo
 | Whitespace or a block edge, including a cell or paragraph boundary | No space | Two letters or digits in any combination, or two parts of a number |
 | Only inline markup | No space | Two digits |
 | Nothing | Whitespace | Two letters or digits in any combination, or two parts of a number |
+| Spacing around a sign before a digit or a decimal point followed by a digit | Different spacing | The sign changes role |
+
+The signs are `-`, `−`, `–`, `‐`, `‑`, `－` and `+`. An inline tag alone makes no difference.
+For a sign opening the quote, take the preceding space from the article. If the spaces
+still differ, compare roles. A sign after a letter, digit, `)`, `]` or `%` marks subtraction
+or a range unless it has a space before it and none after. Otherwise it belongs to the
+number, as it always does at the start of the quote. Thus `β = -0.5` matches `β = - 0.5`,
+but `-0.5 per allele` in `0.2 - 0.5 per allele` is suspect.
 
 A numeric pair consists of digits, periods or commas, with at least one digit.
 For example, `(Table 1) were` can cross an XML reference, but `105` in `10<sup>5</sup>`
@@ -6622,10 +6630,12 @@ caller's text-only override or 0.10 client. Its text contributes no supplement e
 any other 4xx, a transport failure, or a 200 that is not the text: a page that is not JSON or not a JATS
 `<article>`), after the retries, which cover a 5xx and a 429. A 410 raises `FulltextRetired` (RM361).
 The pass records how the question ended in `literature.csv`'s `fulltext_status`
-(`retrieved | absent | unreachable | retired`), and on every later run it asks that one question again
-for a pinned row that is `unreachable` or `retired`, or null and not already matched against a fulltext (a row
-written before the column existed, asked once). Nothing else on the row is re-fetched: existence,
-identifiers and the licence were answered and stay merged. An answer rewrites `quote_source`,
+(`retrieved | absent | unreachable | retired`). Since 0.17 a refusal ends the request.
+HTTP 410 gives `retired`, other 4xx replies except 408, 425 and 429 count as no available copy.
+An unanswered route still leaves the body `unreachable` if no other route supplied it.
+The next run retries an unreachable body while any quote remains open. A legacy null
+status without a fulltext match gets one request. The fallback abstract is optional.
+Existence, identifiers and the licence stay merged. An answer rewrites `quote_source`,
 `quotes_found` and the status; a second failure leaves the row as it was. The older `fulltext()` keeps its
 one-`None` contract for callers that rely on it, such as the authoring plugin's `fetch_fulltext` tool.
 
@@ -9538,17 +9548,26 @@ An old verdict without a `quote_digest` gets one online refresh with full text e
 A changed count or digest also triggers a refresh,
 including a replacement at the same count. Reordering rows or respacing a literal costs no request.
 The comparison runs after merging, so even a fully pinned module can report title quotes without
-asking PubMed again. A completed search writes the count and digest even when no text is
+asking PubMed again. A fresh search writes the count and digest even when no text is
 available, PubMed lacks the record or a regex times out. An undecided count leaves
-`quotes_found` empty. The next plain run asks nothing. Offline the pin stays as written.
+`quotes_found` empty. Offline the pin stays as written.
 With `--no-fulltext`, summaries can still supply titles and reset the count to zero after
 the last locator goes. A verdict requiring a new search waits for full text.
 
-An unanswered body or supplement request, including an expired download deadline, leaves
-the previous verdict in place without certifying the new quotes. The next online run retries.
-A 404 or a local reading limit completes the search with the text available. A replacement
-takes the pass's source even on a formerly manual row. Coverage names each PMID whose found
-count fell or became unknown. Check the locators and access, install
+On a fresh search, hits count even when a body or supplement request goes unanswered.
+A miss stays unchecked while text is missing. The report names unanswered supplement
+requests, including an expired download deadline. Use `--rederive` to repeat them.
+An unanswered store listing stays a gap even if the archive opens. Refused content
+types and local reading limits end the attempt. DOI-only searches apply the same
+counting rule in memory.
+
+When refreshing a missing or stale digest, an unanswered request leaves the old counts
+without a digest for another online attempt, unless the new search found every quote.
+With a current digest, a failed `--rederive` keeps the digest and counts. The pass owns
+the searched quote fields. `source` still names whoever supplied the identifiers, so
+a manual DOI is never compared as PubMed's. Coverage reports a decrease or a newly
+unknown count only for the same digest or a legacy pin with the same quote count.
+Check the locators and access, install
 `just-dna-enricher[supplements]` or raise `--supplement-max-bytes` or
 `--supplement-read-seconds` for the reported limit, then use `--rederive`.
 

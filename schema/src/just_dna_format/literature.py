@@ -252,7 +252,7 @@ class LiteratureRow(BaseModel):
         default=None,
         description=(
             "How the fulltext question ended: retrieved|absent|unreachable|retired (RM258, RM361). "
-            "`unreachable` means the request never got an answer, so the next run asks again; "
+            "`unreachable` means the request never got an answer, so the next run asks again while a quote is still open; "
             "`retired` means the service answered 410 for the route asked, which the next run asks "
             "again too; `absent` means no service holds a copy, which is permanent. Null means the question was not asked: no "
             "quote to check, or a row written before 0.8, which the next run asks once. Provenance "
@@ -296,7 +296,11 @@ class LiteratureRow(BaseModel):
     source: str | None = Field(
         json_schema_extra=since("0.5.0"),
         default=None,
-        description="Which service answered: pubmed|pmc-idconv|europepmc (open, like every source column).",
+        description=(
+            "Who supplied the identifiers (open vocabulary, e.g. pubmed, pmc-idconv, europepmc or manual). "
+            "A quote refresh leaves this name unchanged. On a row with a quote_digest, "
+            "the quote fields record the pass's search unless explicitly corrected by an override."
+        ),
     )
     status: str | None = Field(
         default=None,

@@ -125,7 +125,6 @@ from just_dna_enricher.net import (
     _json_text,
     _log_give_up,
     _log_retry,
-    aggregate_reason,
     attempt_floor,
     batched,
     check_batch_size,
@@ -572,7 +571,8 @@ class LiteratureResult:
             )
         if self._body_failures:
             parts.append(
-                f"could not fetch body again for {len(self._body_failures)} article(s): {examples(self._body_failures)}"
+                f"could not fetch body again for {len(self._body_failures)} article(s): {examples(self._body_failures)}. "
+                "Run with --rederive to retry"
             )
         store = []
         for subject, report in sorted(self._supplement_reports.items()):
@@ -591,6 +591,14 @@ class LiteratureResult:
                 ]
                 articles.append(f"{subject} [{'; '.join(reasons)}]")
             parts.append(f"unread supplements on {len(articles)} article(s): {examples(articles)}")
+            unanswered = sorted(
+                key for key, report in self._supplement_reports.items() if report.retry_download
+            )
+            if unanswered:
+                parts.append(
+                    f"unanswered supplement requests for {len(unanswered)} article(s): {examples(unanswered)}. "
+                    "Run with --rederive to retry"
+                )
         return "; ".join(parts)
 
     def _missing_pins(self) -> bool:
@@ -657,6 +665,10 @@ class _OverCap(FulltextUnavailable):
 
 class _EmptyFile(FulltextUnavailable):
     """A successful download or an archive member contained zero bytes."""
+
+
+class _RefusedMedia(FulltextUnavailable):
+    """The host answered with a content type the supplement reader cannot use."""
 
 
 class _NotServedThere(FulltextUnavailable):
@@ -787,16 +799,12 @@ class EuropePmcClient:
         ) as response:
             response.raise_for_status()
             media = response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
-            if (
-                response.status_code != 200
-                or media
-                in {
-                    "text/html",
-                    "application/json",
-                }
-                or (not listing and media in {"application/xml", "text/xml"})
-            ):
+            if response.status_code != 200:
                 raise FulltextUnavailable
+            if media in {"text/html", "application/json"} or (
+                not listing and media in {"application/xml", "text/xml"}
+            ):
+                raise _RefusedMedia
             length = response.headers.get("Content-Length", "")
             known = (
                 int(length) if length.isdecimal() and not response.headers.get("Content-Encoding") else None
@@ -2063,6 +2071,13 @@ def _client_article(epmc: EuropePmcClient, identifier: str, *, preprint: bool = 
     return ArticleText(text) if text is not None else None
 
 
+def _body_failure(exc: FulltextUnavailable) -> str:
+    """Translate the client exception at the pass boundary, preserving a route's 410."""
+    if isinstance(exc, FulltextRetired):
+        return RETIRED
+    return UNREACHABLE if _retry_download(exc) else "absent"
+
+
 def _ask_fulltext(
     epmc: "EuropePmcClient", bioc: "PmcBiocClient", pmcid: str | None, is_open: bool | None
 ) -> tuple[ArticleText | None, str]:
@@ -2070,31 +2085,35 @@ def _ask_fulltext(
 
     Europe PMC first when it calls the article open, then PMC's BioC service, which serves author
     manuscripts Europe PMC calls closed (RM257). `retrieved` when either answered with text;
-    `retired` or `unreachable` when neither did and at least one request never got an answer
-    (`aggregate_reason`: a 410 leads), because that one may answer next time; `absent` otherwise,
-    including an article with no PMCID, which neither service can hold.
+    `unreachable` when any route may still answer, `retired` for a definitive 410,
+    `absent` when neither serves a copy (including a refusal or a missing PMCID).
     """
     if not pmcid:
         return None, "absent"
-    unanswered: list[str] = []
+    failures: list[str] = []
     if is_open:
         try:
             article = _client_article(epmc, pmcid)
         except FulltextUnavailable as exc:
-            logger.warning("Europe PMC fulltext for %s was not answered (%s)", pmcid, exc)
-            unanswered.append(could_not_ask_reason(exc))
+            failures.append(_body_failure(exc))
+            if failures[-1] != "absent":
+                logger.warning("Europe PMC fulltext for %s was not answered (%s)", pmcid, exc)
         else:
             if article is not None:
                 return article, "retrieved"
     try:
         text = bioc.fetch_fulltext(pmcid)
     except FulltextUnavailable as exc:
-        logger.warning("BioC text for %s was not answered (%s)", pmcid, exc)
-        unanswered.append(could_not_ask_reason(exc))
+        failures.append(_body_failure(exc))
+        if failures[-1] != "absent":
+            logger.warning("BioC text for %s was not answered (%s)", pmcid, exc)
     else:
         if text is not None:
             return ArticleText(text), "retrieved"
-    return None, aggregate_reason(unanswered) if unanswered else "absent"
+    # A refusal on one route cannot close the other route's unanswered request.
+    if UNREACHABLE in failures:
+        return None, UNREACHABLE
+    return None, RETIRED if RETIRED in failures else "absent"
 
 
 class _NoDtd:
@@ -2935,16 +2954,17 @@ class _SupplementReport:
                     yield previous
             return
         covered = None
-        listing_unanswered = False
         if store is not None:
             entries: dict[str, int] = {}
             try:
                 for key, size in store.listing(pmcid):
                     entries[key] = size
             except _PmcStoreUnavailable as exc:
-                listing_unanswered = _retry_download(exc)
+                # Record the gap before trying the archive. Even a readable ZIP cannot
+                # tell us which additional versions the listing would have named.
+                self.retry_download |= _retry_download(exc)
                 self.store_status = could_not_ask_reason(exc)
-                if entries:
+                if entries or self.retry_download:
                     self.unread["incomplete PMC store listing"] = []
             self.versions = sorted({key.split("/", 1)[0] for key in entries})
             files = _store_supplements(
@@ -2986,7 +3006,7 @@ class _SupplementReport:
                 raise _EmptyFile
             archive = ZipFile(BytesIO(data))
         except FulltextUnavailable as exc:
-            self.retry_download |= listing_unanswered or _retry_download(exc)
+            self.retry_download |= _retry_download(exc)
             self._skip_all(names, _download_reason(exc))
             return
         except (BadZipFile, ValueError, OSError, NotImplementedError):
@@ -3007,11 +3027,13 @@ class _SupplementReport:
 
 
 def _retry_download(exc: FulltextUnavailable) -> bool:
-    """The public reason groups 404 with outages. Only the latter reopen the pin."""
+    """Refusals and local limits are definite. The store wraps the transport's exception."""
     cause = exc.__cause__
     if isinstance(cause, httpx.HTTPStatusError):
-        return cause.response.status_code != FULLTEXT_ABSENT_STATUS
-    return not isinstance(exc, (_OverCap, _EmptyFile)) and not isinstance(cause, (_OverCap, _EmptyFile))
+        status = cause.response.status_code
+        return not 400 <= status < TRANSIENT_STATUS_FLOOR or status in (408, 425, THROTTLED)
+    definite = (_OverCap, _EmptyFile, _RefusedMedia, FulltextRetired)
+    return not isinstance(exc, definite) and not isinstance(cause, definite)
 
 
 def _download_reason(exc: FulltextUnavailable) -> str:
@@ -3113,14 +3135,17 @@ def _needs_quote_refresh(row: LiteratureRow, *, count: int, digest: str) -> bool
 def _needs_reask(row: LiteratureRow, *, rederive: bool) -> bool:
     """A pinned row whose fulltext question is still open (RM258).
 
-    `unreachable` and `retired` were asked and never answered (RM361). A null status on a row that did
-    not match against a fulltext was written before the column existed, and is asked once; a null row
-    whose quotes were matched against a fulltext already has its answer. `absent` and `retrieved` are
-    settled for the body. A flagged article may still need supplements, but only on explicit re-derivation.
+    A weaker search may have reached only an abstract, or no text at all. Explicit
+    re-derivation reopens those searches too, so the remedy can restore a body.
+    A null status without a fulltext match predates the column and gets one request.
+    A null status beside a fulltext match already has an answer. A refusal, including
+    a retired route, is definite. Only an open quote needs another body attempt.
     """
-    if row.quote_source in ("fulltext", "supplement"):
-        return rederive
-    return row.fulltext_status in (None, UNREACHABLE, RETIRED)
+    if rederive:
+        return True
+    if row.fulltext_status is None:
+        return row.quote_source not in ("fulltext", "supplement")
+    return row.fulltext_status == UNREACHABLE and row.quotes_checked() < (row.quotes_authored or 0)
 
 
 def _lookup_with_backfill(
@@ -3335,16 +3360,6 @@ def enrich_literature(
         and row.quotes_found is None
         and row.fulltext_status is None
     }
-    if rederive and check_fulltext:
-        # A weaker search may have reached only an abstract, or no text at all.
-        # Reopen its lookup too, so the report's --rederive remedy can restore the body.
-        stale_pins.update(
-            row.pmid
-            for row in existing.values()
-            if row.pmid in citations
-            and _has_quote(citations[row.pmid])
-            and row.quote_source not in ("fulltext", "supplement")
-        )
     if stale_pins and check_fulltext:
         logger.info(
             "Literature: re-fetching %d pinned citation(s) with changed or unverified locators: %s",
@@ -3450,7 +3465,6 @@ def enrich_literature(
                 row.title = bibliographic(summaries[row.pmid])["title"]
                 if not _has_quote(citations[row.pmid]):
                     if row.quotes_authored:
-                        row.source = _REGISTRY_SOURCE
                         row.quotes_found = row.quote_source = row.fulltext_status = None
                     row.quotes_authored = 0
                     row.quote_digest = digests[row.pmid]
@@ -3465,12 +3479,19 @@ def enrich_literature(
         owned_bioc = bioc is None
         bioc = bioc or PmcBiocClient(gate=client.gate)
         try:
-            # A repeat search can lose the body to a definite 404. Include its
-            # abstract in the same batch so it can still answer today's question.
-            lookups = wanted + [row.pmid for row in reask]
+            # A repeat search can lose the body to a definite 404. Ask for its fallback
+            # abstract separately so an optional lookup cannot fail the required batch.
             for retry_row in reask:
                 backfill.pop(retry_row.pmid, None)
-            indexed = _lookup_with_backfill(epmc, lookups, backfill, fetched_at)
+            indexed = _lookup_with_backfill(epmc, wanted, backfill, fetched_at)
+            fallback_unanswered = False
+            if reask:
+                try:
+                    indexed.update(epmc.lookup([row.pmid for row in reask]))
+                except LiteratureUnavailable:
+                    # A pinned PMCID still lets us ask for the body. If that fails too,
+                    # the missing abstract cannot disprove an earlier hit.
+                    fallback_unanswered = True
             # A PMID and a DOI-only citation can lead to the same PMCID. Resolve identities
             # first so only shared articles keep their documents. Each row still gets a
             # verdict about its own quotes, even when both share a single failed download.
@@ -3542,7 +3563,6 @@ def enrich_literature(
                 found: int | None = None
                 quote_source: str | None = None
                 fulltext_status: str | None = None
-                completed = not quotes
                 if check_fulltext and quotes:
                     # PMC serves an author manuscript for text mining where Europe PMC calls it
                     # closed or fails on it (RM257, S110). Any PMCID qualifies: an article outside
@@ -3550,12 +3570,6 @@ def enrich_literature(
                     # ended is recorded, so an outage is asked again rather than pinned (RM258).
                     search = shared.get(pmcid or "", _ArticleSearch())
                     article, fulltext_status = search.fulltext(epmc, bioc, pmcid, is_open)
-                    if previous is not None and fulltext_status in (UNREACHABLE, RETIRED):
-                        # Keep the earlier answer on outage. Remove its digest even on
-                        # explicit re-derivation, so the tally withholds and the next run retries.
-                        previous.quote_digest = None
-                        result._retry_quotes.append(pmid)
-                        continue
                     supplements = _supplement_flag(supplements, article)
                     found, quote_source = _search_quotes(
                         quotes,
@@ -3581,10 +3595,13 @@ def enrich_literature(
                         # this row still counts as unchecked below.
                         result.abstract_checked.append(pmid)
                     report = result._supplement_reports.get(pmid)
-                    completed = fulltext_status not in (UNREACHABLE, RETIRED) and not (
-                        report and report.retry_download
-                    )
-                    if not completed:
+                    # Bind a fresh search even if some texts were unreachable. A stale
+                    # pin, in contrast, keeps its prior verdict until the search finishes
+                    # or every locator has a hit. Neither case needs a completeness column.
+                    if found != len(quotes) and (
+                        fulltext_status == UNREACHABLE
+                        or (previous is not None and report and report.retry_download)
+                    ):
                         result._retry_quotes.append(pmid)
                         if previous is not None:
                             previous.quote_digest = None
@@ -3612,7 +3629,7 @@ def enrich_literature(
                     # Which DOI that verdict is about. Without it the pin cannot say, and a
                     # re-run pairs the stored answer with whatever the author writes next.
                     doi_checked=target_doi if doi_exists is not None else None,
-                    quote_digest=digests[pmid] if completed else None,
+                    quote_digest=digests[pmid] if check_fulltext or not quotes else None,
                     title=title,
                     # PubMed is the row's source: it decides existence and supplies the
                     # identifiers. Europe PMC contributes `is_open_access` and the fulltext, but
@@ -3629,12 +3646,11 @@ def enrich_literature(
                     fresh.share_alike = previous.share_alike
                     fresh.commercial_use = previous.commercial_use
                     fresh.redistribution = previous.redistribution
-                    if previous.source and previous.source != _REGISTRY_SOURCE:
+                    if previous.source != _REGISTRY_SOURCE:
                         fresh = previous.model_copy(
                             update=fresh.model_dump(
                                 include={
                                     "title",
-                                    "source",
                                     "quote_digest",
                                     "quotes_authored",
                                     "quotes_found",
@@ -3658,17 +3674,21 @@ def enrich_literature(
             # `quote_source` and the status; a request that fails again leaves the row as it was,
             # marked `unreachable`, so the next run asks again.
             for row in reask:
-                search = shared.get(row.pmcid or "", _ArticleSearch())
-                article, status = search.fulltext(epmc, bioc, row.pmcid, row.is_open_access)
-                # An unsuccessful retry must not erase a body already read or hits already pinned.
-                # Remove the binding so they cannot be counted before the retry succeeds.
-                if status in (UNREACHABLE, RETIRED):
-                    if row.quote_source in ("fulltext", "supplement"):
-                        result._body_failures.append(row.pmid)
-                    result._retry_quotes.append(row.pmid)
-                    row.quote_digest = None
-                    continue
                 record = indexed.get(row.pmid, {})
+                pmcid = row.pmcid or record.get("pmcid")
+                is_open = (
+                    row.is_open_access if row.is_open_access is not None else record.get("is_open_access")
+                )
+                search = shared.get(pmcid or "", _ArticleSearch())
+                article, status = search.fulltext(epmc, bioc, pmcid, is_open)
+                # A failed retry cannot invalidate evidence about these same locators.
+                # Only a pin already awaiting its body will retry on the next plain lap.
+                if status == UNREACHABLE or (article is None and fallback_unanswered):
+                    if _needs_reask(row, rederive=False):
+                        result._retry_quotes.append(row.pmid)
+                    else:
+                        result._body_failures.append(row.pmid)
+                    continue
                 supplements = _supplement_flag(
                     record.get("supplementary_files")
                     if row.supplementary_files is None
@@ -3682,8 +3702,8 @@ def enrich_literature(
                     abstract=record.get("abstract"),
                     supplements=supplements,
                     epmc=epmc,
-                    pmcid=row.pmcid,
-                    is_open=row.is_open_access,
+                    pmcid=pmcid,
+                    is_open=is_open,
                     subject=row.pmid,
                     result=result,
                     regex_timeout=regex_timeout,
@@ -3696,13 +3716,17 @@ def enrich_literature(
                 elif source == "abstract":
                     result.abstract_checked.append(row.pmid)
                 report = result._supplement_reports.get(row.pmid)
-                if report and report.retry_download:
-                    result._retry_quotes.append(row.pmid)
-                    row.quote_digest = None
+                # Explicit re-derivation protects the current verdict on outage. When
+                # an automatic body retry succeeds, pin its hits and close that retry.
+                if (
+                    report
+                    and report.retry_download
+                    and found != len(quotes)
+                    and (rederive or row.quote_digest is None)
+                ):
                     continue
                 update: dict[str, object] = {
                     "fulltext_status": status,
-                    "source": _REGISTRY_SOURCE,
                     "supplementary_files": supplements,
                     "quote_source": source,
                     "quotes_found": found,
@@ -3762,6 +3786,11 @@ def enrich_literature(
         if (
             prior
             and prior.quotes_found is not None
+            and (
+                prior.quote_digest == row.quote_digest
+                if prior.quote_digest is not None
+                else prior.quotes_authored == row.quotes_authored
+            )
             and (row.quotes_found is None or prior.quotes_found > row.quotes_found)
         ):
             after = row.quotes_found if row.quotes_found is not None else "unknown"
@@ -3968,8 +3997,10 @@ def _ask_doi_fulltext(
     try:
         text = _client_article(epmc, preprint_id, preprint=True)
     except FulltextUnavailable as exc:
-        logger.warning("Preprint text for %s was not answered (%s)", doi, exc)
-        search.body = None, could_not_ask_reason(exc)
+        status = _body_failure(exc)
+        if status != "absent":
+            logger.warning("Preprint text for %s was not answered (%s)", doi, exc)
+        search.body = None, status
     else:
         search.body = text, "retrieved" if text is not None else "absent"
     return search.body
@@ -4867,6 +4898,24 @@ class _Body:
         _, spaces = _compact(article._joined_text)
         return cls(text, spaces, edges - spaces, article._joined_text)
 
+    def _sign_changed_role(self, needle: str, spaces: set[int], i: int, pos: int) -> bool:
+        # At an inline edge either spelling is faithful. At the start of the quote we
+        # cannot compare the leading space, but the quote has no left operand.
+        before = i in spaces if i and pos in self.inline else pos in self.spaces
+        after = i + 1 in spaces if pos + 1 in self.inline else pos + 1 in self.spaces
+        quote_before = i in spaces if i else before
+        quote_after = i + 1 in spaces
+        if (before, after) == (quote_before, quote_after):
+            return False
+
+        def operator(text: str, index: int, left_space: bool, right_space: bool) -> bool:
+            if not index or (left_space and not right_space):
+                return False
+            previous = text[index - 1]
+            return previous.isalnum() or previous in ")]%"
+
+        return operator(self.text, pos, before, after) != operator(needle, i, quote_before, quote_after)
+
     def matches(self, quote: str) -> bool | None:
         needle, spaces = _compact(quote)
         start = self.text.find(needle)
@@ -4876,6 +4925,15 @@ class _Body:
             for i in range(1, len(needle)):
                 pos = start + i
                 left, right = needle[i - 1], needle[i]
+                # Examine the left character so a sign opening the quote is tested too.
+                if (
+                    left in "-−–‐‑－+"
+                    and (
+                        right.isdigit() or (right == "." and i + 1 < len(needle) and needle[i + 1].isdigit())
+                    )
+                    and self._sign_changed_role(needle, spaces, i - 1, pos - 1)
+                ):
+                    break
                 if pos in self.inline:
                     if i not in spaces and left.isdigit() and right.isdigit():
                         break
