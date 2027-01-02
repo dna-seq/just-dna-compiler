@@ -94,6 +94,25 @@ changed once published. Each fix belongs to the item it completes, whose entry s
 **Round 2, the last:** one reviewer on the merged fixes only, with these tables as the known list. It is asked first for what the fixes to RM809 and RM820 break beside the named cases. As
 before, only a wrong answer or something worse than 0.16 then holds the cut.
 
+# The review round of 0.17 (round 2, on 2880bf21..1795a546), as the pm placed it
+
+2027-01-02. One report, seven classes over the merged fixes (the lead's `data/interim/review-017-r2.md`; probes in `data/interim/review-017/r2/`). **All seven are fixed in 0.17, and there is no third round.** What closes
+the review: the reviewer's probes `p1.py` to `p9.py` become tests where the suite has none for their case, each showing the outcome ruled here, and the full acceptance is green on the result. An outcome that cannot be had as ruled comes back here.
+
+| Class | Ruling |
+|---|---|
+| 1. One unanswered request withdraws the quotes that were found. **Holds the cut** | **The digest says which quotes a row's counts are about, and no more.** A fresh row always gets it: a hit in a text that was read counts, a miss stays unchecked while a text is missing (`quotes_checked()` already counts so). Whether to ask again is a separate question: as in 0.16, a body that did not answer (`fulltext_status` of `unreachable`) is asked again by the next run **while a quote is still open**; an unanswered supplement is named in the report with `--rederive` as the remedy, and is not asked again unbidden. So no new column and no new member. A refusal (any 4xx but 408, 425 and 429) and a content type the reader refuses are definite answers. PMID rows and DOI-only citations follow one rule |
+| 1, the stored row | Kept as ruled in round 1 where its digest is missing or is another set of quotes', with one exception: a partial search that found every quote is written. **A stored row whose digest is current keeps the digest and its counts when `--rederive` gets no answer**, as in 0.16. The merged code clears it (`literature.py`, both outage branches); the pm read this in the code, and it needs its own test |
+| 2. A replaced `manual` row says the curator's DOI is PubMed's. **Holds the cut** | Round 1's "takes the pass's own `source`" is withdrawn. **`source` names who supplied the row's identifiers, and a refresh of the quotes leaves it alone**, on all three paths. The quote fields of a row with a digest are the pass's, and the column's description says both. Identifiers a curator wrote are never compared or attested as the registry's. Test also that the licence row of a source the pass read is still written |
+| 3. After `reverse`, an unbound hand verdict is vouched for by the pass's digest. **Holds the cut**, as a wrong number | Where the overlay sets `quotes_found` or `quote_source` and the verdict is not bound, the compiled row carries **no** `quote_digest`. The reversed table then counts nothing until the quotes are searched, and the enricher's tally and the manifest agree. `compile`, `reverse`, `compile` keeps one digest, by test |
+| 4. An unanswered store listing is forgotten when the archive is broken or empty | Every way out of the archive step carries it |
+| 5. "`quotes_found` fell" after the author's own edit | Said only where the old digest equals the new one, or the old row has no digest and the same count |
+| 6. `--rederive` fails when only the Europe PMC search is down | The abstract is an optional lookup there |
+| 7. A minus sign joins across white space (RM820). **Holds the cut**, as a wrong number | The table gets a row for signs, measured: RM820's entry, "The sign" |
+
+**A name, while it can still change:** RM793's new error code is `file_unreadable`, not `readme_unreadable`. It already refuses `verification.json` and a named log, and RM823 gives it every input file; the message names the file. The
+published `logo_unreadable` and `provenance_unreadable` stay as they are.
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).

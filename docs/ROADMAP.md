@@ -2833,6 +2833,26 @@ Parts of a number are two characters out of digits, `.` and `,`, at least one a 
 The 28 are numbers that do stand elsewhere in the article, 27 of them found with the joined spelling alone; the other was not looked into. The script is `rule.py` beside the others. A body that came as plain text (BioC, a client
 with its own `fetch_fulltext`) has no tags, so only its white space is judged, and **a regex miss on such a body stays unchecked**, since the joined spelling could not be tried.
 
+**The sign, added after review round 2 (class 7).** The table says nothing of a minus sign, so `-0.5 per allele` was found in `0.2 - 0.5 per allele`, and the range `0.2-0.5` in the cells `0.2 | -0.5`. One more rule, for a sign
+(`-`, `−`, `–`, `‐`, `‑`, `－`, `+`; not `±`) that stands before a digit, or before `.` and a digit:
+
+- Where the space before or after the sign is the same in the quote and in the article, nothing changes. An inline tag alone is no difference, so `10<sup>-5</sup>` matches `10-5` and `10 -5`. The space before a sign that opens the quote is taken as the article's.
+- Where it differs, the hit is suspect unless the sign **has the same role in both**. It is a *minus or a range* when a letter, a digit, `)`, `]` or `%` stands before it, white space aside, unless there is space before the sign and none after. In every other case it makes the number *negative*. A sign that opens the quote is negative.
+
+So `0.2 - 0.5` and `0.2-0.5` are one range, `β = - 0.5` and `β = -0.5` one number, and `0.2 -0.5` is neither.
+
+| Run by the pm on the same 135 articles: found | Tried | 0.16 | The table above | With the sign rule |
+|---|---|---|---|---|
+| the 289 quotes that are in their article | 289 | 207 | 288 | **288** |
+| wrong: `a - b` quoted as `-b` | 2,618 | 8 | 2,618 | **9** |
+| wrong: `a -b` quoted as `a-b` | 979 | 0 | 979 | **5** |
+| `a-b` quoted as `a -b`, wrong unless a tag stands there | 7,961 | 1,106 | 7,954 | **1,465** |
+| right: `a - b` as `a-b` | 2,567 | 11 | 2,567 | 2,567 |
+| right: `a-b` as `a - b` | 7,961 | 405 | 7,954 | 6,887 |
+| right: a negative number after `=`, `<`, `>`, `:` or `(`, with and without the space | 537 | 2 | 537 | 537 |
+
+The 54,000 wrong numbers of the last table still give 28. All 1,465 have an inline tag beside the sign in the article (`10<sup>−4</sup>` quoted as `10 −4`, a range of two linked references), which is no difference by the first point. The script is `sign_role.py` beside the others.
+
 **Why 0.17 and no patch.** A settled miss is not asked again by 0.16. In 0.17 every row without RM809's digest is searched again by the next online
 run, so the wrong "absent" verdicts already stored are corrected there. The two must ship together.
 
@@ -2882,7 +2902,7 @@ stopped, nothing is tried again before the cut and this entry stays open for 0.1
 
 **What happens.** With `module_spec.yaml`, an authored CSV or a derived CSV at mode 0, `validate_spec` and `compile_module` both raise `PermissionError` instead of returning a refusal. The readme, the logo and `provenance.json` give a coded one. Nothing is written before the error, so no partial output is left; that half, for `verification.json` and a named log file, is fixed in 0.17 under RM793. Run by the reviewer on six reference examples. It is in 0.16 and before, and rare.
 
-**Decided.** One readable-file check at the load sites, for every input the two commands open, with the error code RM793 added and the file's name in the message.
+**Decided.** One readable-file check at the load sites, for every input the two commands open, with the error code RM793 added (`file_unreadable`) and the file's name in the message.
 
 # Not format scope
 
