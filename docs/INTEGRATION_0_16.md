@@ -284,7 +284,7 @@ zero. A reader that treated an absent key as zero sees no difference; one that t
 
 INTEGRATION_0_15 § 3's two items that waited for 0.16 (RM748, RM750) are fixed on this branch.
 
-**Mirrored indels (RM674, placed in 0.17).** At a mirrored indel site, a homozygous
+**Mirrored indels (RM674, placed in 0.19).** At a mirrored indel site, a homozygous
 longer insertion can be filled on the deletion's locus, as in 0.15.3.
 
 **Supplement searches in 0.16 (RM800, placed in 0.17).** The pass skips workbook cell comments,
@@ -293,6 +293,14 @@ them as unread. An otherwise complete search records a quote present only there 
 RM800 names these gaps. A check of 132 workbooks and 87 PDFs from 50 cited
 articles found one workbook with an image and one with a chart. None had comments, text
 in drawings or a cell lost to the worksheet range. No PDF had an attachment.
+
+**A quote that crosses inline markup (RM820, placed in 0.17).** The article body is searched
+with a space at every tag, so a quote copied from the page is missed where it crosses italics,
+a link, a subscript or a superscript: `(Table 1) were` is searched as `(Table 1 ) were`. Where
+every supplement of the article was read the miss is settled, and 0.16 records a quote that is
+in the paper as absent. Of 289 quotes found in an article body in a check of 135 cited
+articles, 82 were missed this way. 0.17 compares with white space left out of both sides and
+searches every such row again on its next online run.
 
 **Limit of the PDF search.** A table printed as an image on a page that also has text
 is outside the search and will not be reported as a gap. Of the 87 PDFs, 52 had a page
