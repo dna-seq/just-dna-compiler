@@ -19,7 +19,9 @@ word in this session the same night).
   reviewer's last pass running; 4a077ce1..c09ab773 moves only the mirrored-indel code (RM674 and RM785 out, RM808 in), and the note's § 4 says so. **Final note sent 2027-01-01 ~09:10 CET at the cut commit 701589e0** (657704426;
   lite's correspondence and longevity-loci through the secretary, 657704472), saying what changed since 89b727aa item by item. Owed: at the publish (the
   person's, on their desk; not on PyPI at 08:10 UTC), once all three are on the install index, the release notice to the same five with
-  `git log 701589e0..v0.16.0`; then the D35 drafts and the Update lines owed below (S286 to S290).
+  `git log 701589e0..v0.16.0`. The note moved on main since (3bfd64ba), so the notice must say: known issue RM820 (a real quote crossing
+  italics, a link or a superscript can be recorded as absent, 82 of 289 in a check; fixed in 0.17, which searches those rows again), and RM674 is now
+  placed in 0.19, not 0.17 as I wrote. Still not on PyPI 2027-01-02. Then the D35 drafts and the Update lines owed below (S286 to S290).
 - **Posted 2026-12-31 ~03:03 CET on silence (D35):** [the #60 notice](https://github.com/dna-seq/just-dna-compiler/issues/60#issuecomment-8241324422)
   (desk #1533): 0.16 refuses the curators' `heritability.csv` files, and the four changes that make them pass. The 0.16 cut no longer waits on it (the pm,
   656565095). At just-dna-curation 13b03fe5 all 21 files still had the old columns, 264 rows (247 at 9c42819d, the commit the notice names).
