@@ -54,7 +54,6 @@ the process on the way out. See `regex_matches`.
 
 import csv
 import logging
-import math
 import multiprocessing
 import re
 import stat
@@ -638,6 +637,11 @@ class _OutOfTime(FulltextUnavailable):
     attempt would start again from the first byte with less time than the first one had."""
 
 
+# poll() converts seconds to a platform-limited millisecond count. Reject oversized
+# settings before doing any work, rather than reporting an overflow as an unread file.
+_MAX_SECONDS = 86_400
+
+
 @dataclass
 class EuropePmcClient:
     """Open-access lookup and fulltext retrieval. Paced like every other client in this tier."""
@@ -666,12 +670,15 @@ class EuropePmcClient:
         """Refuse a `batch_size` below 1, here and again where `lookup` reads it (RM455), and a time
         limit that would make every supplement `time limit` (or, as NaN, never)."""
         check_batch_size(type(self).__name__, self.batch_size)
-        if not self.supplement_seconds > 0:
+        if not 0 < self.supplement_seconds <= _MAX_SECONDS:
             raise ValueError(
-                f"{type(self).__name__}.supplement_seconds must be positive, got {self.supplement_seconds!r}"
+                f"{type(self).__name__}.supplement_seconds must be positive and at most {_MAX_SECONDS:,} seconds"
             )
-        if not 0 < self.supplement_read_seconds < math.inf:
-            raise ValueError(f"{type(self).__name__}.supplement_read_seconds must be positive and finite")
+        if not 0 < self.supplement_read_seconds <= _MAX_SECONDS:
+            raise ValueError(
+                f"{type(self).__name__}.supplement_read_seconds must be positive and finite, "
+                f"at most {_MAX_SECONDS:,} seconds"
+            )
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -1636,8 +1643,8 @@ def extract_bioc_text(payload: object) -> str | None:
     """BioC JSON → one normalized string of every non-reference passage, or `None` if it holds none.
 
     The service wraps its collection in a one-element list; a bare collection is accepted too, since
-    the BioC format itself does not require the wrapper. BioC has no inline tags, so this text
-    is also the joined spelling for a body regex.
+    the BioC format itself does not require the wrapper. BioC has no inline tags, so a body
+    regex can find a hit here but cannot rule out a hit in the joined JATS spelling.
     """
     collections = payload if isinstance(payload, list) else [payload]
     texts: list[str] = []
@@ -1670,30 +1677,55 @@ def extract_text(xml: str) -> str | None:
     return article.text if article is not None else None
 
 
+# JATS 1.3 Archiving Tag Library, mixed content of <p> and <styled-content>,
+# including funding and citation links, plus the children of <ruby>, <index-term>
+# and <institution-wrap>. Keep display objects and <break> as boundaries.
+# https://jats.nlm.nih.gov/archiving/tag-library/1.3/element/p.html
 _JATS_INLINE: frozenset[str] = frozenset(
     {
         "abbrev",
+        "award-id",
         "bold",
+        "chem-struct",
         "email",
         "ext-link",
+        "fixed-case",
+        "funding-source",
+        "index-term",
+        "index-term-range-end",
         "inline-formula",
         "inline-graphic",
+        "inline-media",
         "inline-supplementary-material",
+        "institution",
+        "institution-id",
+        "institution-wrap",
         "italic",
         "milestone-end",
         "milestone-start",
         "monospace",
         "named-content",
         "overline",
+        "overline-end",
+        "overline-start",
+        "private-char",
+        "rb",
+        "related-article",
         "related-object",
         "roman",
+        "rt",
+        "ruby",
         "sans-serif",
         "sc",
         "strike",
         "styled-content",
         "sub",
         "sup",
+        "target",
+        "term",
         "underline",
+        "underline-end",
+        "underline-start",
         "uri",
         "x",
         "xref",
@@ -1746,6 +1778,7 @@ def _jats_article(xml: str) -> ArticleText | None:
     spaced = _WHITESPACE.sub(" ", " ".join(root.itertext())).strip()
     # With the original spelling saved, mark block boundaries in this local tree.
     # itertext keeps nested text and tails in order without a recursive Python walk.
+    # _Body compares the spaces in these two spellings to locate inline-only edges.
     for node in root.iter():
         if node.tag.rsplit("}", 1)[-1] not in _JATS_INLINE:
             node.text = " " + (node.text or "")
@@ -1813,6 +1846,8 @@ class _BoundedWorker:
         self.jobs: Connection[object, object]
 
     def submit(self, operation: Callable[[], object], *, started: float, startup: float) -> None:
+        if self.process is not None and not self.process.is_alive():
+            self.close()
         if self.process is None:
             # The platform's own start method, as before RM767: `spawn` would run a host program's
             # top-level code again on 3.13, where the default forks.
@@ -1866,6 +1901,7 @@ def _bounded[T](operation: Callable[[], T], *, timeout: float, budget: _ReadingB
     shared = budget.worker if budget is not None else None
     worker = shared or _BoundedWorker()
     ready = None
+    received = False
     started = monotonic()
     try:
         worker.submit(operation, started=started, startup=startup)
@@ -1874,6 +1910,7 @@ def _bounded[T](operation: Callable[[], T], *, timeout: float, budget: _ReadingB
             if not worker.verdicts.poll(timeout):
                 raise TimeoutError
             answer = cast(T, worker.verdicts.recv())
+            received = True
         finally:
             if budget is not None:
                 budget.reading -= monotonic() - ready
@@ -1894,7 +1931,7 @@ def _bounded[T](operation: Callable[[], T], *, timeout: float, budget: _ReadingB
     finally:
         if budget is not None:
             budget.startup -= (monotonic() if ready is None else ready) - started
-        if shared is None or ready is None or (budget is not None and budget.reading <= 0):
+        if shared is None or not received or (budget is not None and budget.reading <= 0):
             worker.close()
 
 
@@ -1923,6 +1960,8 @@ def regex_matches(pattern: str, fulltext: str, *, timeout: float = DEFAULT_REGEX
     allowance and its own warning. Counted together, a loaded machine recorded a trivial pattern as having
     exceeded its bound, and a test giving a catastrophic pattern 0.25 s passed without the pattern running.
     """
+    if not 0 < timeout <= _MAX_SECONDS:
+        raise ValueError(f"regex_timeout must be positive and at most {_MAX_SECONDS:,} seconds")
     try:
         re.compile(pattern)
     except re.error as exc:
@@ -2167,23 +2206,33 @@ def _pdf_text(data: bytes) -> tuple[str, str | None]:
         pages = [page.extract_text() for page in pdf.pages]
         # The attachment list walks the name tree without inflating the files. A
         # page can also carry a file annotation outside that tree.
-        attached = (
-            next(pdf.attachment_list, None) is not None
-            or "/AF" in pdf.root_object
-            or any(
-                "/AF" in page
-                or any(
-                    annotation.get_object().get("/Subtype") == "/FileAttachment"
-                    for annotation in page.annotations or ()
-                )
-                for page in pdf.pages
-            )
-        )
+        attached = next(pdf.attachment_list, None) is not None or "/AF" in pdf.root_object
+        kinds: set[str] = set()
+        # A checkbox or radio button stores a name (`/Off`, `/Yes`), which is no text.
+
+        def typed(value: object) -> bool:
+            return isinstance(value, str) and not str(value).startswith("/") and bool(value.strip())
+
+        filled = any(typed(field.get("/V")) for field in (pdf.get_fields() or {}).values())
+        for page in pdf.pages:
+            attached |= "/AF" in page
+            for ref in page.annotations or ():
+                annotation = ref.get_object()
+                kind = str(annotation.get("/Subtype"))
+                kinds.add(kind)
+                if kind == "/Widget" and typed(annotation.get("/V")):
+                    filled = True
     gaps = []
     if missing := sum(not page.strip() for page in pages):
         gaps.append(f"no text layer on {missing} of {len(pages)} pages")
-    if attached:
+    if attached or "/FileAttachment" in kinds:
         gaps.append("PDF attachments left unread")
+    if "/FreeText" in kinds:
+        gaps.append("PDF FreeText annotations left unread")
+    if "/Text" in kinds:
+        gaps.append("PDF notes left unread")
+    if filled:
+        gaps.append("PDF filled form fields left unread")
     return " ".join(pages), "; ".join(gaps) or None
 
 
@@ -2371,6 +2420,53 @@ def _docx_text(data: bytes) -> tuple[str, str | None]:
     return " ".join(stories), gap
 
 
+# Package plumbing, metadata and formatting do not carry worksheet prose. The two
+# workbook views read cell values (including shared strings). Other parts default
+# to unread, even if a new Office feature uses a name we have never seen.
+_WORKBOOK_METADATA: frozenset[str] = frozenset(
+    {
+        "[Content_Types].xml",
+        "docProps/app.xml",
+        "docProps/core.xml",
+        "xl/workbook.xml",
+        "xl/styles.xml",
+        "xl/calcChain.xml",
+        "xl/theme/theme1.xml",
+        ".rels",  # Relationship parts have this suffix under each _rels directory.
+        "_rels/.rels",  # The package root relationship has no suffix to pathlib.
+    }
+)
+# Parts Excel itself writes into most workbooks, none with prose of its own: a table part
+# repeats its header cells as column names, printer settings are a binary driver blob, the
+# metadata part indexes dynamic arrays, and a theme holds fonts and colours. Measured on the
+# 15 loose workbooks of RM815's articles: 8 carry one of these, and naming them as gaps would
+# leave most real workbook searches open for nothing.
+_WORKBOOK_NO_PROSE = re.compile(
+    r"xl/(?:tables/table[0-9]+\.xml|printerSettings/printerSettings[0-9]+\.bin|metadata\.xml|theme/theme[0-9]+\.xml)"
+)
+
+
+class _SheetXml(_NoDtd):
+    """openpyxl's read-only cell iterator skips sheet headers and footers."""
+
+    def __init__(self, omitted: set[str]) -> None:
+        self.omitted = omitted
+        self.section: str | None = None
+
+    def start(self, tag: str, attrs: dict[str, str]) -> None:
+        local = tag.rsplit("}", 1)[-1]
+        if local in {"oddHeader", "evenHeader", "firstHeader", "oddFooter", "evenFooter", "firstFooter"}:
+            self.section = local
+
+    def data(self, text: str) -> None:
+        if self.section and text.strip():
+            self.omitted.add(self.section)
+
+    def end(self, tag: str) -> None:
+        if tag.rsplit("}", 1)[-1] == self.section:
+            self.section = None
+
+
 def _checked_workbook(data: bytes, *, omitted: set[str]) -> bytes:
     """Check every XML part before either workbook view opens the package."""
     # The article allowance has already reserved the expanded size. Store the checked
@@ -2383,8 +2479,17 @@ def _checked_workbook(data: bytes, *, omitted: set[str]) -> bytes:
         for name in names:
             with _open_member(package, package.getinfo(name)) as member:
                 part = member.read()
-            if not name.endswith("/") and name.startswith(
-                ("xl/comments", "xl/threadedComments/", "xl/media/", "xl/charts/", "xl/embeddings/")
+            target: _NoDtd = _NoDtd()
+            if re.fullmatch(r"xl/worksheets/sheet[0-9]+\.xml", name):
+                target = _SheetXml(omitted)
+            elif re.fullmatch(r"xl/drawings/[^/]+\.(xml|vml)", name):
+                target = _DrawingXml()
+            elif (
+                not name.endswith("/")
+                and name != "xl/sharedStrings.xml"
+                and name not in _WORKBOOK_METADATA
+                and Path(name).suffix not in _WORKBOOK_METADATA
+                and not _WORKBOOK_NO_PROSE.fullmatch(name)
             ):
                 omitted.add(name)
             # Relationships can select a sheet by path regardless of its suffix. Check
@@ -2393,7 +2498,6 @@ def _checked_workbook(data: bytes, *, omitted: set[str]) -> bytes:
             if name.lower().endswith((".xml", ".rels", ".vml")) or part.lstrip(b" \t\r\n\x00").startswith(
                 (b"<", b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff")
             ):
-                target = _DrawingXml() if name.startswith("xl/drawings/") else _NoDtd()
                 _check_part(BytesIO(part), target=target)
                 if isinstance(target, _DrawingXml) and target.has_text:
                     omitted.add(name)
@@ -2521,6 +2625,12 @@ class _SupplementReport:
     def _skip(self, name: str, reason: str) -> None:
         self.unread.setdefault(reason, []).append(_display_name(name))
 
+    def _skip_all(self, names: list[str], reason: str) -> None:
+        # Even an empty listing owes a reason when the search was incomplete.
+        self.unread.setdefault(reason, [])
+        for name in names:
+            self._skip(name, reason)
+
     def _accept(self, name: str, *, regular: bool, container: bool = False) -> bool:
         if not regular:
             self._skip(name, "not a regular file")
@@ -2554,14 +2664,24 @@ class _SupplementReport:
             return self._chunks(member.read, size=entry.file_size)
 
     def _zip_members(
-        self, archive: ZipFile, *, parent: str | None, covered: set[str] | None = None
+        self, archive: ZipFile, *, parent: str | None, covered: set[tuple[str, int]] | None = None
     ) -> Iterator[str]:
         # Europe PMC's ZIP delivers the same files as the store. Only the publisher's
         # archive consumes the nesting level. Count a container's files, not the wrapper.
+        occurrences: Counter[str] = Counter()
+        if covered:
+            occurrences.update(
+                Path(entry.filename).name
+                for entry in archive.infolist()
+                if not entry.orig_filename.endswith("/")
+            )
         for entry in archive.infolist():
             label = entry.orig_filename
             name = f"{parent}/{label}" if parent else label
-            if label.endswith("/") or (covered is not None and Path(entry.filename).name in covered):
+            basename = Path(entry.filename).name
+            if label.endswith("/") or (
+                covered and occurrences[basename] == 1 and (basename, entry.file_size) in covered
+            ):
                 continue
             regular = stat.S_IFMT(entry.external_attr >> 16) in (0, stat.S_IFREG) and not (
                 entry.external_attr & 0x10
@@ -2709,13 +2829,13 @@ class _SupplementReport:
             for malformed in article._malformed_entries:
                 self._skip(malformed, "malformed listing entry")
         if is_open is not True:
-            self.unread["open access unconfirmed"] = names
+            self._skip_all(names, "open access unconfirmed")
             return
         if not _SUPPLEMENTS_AVAILABLE:
-            self.unread["install just-dna-enricher[supplements]"] = names
+            self._skip_all(names, "install just-dna-enricher[supplements]")
             return
         if not hasattr(epmc, "download_supplement"):
-            self.unread["client cannot fetch supplements"] = names
+            self._skip_all(names, "client cannot fetch supplements")
             return
         # An older injected client may only know the archive. Never open a real transport
         # behind it. The standard client lends the store its injected stream for both legs.
@@ -2746,7 +2866,7 @@ class _SupplementReport:
         if not pmcid:
             if not preprint_id or not links:
                 if not (article and article._malformed_entries):
-                    self.unread["could not fetch file list"] = names
+                    self._skip_all(names, "could not fetch file list")
                 return
             for index, (name, mime) in enumerate(links, start=1):
                 self.pending_preprint_files = index < len(links)
@@ -2795,8 +2915,15 @@ class _SupplementReport:
             files = _store_supplements(
                 entries, names, figures=article._figure_names if article else frozenset()
             )
+            downloaded: set[tuple[str, int]] = set()
+
+            def fetch_object(key: str, *, size: int) -> bytes:
+                data = store.download(key, size=size, max_bytes=self.remaining)
+                downloaded.add((Path(key).name, len(data)))
+                return data
+
             for key, size in files.items():
-                yield from self._read(key, partial(store.download, key, size=size, max_bytes=self.remaining))
+                yield from self._read(key, partial(fetch_object, key, size=size))
             # Check JATS against the union of the two routes. A missing versioned object stays
             # unread even if the archive contains a file with the same basename.
             present = {Path(key).name for key in files}
@@ -2809,7 +2936,7 @@ class _SupplementReport:
                     # Leave out what the store gave, before opening or counting members and never
                     # inside a publisher ZIP. A member the store never listed is still read: a
                     # file nobody opened cannot settle a quote as absent.
-                    covered = present - self.failed_downloads
+                    covered = {pair for pair in downloaded if pair[0] not in self.failed_downloads}
                     self.store_status = "incomplete"
                 else:
                     self.store_status = "listed"
@@ -2824,15 +2951,15 @@ class _SupplementReport:
                 raise _EmptyFile
             archive = ZipFile(BytesIO(data))
         except FulltextUnavailable as exc:
-            self.unread.setdefault(_download_reason(exc), []).extend(names)
+            self._skip_all(names, _download_reason(exc))
             return
         except (BadZipFile, ValueError, OSError, NotImplementedError):
-            self.unread["could not fetch a valid archive"] = names
+            self._skip_all(names, "could not fetch a valid archive")
             return
         with archive:
             members = [entry for entry in archive.infolist() if not entry.orig_filename.endswith("/")]
             if not members:
-                self.unread["could not fetch a valid archive"] = names
+                self._skip_all(names, "could not fetch a valid archive")
                 return
             # The archive can contain more than the JATS lists. A listed file missing from
             # the other direction, however, prevents a claim to have searched them all.
@@ -2923,7 +3050,7 @@ def _search_quotes(
         found = _quotes_found(
             quotes,
             text=text,
-            joined_body=(article._joined_text or body) if article and body else None,
+            article=article if body else None,
             files=files_to_search(),
             regex_timeout=regex_timeout,
             stop_on_hits=bool(preprint_id and not pmcid),
@@ -3046,13 +3173,21 @@ def enrich_literature(
     if supplement_max_bytes < 1:
         raise LiteratureEnrichmentError("supplement_max_bytes must be positive")
     if supplement_read_seconds is None:
-        supplement_read_seconds = (
-            europepmc.supplement_read_seconds
-            if isinstance(europepmc, EuropePmcClient)
-            else DEFAULT_SUPPLEMENT_READ_SECONDS
+        supplement_read_seconds = getattr(
+            europepmc, "supplement_read_seconds", DEFAULT_SUPPLEMENT_READ_SECONDS
         )
-    if not 0 < supplement_read_seconds < math.inf:
-        raise LiteratureEnrichmentError("supplement_read_seconds must be positive and finite")
+    if not 0 < supplement_read_seconds <= _MAX_SECONDS:
+        raise LiteratureEnrichmentError(
+            f"supplement_read_seconds must be positive and finite, at most {_MAX_SECONDS:,} seconds"
+        )
+    if not 0 < getattr(europepmc, "supplement_seconds", DEFAULT_SUPPLEMENT_SECONDS) <= _MAX_SECONDS:
+        raise LiteratureEnrichmentError(
+            f"supplement_seconds must be positive and at most {_MAX_SECONDS:,} seconds"
+        )
+    if not 0 < regex_timeout <= _MAX_SECONDS:
+        raise LiteratureEnrichmentError(
+            f"regex_timeout must be positive and at most {_MAX_SECONDS:,} seconds"
+        )
     spec_dir = Path(spec_dir)
     # `studies.csv` stays a plain join: it is an AUTHORED table and lives in the spec root, and
     # `sidecar_path` is for the machine-written files RM49 allowed under `derived/`.
@@ -4534,40 +4669,101 @@ def _tally_titles(result: LiteratureResult, studies: list[StudyRow]) -> None:
     result.titles_as_quotes = sorted(result.title_comparison.whole_pmids, key=int)
 
 
+def _compact(text: str) -> tuple[str, set[int]]:
+    """Fold before indexing, so an expansion such as ß → ss moves both the hit and its edges."""
+    words = text.casefold().split()
+    edges = set()
+    offset = 0
+    for word in words:
+        if offset:
+            edges.add(offset)
+        offset += len(word)
+    return "".join(words), edges
+
+
+@dataclass
+class _Body:
+    """Positions before characters in the whitespace-free body, shared by all its quotes."""
+
+    text: str
+    spaces: set[int]
+    inline: set[int]
+    joined: str | None
+
+    @classmethod
+    def from_article(cls, article: ArticleText) -> "_Body":
+        # itertext separates every text node in the original spelling. Only real whitespace
+        # and block edges survive in the joined spelling. Their difference is exactly the
+        # inline-only edges, including adjacent tags and tails, on preprints as well as PMC.
+        text, edges = _compact(article.text)
+        if article._joined_text is None:
+            return cls(text, edges, set(), None)
+        _, spaces = _compact(article._joined_text)
+        return cls(text, spaces, edges - spaces, article._joined_text)
+
+    def matches(self, quote: str) -> bool | None:
+        needle, spaces = _compact(quote)
+        start = self.text.find(needle)
+        if start < 0:
+            return False
+        while start >= 0:
+            for i in range(1, len(needle)):
+                pos = start + i
+                left, right = needle[i - 1], needle[i]
+                if pos in self.inline:
+                    if i not in spaces and left.isdigit() and right.isdigit():
+                        break
+                elif (pos in self.spaces) != (i in spaces) and (
+                    (left.isalnum() and right.isalnum())
+                    or (left.isdigit() and right in ".,")
+                    or (right.isdigit() and left in ".,")
+                ):
+                    break
+            else:
+                return True
+            # A clean occurrence can overlap a suspect one.
+            start = self.text.find(needle, start + 1)
+        return None
+
+
 def _study_quote_found(
-    study: StudyRow, fulltext: str, *, regex_timeout: float, joined_body: str | None = None
+    study: StudyRow, fulltext: str, *, regex_timeout: float, body: _Body | None = None
 ) -> bool | None:
-    """Whether this study's locator appears in the article: `True`, `False`, or `None` when the regex
-    could not be evaluated (a timeout, or a pattern that does not compile). A quote and a regex both
-    count, and a literal hit settles it without the regex.
+    """Whether this study's locator appears in the article: `True`, `False`, or `None` for suspect joins,
+    a missing regex spelling or a regex that could not be evaluated (a timeout, or a pattern that
+    does not compile). A quote and a regex both count, and a literal hit settles it without the regex.
 
     `None` is never folded into `False` (RM361). It used to be, with a docstring promising that the
     run-level unchecked count would record the gap; it did not, because a quote matched against a
     fulltext counts as settled, so an undecided regex was published as a quote absent from the paper.
     """
+    literal: bool | None = False
     if quote := study.provenance_quote:
-        if joined_body is not None:
-            if "".join(quote.split()).casefold() in "".join(fulltext.split()).casefold():
-                return True
-        elif quote_matches(quote, fulltext):
+        literal = body.matches(quote) if body is not None else quote_matches(quote, fulltext)
+        if literal is True:
             return True
     if not (pattern := study.provenance_regex):
-        return False
-    if joined_body is None or joined_body == fulltext:
-        return regex_matches(pattern, fulltext, timeout=regex_timeout)
-    # Each spelling gets its own bound. A hit settles a timeout, a miss cannot.
-    joined = regex_matches(pattern, joined_body, timeout=regex_timeout)
-    if joined is True:
-        return True
+        return literal
+
+    # Each distinct spelling gets its own bound. A hit settles a timeout, a miss cannot.
+    unknown = literal is None
+    if body is not None:
+        if body.joined is None:
+            unknown = True  # A plain-text client cannot supply the second spelling.
+        elif body.joined != fulltext:
+            joined = regex_matches(pattern, body.joined, timeout=regex_timeout)
+            if joined is True:
+                return True
+            unknown |= joined is None
     spaced = regex_matches(pattern, fulltext, timeout=regex_timeout)
-    return spaced if joined is False or spaced is True else None
+    return None if unknown and spaced is False else spaced
 
 
 def _quotes_found(
     quotes: list[StudyRow],
     *,
     text: str | None,
-    joined_body: str | None = None,
+    article: ArticleText | None = None,
     files: Iterable[str],
     regex_timeout: float,
     stop_on_hits: bool,
@@ -4580,14 +4776,14 @@ def _quotes_found(
     checked and missed (`settled_quotes`). With the count withheld nothing on the row is settled, and
     every quote on it is reported unchecked, which is what an undecided regex is (RM361).
     """
-    # Kleene OR per study. A later hit settles an earlier timeout, a later miss cannot.
+    # Kleene OR per study. A later hit settles an earlier timeout or suspect join, a later miss cannot.
     # Concatenating documents could invent a match across the boundary between two files.
     verdicts: list[bool | None] = [False] * len(quotes)
     searched = bool(text)
     if text:
+        body = _Body.from_article(article) if article is not None else None
         verdicts = [
-            _study_quote_found(study, text, joined_body=joined_body, regex_timeout=regex_timeout)
-            for study in quotes
+            _study_quote_found(study, text, body=body, regex_timeout=regex_timeout) for study in quotes
         ]
         if all(verdict is True for verdict in verdicts):
             return len(quotes)

@@ -2488,6 +2488,11 @@ threaded comments), drawings with text, media, charts, embedded files and PDF at
 as unread. Hits still count and misses stay unchecked. The reader does not extract those
 parts or flag images on PDF pages that also have text.
 
+**Built (2027-01-02, on the `0.17` branch).** The reader now names unread workbook parts by default,
+including SmartArt, pivot caches and populated sheet headers and footers. It also names
+PDF FreeText annotations, notes and filled fields. It does not extract that content or
+treat a PDF link alone as a gap.
+
 **Residuals** none
 
 ## RM801 — reading an article's supplements has no time budget outside packed PDFs, and each file from PMC's store has its own download clock
@@ -2503,6 +2508,11 @@ parts or flag images on PDF pages that also have text.
 a reading budget. The listing, objects and fallback or preprint files share the existing
 300-second download deadline. Coverage names unread files and keeps earlier hits.
 The defaults follow RM815. Its measurement did not time Europe PMC's archive route.
+
+**Built (2027-01-02, on the `0.17` branch).** The client and pass reject supplement limits above
+86,400 seconds before work starts. The same ceiling applies to regex matches. If a
+reader dies, its file is named and the next file gets a new child. Neither article
+clock restarts. This review did not measure the archive route (RM822).
 
 **Residuals** to file: Measure Europe PMC's archive route against the per-article download deadline.
 
@@ -2536,6 +2546,10 @@ store never listed (the lead, at the read of the build: skipping an unlisted mem
 quote present only there as absent). The full archive remains eligible after an interrupted or empty listing.
 A replacement hit does not erase a gap for an unread version. Download limits are unchanged.
 
+**Built (2027-01-02, on the `0.17` branch).** The fallback skips a member only when its basename
+occurs once in the archive and the store delivered that name and size. Duplicate names
+and other sizes are read or named. The reader does not infer identity from a listing alone.
+
 **Residuals** none
 
 ## RM804 — an archive member's name is printed whole in the coverage sentence, whatever its length
@@ -2549,6 +2563,10 @@ A replacement hit does not erase a gap for an unread version. Download limits ar
 **Built (2027-01-01, on the `0.17` branch).** The reader caps an escaped label at 160
 characters including a final ellipsis when shortened. It keeps the whole name for
 matching, type detection and reading. The cap applies per name, not to the whole report.
+
+**Built (2027-01-02, on the `0.17` branch).** Every unread filename now passes through the same
+escaping and shortening step, including JATS links on failed requests and invalid
+archives. The reader still uses the full name for lookup.
 
 **Residuals** none
 
@@ -2979,7 +2997,13 @@ fold case and leave out all whitespace on both sides. Regexes try joined inline 
 and the original spaced text if needed, each under its own time limit. Abstracts, supplement
 documents and the spelling used for RM809's digest keep their earlier rules.
 
-**Residuals** none.
+**Built (2027-01-02, on the `0.17` branch).** The amended comparison checks each occurrence for
+suspect joins and splits. Only suspect matches leave a quote unchecked, and a regex
+or supplement hit can still settle it. JATS retains both regex spellings with a wider
+inline list. A plain body supplies only whitespace boundaries and cannot settle a regex
+miss. The digest, refresh loop, abstract and supplement comparisons are unchanged.
+
+**Residuals** to file: Update the BioC regex miss expectation in `test_could_not_ask.py` to withhold the count.
 
 ## RM821 — a licence or accession link inside a supplement's markup is taken for a supplement file, so a complete search reads as incomplete
 

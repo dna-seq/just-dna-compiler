@@ -705,24 +705,43 @@ _CASES = '<italic toggle="yes">N</italic><sub>cases</sub>'
         pytest.param(_TABLE, "(Table 1) were", True, id="PMC5764389"),
         pytest.param(_CASES, "Ncases", True, id="PMC7366647"),
         pytest.param("in <italic>HFE</italic>, with", "in HFE , with", True, id="spaced-only"),
-        pytest.param(_TABLE, "(Ta\u2009ble1)were", True, id="neither-spelling"),
+        # PMC12087686 uses no spaces around the equals sign in either XML spelling.
+        pytest.param("rs77271279 (OR=1.75,", "rs77271279 (OR = 1.75,", True, id="neither-spelling"),
+        pytest.param(_TABLE, "(Ta\u2009ble1)were", None, id="split-and-join"),
+        pytest.param("<td>OR</td><td>2.1</td><td>3.4</td>", "OR 2.13", None, id="cells"),
+        pytest.param("OR of 1.5<xref><sup>12</sup></xref>", "OR of 1.51", None, id="citation"),
+        pytest.param("N = 10<sup>5</sup>", "N = 105", None, id="exponent"),
+        pytest.param("<td>rs123</td><td>45</td>", "rs12345", None, id="identifier"),
+        pytest.param("<p>the SNP was no</p><p>t associated</p>", "not associated", None, id="blocks"),
+        pytest.param("N = 10<sup>5</sup> or N = 105", "N = 105", True, id="later-clean"),
+        pytest.param("1<sup>11</sup>", "11", True, id="overlap"),
+        pytest.param("OR 2. 13", "OR 2.13", None, id="decimal"),
+        pytest.param("N 1,000", "N 1 ,000", None, id="thousands"),
+        pytest.param("N 1,000", "N 1, 000", None, id="split-number"),
+        pytest.param("N 1<sup>2</sup>", "N 1 2", True, id="inline-spaced"),
+        pytest.param("N<sub>1</sub>", "N1", True, id="inline-alphanumeric"),
+        pytest.param("N 1", "N1", None, id="mixed-join"),
+        pytest.param("N1", "N 1", None, id="mixed-split"),
+        pytest.param("ß1<sup>2</sup>", "SS12", None, id="folded-offset"),
+        pytest.param("a, b", "a,b", True, id="non-numeric-comma"),
         pytest.param(_TABLE, "(Table 2) were", False, id="changed-digit"),
     ],
 )
-def test_rm820_body_literal(tmp_path: Path, fragment: str, quote: str, found: bool) -> None:
+def test_rm820_body_literal(tmp_path: Path, fragment: str, quote: str, found: bool | None) -> None:
     spec = _spec(tmp_path, f'rsid,pmid,provenance_quote\nrs334,{_REAL},"{quote}"\n')
     xml = f"<article><body><p>{fragment}</p></body></article>"
     [row] = enrich_literature(spec, eutils=_eutils(), europepmc=_epmc(xml), check_doi=False).rows
-    assert (row.quote_source, row.quotes_found) == ("fulltext", int(found))
+    assert (row.quote_source, row.quotes_found) == ("fulltext", None if found is None else int(found))
 
 
-def test_rm820_bioc_body(tmp_path: Path) -> None:
+@pytest.mark.parametrize("separator,expected", [("", None), (" ", 1)])
+def test_rm820_bioc_body(tmp_path: Path, separator: str, expected: int | None) -> None:
     intro = next(
         p["text"]
         for p in _BIOC_CLINVAR[0]["documents"][0]["passages"]
         if p["infons"].get("section_type") == "INTRO"
     )
-    quote = "".join(intro.split()[:6])
+    quote = separator.join(intro.split()[:6])
     spec = _spec(tmp_path, f'rsid,pmid,provenance_quote\nrs334,{_REAL},"{quote}"\n')
     [row] = enrich_literature(
         spec,
@@ -731,7 +750,7 @@ def test_rm820_bioc_body(tmp_path: Path) -> None:
         bioc=_bioc(_BIOC_CLINVAR),
         check_doi=False,
     ).rows
-    assert (row.quote_source, row.quotes_found) == ("fulltext", 1)
+    assert (row.quote_source, row.quotes_found) == ("fulltext", expected)
 
 
 def test_rm820_inline_and_block_boundaries() -> None:
@@ -751,6 +770,17 @@ def test_rm820_inline_and_block_boundaries() -> None:
         "monospace",
         "uri",
         "inline-formula",
+        "fixed-case",
+        "index-term",
+        "target",
+        "ruby",
+        "private-char",
+        "chem-struct",
+        "institution",
+        "inline-media",
+        "related-article",
+        "funding-source",
+        "award-id",
     } <= tags
     for tag in tags:
         xml = f'<article xmlns="urn:jats"><p>a<{tag}>b<bold>c</bold>d</{tag}>e<unknown>f</unknown>g</p></article>'
@@ -2280,3 +2310,37 @@ def test_title_rows_offline_report(tmp_path: Path) -> None:
     [line] = [w for w in compiled.warnings if "quote the article title" in w]
     assert "1 of 1" in line and "title unknown" in line
     assert {_REAL, _PAYWALLED} <= {token.strip(";,") for token in line.split()}
+
+
+@pytest.mark.parametrize("bioc", [False, True])
+def test_rm820_plain_regex_miss(tmp_path: Path, bioc: bool) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_regex\nrs334,{_REAL},Qcases\n")
+    client = _epmc(search=_manuscript_search() if bioc else None)
+    if not bioc:
+
+        class TextClient(EuropePmcClient):
+            def fetch_fulltext(self, pmcid: str) -> str:
+                return "Q cases"
+
+        client = TextClient(_client=client._client, gate=client.gate)
+    result = enrich_literature(
+        spec, eutils=_eutils(), europepmc=client, bioc=_bioc(_BIOC_CLINVAR), check_doi=False
+    )
+    assert result.rows[0].quotes_found is None
+    assert result.quotes_unchecked == 1
+
+
+@pytest.mark.parametrize("pattern,expected", [("missing", None), ("superscript", 1)])
+def test_rm820_suspect_and_regex(tmp_path: Path, pattern: str, expected: int | None) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote,provenance_regex\nrs334,{_REAL},105,{pattern}\n")
+    xml = "<article><body>superscript 10<sup>5</sup></body></article>"
+    result = enrich_literature(spec, eutils=_eutils(), europepmc=_epmc(xml), check_doi=False)
+    assert result.rows[0].quotes_found == expected
+
+
+def test_rm801_regex_limit(tmp_path: Path) -> None:
+    with pytest.raises(LiteratureEnrichmentError, match="regex_timeout must be positive and at most 86,400"):
+        enrich_literature(tmp_path, offline=True, regex_timeout=86401)
+    with pytest.raises(ValueError, match="regex_timeout must be positive and at most 86,400"):
+        regex_matches("abc", "abc", timeout=86401)
+    assert regex_matches("abc", "abc", timeout=86400) is True

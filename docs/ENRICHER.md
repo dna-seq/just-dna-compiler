@@ -6341,18 +6341,30 @@ a licence**: the service's own note says the file is "available for text mining"
 terms, so `is_open_access` and `license` stay what Europe PMC said. A BioC hit is `quote_source=fulltext`,
 because that column records how far the search reached and not which host served it.
 
-**Matching a quote in the body (RM820, 0.17).** For PMC articles, BioC manuscripts and
-preprints, the pass folds case and removes all whitespace from both the literal quote and
-the body before looking for the passage. This finds `(Table 1) were` even when an XML
-cross-reference puts a space before the closing parenthesis. Digits and punctuation still
-have to match. The spelling used for `quote_digest` is unchanged.
+**Matching a quote in the body (RM820, 0.17).** The pass folds case and leaves whitespace
+out of the quote and the PMC, preprint or BioC body to locate candidate passages. It then
+checks the boundaries inside each candidate. A clean occurrence counts as found. If all
+occurrences are suspect, the answer stays unchecked. Only a search with no occurrence
+gives a body miss. A matching regex or a supplement hit can still settle the quote.
+
+| In the body | In the quote | Suspect pair |
+| --- | --- | --- |
+| Whitespace or a block edge, including a cell or paragraph boundary | No space | Two letters or digits in any combination, or two parts of a number |
+| Only inline markup | No space | Two digits |
+| Nothing | Whitespace | Two letters or digits in any combination, or two parts of a number |
+
+A numeric pair consists of digits, periods or commas, with at least one digit.
+For example, `(Table 1) were` can cross an XML reference, but `105` in `10<sup>5</sup>`
+alone leaves the quote unchecked. Plain text supplies only whitespace boundaries.
+The spelling used for `quote_digest` is unchanged.
 
 For a regex the pass first joins JATS inline markup without adding spaces, so
 `<italic>N</italic><sub>cases</sub>` reads as `Ncases`. Unknown elements have spaces on
 both sides. If the first search gives no hit, the pass also tries the original spelling
 with spaces at tag boundaries (`N cases`). Each distinct spelling gets its own
 `regex_timeout`. Either hit counts. If neither matches and either search timed out,
-the answer stays unknown. BioC has no inline markup and needs only one search.
+the answer stays unknown. A miss on BioC or a client's plain `fetch_fulltext` remains
+unchecked because the joined spelling is unavailable.
 
 **A body search alone settles a miss only on an authored `supplementary_files=false` (RM496, 0.11).**
 The literature pass writes `true` when Europe PMC returns `hasSuppl=Y` in a PMID or DOI search,
@@ -6405,9 +6417,11 @@ with `includeInlineImage=false`, as does a listing with no supplements. The comp
 archive can settle a miss when it covers the article's links. If a later listing page
 fails, the pass still searches known versions and the archive for hits, leaving misses
 open. A missing JATS link or a failed object request also prompts an archive lookup.
-Since 0.17 (RM803), when the listing finished and supplied supplements, ZIP entries whose
-basename the store already gave are left out of the search, unless that request failed. Skipped
-entries cost no unpacked bytes or file slots. An entry the store never listed is still read. The ZIP itself must still fit the remaining download
+Since 0.17 (RM803), after a complete listing with supplements, the pass skips a ZIP member
+only if its basename occurs once in the archive and the store delivered a file of that
+name and size without a failed download for that name. The reader searches duplicate
+names, different sizes and unlisted files or reports why it could not. Skipped entries
+cost no unpacked bytes or file slots. The ZIP itself must still fit the remaining download
 allowance. An unread versioned object still prevents settling a miss even if the ZIP has
 a file by the same name. A zero-byte
 file is `empty at the source`. Only transport errors, 5xx and 429 are retried. The listing,
@@ -6425,7 +6439,7 @@ counts as a refusal, and the pass then asks by name. A 5xx there, after its retr
 leaves the file unread as `could not fetch`.
 
 **One download deadline per article (RM671, RM801).** `EuropePmcClient.supplement_seconds`
-(`DEFAULT_SUPPLEMENT_SECONDS`, 300 s, refused unless positive) starts a wall clock at the
+(`DEFAULT_SUPPLEMENT_SECONDS`, 300 s, positive and at most 86,400 s) starts a wall clock at the
 first supplement request. It covers every page of the store listing, every versioned object
 and the Europe PMC ZIP, or all the listed preprint files. Pacing, retries, a request by name
 after a refusal and time spent reading between requests all count. Once the deadline passes,
@@ -6456,9 +6470,9 @@ It searches each document separately with the process-isolated regex matcher or
 and collapses whitespace runs to one space, so `N cases` and `Ncases` remain distinct.
 A study counts once even if several files match. A PDF page
 without extractable text or a formula without a cached value makes the file incomplete.
-Hits in readable pages or cells still count. PDF extraction runs in a killable child like
-a regex match. It gets 60 seconds after the child signals readiness, with a separate
-60 seconds for startup. A timeout leaves that PDF unread. The pass neither runs formulas nor performs OCR.
+Hits in readable pages or cells still count. PDF extraction runs in a killable child and
+draws on the article's shared parsing budget once the child signals readiness. The pass
+neither runs formulas nor performs OCR.
 The article's terms still apply. Neither files nor extracted text go to the cache or the module.
 
 **Calling the pass from a script (RM790).** Put the call to `enrich_literature` and any
@@ -6512,7 +6526,9 @@ file content. It does not set a process memory limit for the parsers or extracte
 
 **One reading budget per article (RM801, 0.17).** `literature --supplement-read-seconds`
 and `enrich_literature(supplement_read_seconds=…)` set the seconds available to parse all
-supplements together. Supply a positive finite number. Omitting the Python argument or
+supplements together. Supply a positive number of seconds up to 86,400 inclusive.
+The same bound applies to `supplement_seconds`, `regex_timeout` and the `timeout` argument
+of `regex_matches`. The pass refuses an invalid limit before starting. Omitting the Python argument or
 passing `None` uses `EuropePmcClient.supplement_read_seconds`. Both the client and CLI
 default to `DEFAULT_SUPPLEMENT_READ_SECONDS` (120 s). This budget is independent of
 the timeout on a network read.
@@ -6523,7 +6539,9 @@ or that overrides `download_supplement`, is asked through `download_supplement`,
 
 Workbooks, Word documents, PDFs, plain text and CSV or TSV files run in a child process,
 whether loose or inside archives. The parsing clock starts when the child signals readiness.
-Startup has a separate 60 s allowance per article. Downloads, archive traversal and quote
+Startup has a separate 60 s allowance per article. If the child dies, the file it was
+reading is unreadable. The next file gets a fresh child within the remaining allowances.
+Downloads, archive traversal and quote
 matching spend no parsing time. Each regex keeps its own worker limits. If reading runs out
 of time, the pass stops the worker and reports the unfinished and remaining files under
 `article reading time limit`. Earlier hits count and unmatched quotes stay unchecked.
@@ -6538,11 +6556,16 @@ and formula views ignore each sheet's declared `<dimension>` (RM789). A range th
 early no longer hides cells, and one that extends to column XFD no longer pads every row
 to that width. Macro-enabled `.xlsm` files remain under `unsupported type`.
 
-**Unread workbook and PDF content (RM800, 0.17).** The pass reports cell comments
-(including threaded comments), drawings containing text such as text boxes, images,
-charts and embedded files under `XLSX content left unread`, with a total and example
-part names. Files attached to a PDF give `PDF attachments left unread`. Neither reader
-searches those parts. A hit in cells or page text still counts. An unmatched quote
+**Unread workbook and PDF content (RM800, 0.17).** The pass reports workbook parts it
+does not read unless it recognizes them as harmless metadata or formatting: the package's
+own plumbing, document properties, styles, themes, table definitions (they repeat the header
+cells), printer settings and the dynamic-array metadata part. Cell comments
+(including threaded comments), text in drawings, images, charts, SmartArt, embedded files,
+pivot caches and sheet headers or footers appear under `XLSX content left unread`, with
+a total and examples. The PDF reader reports attachments, FreeText annotations, sticky
+notes and form fields filled with text separately. A link annotation alone leaves no gap,
+nor does a checkbox or radio button, whose state is a name and no text. Neither
+reader searches those parts. A hit in cells or page text still counts. An unmatched quote
 stays unchecked, even if the rest of the search finished. Use `literature --rederive`
 to revisit an earlier complete search. Among 132 workbooks and 87 PDFs from 50 cited articles,
 one workbook had an image and one a chart. None had cell comments, text in drawings

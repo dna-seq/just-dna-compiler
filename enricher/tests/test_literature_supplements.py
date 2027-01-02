@@ -3,6 +3,7 @@
 import base64
 import gzip
 import logging
+import os
 import re
 import stat
 import tarfile
@@ -45,6 +46,7 @@ from enricher.tests.test_literature_doi_only import (
 openpyxl = pytest.importorskip("openpyxl")
 pypdf = pytest.importorskip("pypdf")
 pdf_objects = pytest.importorskip("pypdf.generic")
+pdf_annotations = pytest.importorskip("pypdf.annotations")
 
 
 @pytest.fixture(autouse=True)
@@ -1983,7 +1985,9 @@ def test_reader_xml_peak(suffix: str) -> None:
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
-    assert text.strip() == "visible evidence" and gap is None
+    assert text.strip() == "visible evidence"
+    # An unknown workbook part now counts as unread even when its XML passes the streaming check.
+    assert gap == ("XLSX content left unread (1): xl/unused.xml" if suffix == ".xlsx" else None)
     expanded = sum(map(len, files.values()))
     assert peak < 8 * expanded
 
@@ -2299,3 +2303,234 @@ def test_article_budget_restarts_only_for_another_preprint(
     assert {c.doi for c in result.doi_citations if not c.quotes_checked()} == {alias}
     assert result.unread_supplements[alias] == {"article reading time limit": ["secondproof.txt"]}
     assert sorted(downloads) == sorted({(record["id"], "firstproof.txt") for record in records.values()})
+
+
+@pytest.mark.parametrize("hit", [False, True])
+def test_rm820_only_supplement_can_settle_suspect(tmp_path: Path, hit: bool) -> None:
+    xml = "<article><body>N = 10<sup>5</sup></body></article>"
+    archive = _zip({"table.txt": b"N = 105" if hit else b"N = 104"})
+    result = enrich_literature(
+        _study(tmp_path, "N = 105"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive), xml=xml),
+        check_doi=False,
+    )
+    assert result.rows[0].quote_source == "supplement"
+    assert result.rows[0].quotes_found == (1 if hit else None)
+    assert result.quotes_unchecked == int(not hit)
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+def test_rm803_archive_identity(tmp_path: Path, duplicate: bool) -> None:
+    phrase = b"hidden evidence"
+    original = b"x" * (len(phrase) if duplicate else 1)
+    files = {"set2/table.txt": phrase, "lost.txt": b"lost"}
+    if duplicate:
+        files["table.txt"] = original
+
+    def store(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/":
+            return _listing({f"{_PMC}.1/table.txt": original})
+        return httpx.Response(200, content=original)
+
+    xml = _FULLTEXT_XML.replace(
+        "</article>",
+        '<supplementary-material xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="lost.txt"/></article>',
+    )
+    result = enrich_literature(
+        _study(tmp_path, phrase.decode()),
+        eutils=_eutils(),
+        check_doi=False,
+        europepmc=_article(lambda: httpx.Response(200, content=_zip(files)), xml=xml, store=store),
+    )
+    assert result.quotes_found == 1
+    assert result._supplement_reports[_REAL].archive_files == len(files)
+
+
+def _workbook_gap(part: str) -> bytes:
+    if part in {"oddHeader", "evenFooter"}:
+        book = openpyxl.Workbook()
+        book.active["A1"] = "visible evidence"
+        getattr(book.active, part).center.text = "hidden evidence"
+        stream = BytesIO()
+        book.save(stream)
+        return stream.getvalue()
+    with ZipFile(BytesIO(_xlsx("visible evidence"))) as book_zip:
+        files = {name: book_zip.read(name) for name in book_zip.namelist()}
+    if part.startswith("xl/pivotCache/"):
+        files[part] = b'<pivotCacheRecords><r><s v="hidden evidence"/></r></pivotCacheRecords>'
+    else:
+        files[part] = b'<dataModel xmlns:a="urn:drawing"><a:t>hidden evidence</a:t></dataModel>'
+    return _zip(files)
+
+
+def _annotated_pdf(kind: str, *, value: str = "hidden evidence") -> bytes:
+    writer = pypdf.PdfWriter()
+    writer.add_page(pypdf.PdfReader(BytesIO(_pdf("visible evidence"))).pages[0])
+    rect = (10, 10, 200, 40)
+    if kind == "form":
+        name = pdf_objects.NameObject
+        field = pdf_objects.DictionaryObject(
+            {
+                name("/Type"): name("/Annot"),
+                name("/Subtype"): name("/Widget"),
+                name("/FT"): name("/Tx"),
+                name("/T"): pdf_objects.TextStringObject("f"),
+                name("/V"): name(value) if value.startswith("/") else pdf_objects.TextStringObject(value),
+                name("/Rect"): pdf_objects.RectangleObject(rect),
+            }
+        )
+        widget = writer.add_annotation(0, field)
+        writer.root_object[name("/AcroForm")] = pdf_objects.DictionaryObject(
+            {name("/Fields"): pdf_objects.ArrayObject([widget.indirect_reference])}
+        )
+    elif kind == "link":
+        writer.add_annotation(0, pdf_annotations.Link(rect=rect, url="https://example.org"))
+    else:
+        annotation = pdf_annotations.Text if kind == "note" else pdf_annotations.FreeText
+        writer.add_annotation(0, annotation(text="hidden evidence", rect=rect))
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "xl/diagrams/data1.xml",
+        "xl/pivotCache/pivotCacheRecords1.xml",
+        "customXml/item1.xml",
+        "oddHeader",
+        "evenFooter",
+        "FreeText",
+        "note",
+        "form",
+    ],
+)
+def test_rm800_unread_parts(tmp_path: Path, part: str) -> None:
+    if part in {"FreeText", "note", "form"}:
+        name, data = "table.pdf", _annotated_pdf(part)
+    else:
+        name, data = "table.xlsx", _workbook_gap(part)
+    result = enrich_literature(
+        _study(tmp_path, "visible evidence", "hidden evidence"),
+        eutils=_eutils(),
+        check_doi=False,
+        europepmc=_article(lambda: httpx.Response(200, content=_zip({name: data}))),
+    )
+    [reason] = result.unread_supplements[_REAL]
+    assert reason == {
+        "FreeText": "PDF FreeText annotations left unread",
+        "note": "PDF notes left unread",
+        "form": "PDF filled form fields left unread",
+    }.get(part, f"XLSX content left unread (1): {part}")
+    assert result.unread_supplements == {_REAL: {reason: [name]}}
+    assert result.quotes_checked == result.quotes_found == result.quotes_unchecked == 1
+    assert reason in result.coverage
+
+
+def test_rm800_no_gap_for_plain_cells_or_links() -> None:
+    assert literature._supplement_text("plain.xlsx", _xlsx("visible evidence")) == ("visible evidence", None)
+    text, gap = literature._pdf_text(_annotated_pdf("link"))
+    assert text.strip() == "visible evidence" and gap is None
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "xl/tables/table1.xml",
+        "xl/printerSettings/printerSettings1.bin",
+        "xl/metadata.xml",
+        "xl/theme/theme2.xml",
+    ],
+)
+def test_rm800_parts_excel_writes_without_prose_are_no_gap(part: str) -> None:
+    # Half of the real workbooks measured carry one of these; naming them would keep every miss open.
+    with ZipFile(BytesIO(_xlsx("visible evidence"))) as book_zip:
+        files = {name: book_zip.read(name) for name in book_zip.namelist()}
+    files[part] = b"\x00\x01" if part.endswith(".bin") else b"<x/>"
+    assert literature._supplement_text("plain.xlsx", _zip(files)) == ("visible evidence", None)
+
+
+@pytest.mark.parametrize("value", ["/Off", "/Yes", ""])
+def test_rm800_a_checkbox_state_is_no_filled_field(value: str) -> None:
+    text, gap = literature._pdf_text(_annotated_pdf("form", value=value))
+    assert text.strip() == "visible evidence" and gap is None
+
+
+@pytest.mark.parametrize("seconds", [86400.01, 1e7, float("inf")])
+def test_rm801_limit_before_run(tmp_path: Path, seconds: float) -> None:
+    with pytest.raises(ValueError, match="supplement_seconds must be positive and at most 86,400"):
+        EuropePmcClient(supplement_seconds=seconds)
+    with pytest.raises(
+        ValueError, match="supplement_read_seconds must be positive and finite, at most 86,400"
+    ):
+        EuropePmcClient(supplement_read_seconds=seconds)
+    with pytest.raises(
+        literature.LiteratureEnrichmentError,
+        match="supplement_read_seconds must be positive and finite, at most 86,400",
+    ):
+        enrich_literature(tmp_path, offline=True, supplement_read_seconds=seconds)
+    client = EuropePmcClient()
+    client.supplement_seconds = seconds
+    with pytest.raises(
+        literature.LiteratureEnrichmentError, match="supplement_seconds must be positive and at most 86,400"
+    ):
+        enrich_literature(tmp_path, offline=True, europepmc=client)
+    run = CliRunner().invoke(
+        app, ["literature", str(tmp_path), "--offline", "--supplement-read-seconds", str(seconds)]
+    )
+    assert run.exit_code == 1 and "86,400" in run.output
+
+
+def test_rm801_maximum_budget(tmp_path: Path) -> None:
+    client = _article(lambda: httpx.Response(200, content=_zip({"t.txt": b"hidden evidence"})))
+    client.supplement_seconds = client.supplement_read_seconds = 86400
+    result = enrich_literature(
+        _study(tmp_path, "hidden evidence"), eutils=_eutils(), europepmc=client, check_doi=False
+    )
+    assert result.quotes_found == 1
+
+
+def test_rm801_dead_child(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    submit = literature._BoundedWorker.submit
+    attempts = count()
+
+    def crash_first(
+        worker: literature._BoundedWorker, operation: Callable[[], object], *, started: float, startup: float
+    ) -> None:
+        # Exit after the ready signal. Only send importable operations to the child.
+        if next(attempts) == 0:
+            operation = partial(os._exit, 137)
+        submit(worker, operation, started=started, startup=startup)
+
+    monkeypatch.setattr(literature._BoundedWorker, "submit", crash_first)
+    files = {"boom.txt": b"broken", "next.txt": b"hidden evidence"}
+    result = enrich_literature(
+        _study(tmp_path, "hidden evidence"),
+        eutils=_eutils(),
+        check_doi=False,
+        europepmc=_article(lambda: httpx.Response(200, content=_zip(files))),
+    )
+    assert result.unread_supplements == {_REAL: {"unreadable file": ["boom.txt"]}}
+    assert result.quotes_found == 1
+
+
+@pytest.mark.parametrize(
+    "status,reason", [(404, "could not fetch"), (200, "could not fetch a valid archive")]
+)
+def test_rm804_jats_labels(tmp_path: Path, status: int, reason: str) -> None:
+    label = "abc&#10;" + "z" * 5000 + ".txt"
+    xml = _FULLTEXT_XML.replace(
+        "</article>",
+        f'<supplementary-material xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="{label}"/></article>',
+    )
+    result = enrich_literature(
+        _study(tmp_path, "hidden evidence"),
+        eutils=_eutils(),
+        check_doi=False,
+        europepmc=_article(lambda: httpx.Response(status, content=b"bad zip"), xml=xml),
+    )
+    shown = (r"abc\n" + "z" * 5000)[:159] + "…"
+    assert result.unread_supplements == {_REAL: {reason: [shown]}}
+    assert shown in result.coverage

@@ -47,18 +47,27 @@ The enricher exposes the counts as `LiteratureResult.title_comparison`.
 
 The enricher adds `EuropePmcClient.supplement_read_seconds` and
 `literature --supplement-read-seconds` (RM801). Both default to
-`DEFAULT_SUPPLEMENT_READ_SECONDS` (120 seconds). Pass a positive finite value to
+`DEFAULT_SUPPLEMENT_READ_SECONDS` (120 seconds). Pass a positive value up to 86,400 seconds to
 `enrich_literature(supplement_read_seconds=…)` to override the client for one run.
 `EuropePmcClient.download_supplement_until` is `download_supplement` against a deadline the caller holds;
 the pass uses it so that an article's downloads share one clock.
 
 ### Behaviour changes
 
-**Article body quotes (RM820).** A quote recorded as absent can be found on the next
-online literature run with full text enabled. RM809 searches quoted rows without a digest
-again. Literal searches ignore all whitespace in both quote and body. A regex can match
-either the text with inline markup joined or the earlier spelling with spaces at tag
-boundaries. Supplement matching and the digest spelling are unchanged.
+**Article body quotes (RM820).** RM809 searches quoted rows without a digest again
+on the next online run with full text enabled. Literal searches fold case and remove
+whitespace on both sides to find candidates. Joining across whitespace or a block edge,
+or inserting a space inside uninterrupted text, is suspect between two letters or digits
+in any combination or between a digit and a period or comma. Joining across inline
+markup alone is suspect only between digits. One clean occurrence settles a hit, even
+after a suspect one. No occurrence gives a body miss. Only suspect occurrences leave
+the quote unchecked unless a regex or supplement supplies a hit.
+
+A JATS regex can match either joined inline text or the earlier spaced spelling. A miss
+on BioC or a text-only client stays unchecked because the joined spelling is unavailable.
+An undecided quote withholds the row's `quotes_found` count. None of its quotes count
+as checked or absent. Read `quotes_authored - quotes_checked` for the unsettled total.
+Supplement and abstract matching and the digest spelling are unchanged.
 
 **Supplement filenames (RM821).** F1000Research articles can have fewer unread files
 in coverage. The reader skips links on `license` or inside `permissions`, so a Creative
@@ -72,16 +81,22 @@ setting a short timeout. All document parsers share one reading budget across lo
 and archive members. Coverage reports `time limit` for downloads and `article reading time limit`
 for parsing. Earlier hits still count and unmatched quotes stay unchecked. The reason
 `PDF reading time limit` is gone with the separate 60-second PDF limit: a PDF now draws on the article's
-budget. A reader process that does not start within its own 60 seconds is reported as
-`supplement reader did not start` (`PDF reader did not start` for a PDF, as before).
+budget. Startup has a separate 60 s allowance per article. Exhausting it gives
+`supplement reader did not start` (`PDF reader did not start` for a PDF). If a worker
+dies during a read, the next file gets a new worker. Supply positive values no greater
+than 86,400 seconds for either supplement limit, `regex_timeout` and `regex_matches(timeout=…)`.
+The pass rejects larger limits before it starts.
 
 **Supplement searches (RM800, RM802, RM803, RM804).** Run `literature --rederive` to
-recheck earlier pins. Workbook comments, drawings with text, images, charts, embedded
-files and PDF attachments now leave misses unchecked. Hits in readable text still count.
+recheck earlier pins. Unread workbook parts now leave misses unchecked, including
+comments, drawings with text, images, charts, embedded files, SmartArt, sheet headers
+and footers, pivot caches and unrecognized parts. PDF attachments, FreeText annotations,
+notes and filled form fields have the same effect. Links alone do not. Hits in readable text still count.
 The reader checks Office XML without building a tree and opens only stored or deflated
 ZIP members. After a complete PMC store listing with supplements, the Europe PMC ZIP
-supplies every file but those already read from the store. Coverage shortens escaped archive labels to at
-most 160 characters. The stored counters and download limits keep their meanings.
+skips a file only if its basename occurs once in the ZIP and matches a successful
+store download in both name and size. Coverage escapes and shortens all unread names,
+including those from the article XML, to at most 160 characters each. The stored counters and download limits keep their meanings.
 
 **Literature pins (RM809, RM810).** A module whose `literature.csv` predates 0.17 compiles with
 `quote_counter_stale` (digest missing) and `quote_is_title` ("title unknown") until the literature

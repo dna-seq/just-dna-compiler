@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-02 — RM820: suspect joins in body quotes stay unchecked (a minor, for 0.17)
+
+A number split across table cells or followed by a superscript can no longer settle a
+quote on its own. The literature pass looks for a clean occurrence and still accepts a
+supplement hit. More JATS inline elements keep their joined spelling. A regex miss on
+plain body text stays unchecked.
+
+The reader reports unread workbook parts and PDF annotations or filled fields (RM800).
+It checks both basename uniqueness and size before skipping a ZIP member (RM803) and
+shortens every escaped name in coverage (RM804). Supplement and regex limits above
+86,400 seconds are refused before the run. A dead reader no longer costs the next file
+its search (RM801).
+
 ## 2027-01-02 — RM820: body quotes match across inline markup (a minor, for 0.17)
 
 The literature pass ignores whitespace in literal body quotes. A regex can match either

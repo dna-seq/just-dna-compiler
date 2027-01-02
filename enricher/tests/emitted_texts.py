@@ -835,6 +835,14 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("literature", "not looked up, because literature.csv pins", "test_literature.py"),
     Carried("literature", "no matching literature row", "test_literature.py"),
     Text("literature", "No retrievable fulltext for"),
+    Carried(
+        "literature", "supplement_seconds must be positive and at most", "test_literature_supplements.py"
+    ),
+    Carried(
+        "literature",
+        "supplement_read_seconds must be positive and finite, at most",
+        "test_literature_supplements.py",
+    ),
     Text("literature", "Fulltext fetch failed for"),
     Text("literature", "Europe PMC lists no XML full text for"),
     Text("literature", "Crossref lookup failed for"),
@@ -849,6 +857,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("literature", "BioC fetch failed for"),
     Text("literature", "Fulltext did not parse as XML"),
     Text("literature", "Fulltext parsed as XML with a <"),
+    Carried("literature", "regex_timeout must be positive and at most", "test_literature.py"),
     Text("literature", "did not compile"),
     Text("literature", "character fulltext; recorded as NOT CHECKED"),
     Text("literature", "could not be evaluated"),
@@ -856,6 +865,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("literature", "BioC text for"),
     Carried("literature", "no text layer on", "test_literature_supplements.py"),
     Carried("literature", "PDF attachments left unread", "test_literature_supplements.py"),
+    Carried("literature", "PDF FreeText annotations left unread", "test_literature_supplements.py"),
+    Carried("literature", "PDF notes left unread", "test_literature_supplements.py"),
+    Carried("literature", "PDF filled form fields left unread", "test_literature_supplements.py"),
     Carried("literature", "DOCX content left unread", "test_literature_supplements.py"),
     Carried("literature", "formula without a cached value", "test_literature_supplements.py"),
     Carried("literature", "XLSX content left unread", "test_literature_supplements.py"),
@@ -885,17 +897,19 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("literature", "empty at the source", "test_literature_supplements.py"),
     Carried("literature", "size cap", "test_literature_supplements.py"),
     Carried("literature", "time limit", "test_literature_supplements.py"),
-    Carried("literature", "supplement_seconds must be positive", "test_literature_supplements.py"),
-    Carried(
-        "literature", "supplement_read_seconds must be positive and finite", "test_literature_supplements.py"
-    ),
     Text("literature", "listed address did not serve", "test_literature_supplements.py"),
     Carried("literature", "could not fetch (route retired)", "test_literature_supplements.py"),
     Carried("literature", "could not fetch", "test_literature_supplements.py"),
     Carried("literature", "supplement_max_bytes must be positive", "test_literature_supplements.py"),
     Carried(
-        "literature", "supplement_read_seconds must be positive and finite", "test_literature_supplements.py"
+        "literature",
+        "supplement_read_seconds must be positive and finite, at most",
+        "test_literature_supplements.py",
     ),
+    Carried(
+        "literature", "supplement_seconds must be positive and at most", "test_literature_supplements.py"
+    ),
+    Carried("literature", "regex_timeout must be positive and at most", "test_literature.py"),
     Text("literature", "Literature enrichment skipped: --offline"),
     Text("literature", "Literature: re-fetching"),
     Text("literature", "PubMed left", "test_literature.py"),

@@ -682,13 +682,14 @@ def test_an_undecided_regex_leaves_the_count_unsettled(
     assert (result.quotes_checked, result.quotes_unchecked) == (0, 1)
 
 
-def test_a_decided_regex_is_a_found_count_of_zero(tmp_path: Path) -> None:
-    """A regex that finished is a count (0), never the undecided `None`; the miss settles only on an authored false."""
+def test_a_regex_miss_on_a_plain_text_body_is_undecided(tmp_path: Path) -> None:
+    """A regex that finished without a hit on a BioC body is the undecided `None` since RM820: the body has
+    no tags, so the spelling with inline markup joined could not be tried. Before, it was a count of 0.
+    A JATS body, which carries both spellings, still decides (`test_rm820_body_regex`)."""
     spec = _spec(tmp_path / "s", f"rsid,pmid,provenance_regex\nrs334,{_REAL},zzz-not-here-zzz\n")
-    # A generous bound: a loaded machine must not turn this decided regex into an undecided one.
     [row] = _run(spec, lambda request: httpx.Response(200, json=_BIOC_CLINVAR), regex_timeout=120.0).rows
-    assert (row.quote_source, row.quotes_found, row.supplementary_files) == ("fulltext", 0, None)
-    assert row.quotes_checked() == 0, "Europe PMC's 'N' is not a negative, so the body miss is not settled"
+    assert (row.quote_source, row.quotes_found, row.supplementary_files) == ("fulltext", None, None)
+    assert row.quotes_checked() == 0
 
 
 def test_every_quote_tally_goes_through_the_one_count() -> None:
