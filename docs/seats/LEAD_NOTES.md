@@ -90,6 +90,22 @@ the 08:09 update of 2027-01-01, then `0.17` merged into `build/017-reader`, the 
 Worktrees locked and in use: `017-quotes`, `017-reader`. Unlocked by me: `017-checks` (merged). Kit pin v0.8.57; v0.8.58 is held for the batch of 20:06 CET.
 The older notes below that call the code `readme_unreadable` predate the rename.
 
+**Update 2027-01-02, 05:55 UTC (a new session after a clear; the person away since 2026-12-31, the desk in line: only #1623 is open).**
+The acceptance of `b344a171` still runs. Built meanwhile on `main`, retro items: `02408983` `cut-release.py prep` writes the
+enricher's `_RELEASES` and the first-seen list itself, and `cut-release.py uncut X.Y.0` opens a minor (so the cut steps no
+longer carry them by hand; at 0.17.0's prep the list gains its own `"0.17.0"` entry); `b4b47c12` the `builds` watcher says
+NO FILE CHANGED for an empty Codex build (the running watcher keeps the old text until its next start); `0cd0ac33`
+`.claude/sweep-release.sh VERSION PREVIOUS`, the cut's sweep as one command (tried for 0.16.0: the recorded answer, exit 0;
+its trial folder `data/interim/sweep-0.16.0/` in the main clone may go). The retro's client test exists since RM616
+(`enricher/tests/test_injected_client_reads.py`). **Two findings to act on:**
+(1) **0.16.1 as planned would move no package**: nothing under any `src/` or `pyproject.toml` changed on `main` since the cut
+`701589e0` (RM813 is a test, RM814 is docs). Say so to the pm with the acceptance report; my default: no 0.16.1 until a
+package change lands on `main`, and RM813 and RM814 close at the next cut that happens.
+(2) **`cut-release.py coverage 0.17.0` on `build/017-reader` lists one entry**, the round 1 checks and schema one: its
+heading has its ids after the colon, so the key is its subject. The note already says every change of it under RM791 to
+RM816 (read 2027-01-02). Fix once the acceptance has ended, never during it: re-head the CHANGELOG entry with the eight ids
+before the colon, run coverage again, commit on `build/017-reader`.
+
 **What is left, in order:**
 1. **`DERIVATION_RECORDS["0.16.0"]`** in `enricher/src/just_dna_enricher/derivation_records.py`, with `_RELEASES` gaining `(16, 0)` (grep `_UNCUT` and the first-seen list too). An Opus agent was classifying all 45 "for 0.16" items against v0.15.3's code (correction, fill, new rows, words, the compiler's, fixed-inside-the-branch); **if its report is not in this session, run it again** (brief: the house categories in the comments above each earlier entry; check the code, never an entry's title). The likely corrections are `resolution.csv` for RM747 (its insertion half), RM783, RM808, RM745 and perhaps RM744; the literature items are fills unless 0.15.3 recorded a settled miss (RM789 is "in 0.15.3 too", so look there first). The lead decides and writes the comment in the house style.
 2. **`cut-release.py close 0.16.0 --shipped`** RM648, RM660, RM670, RM731, RM732, RM741 to RM748, RM750, RM752, RM755, RM757, RM761 to RM764, RM767, RM768, RM770, RM773 to RM784, RM786 to RM790, RM808. **Stay open:** RM653 (part 1 parked; its Residuals line still says "to file" for things done: reword), RM751 (the copy-number half parked with RM65), RM771 (the rest parked), RM674 and RM785 (0.17). Every closed entry has its Residuals line (checked 2027-01-01). Then CLAUDE.md's doc map for ROADMAP_0_16 to history and ROADMAP_0_17.
@@ -146,6 +162,7 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 
 **From the retro of 2026-12-30 (desk #1552), all the lead's own, `unattended` unless said:**
 - **Habits, in force now:** (1) away, a reply says only what changed and what needs the person; no "still running" list restated, no report with nothing in it. (2) An outward step the auto-mode check refuses is put ONCE, with the allow rule, the settings file and the `! command` to run by hand; then the desk, never a reminder. (3) No go-ahead asked on decided work: every unblocked item starts when its design lands. (4) A seat I wait on that is reported stalled is said once to the bosun with the work it holds. (5) Every clock time in a post or handoff comes from `date -u`, never from memory. (6) A builder's own "to check" list is read before its summary. (7) For behaviour over a small closed set of inputs the exhaustive matrix is written first and is the acceptance test; where a good release exists, done is equality with it, run side by side.
+- **Built 2027-01-02:** `cut-release.py` moving `_RELEASES`, `_UNCUT` and the first-seen list; the empty-build flag; the sweep script under `.claude/`; the client test was RM616's already.
 - **To build:** a CI watcher keyed on the exact run id, and no sleep polls or `pgrep -f` waiters (a hook that refuses `pgrep -f`); `land-build.sh` settling the changelog and roadmap conflicts itself; `cut-release.py` moving `_RELEASES`, `_UNCUT` and the first-seen list; a check before publish that the derivation record is not empty when an item corrected a derivation, and the release notes' claim check before `gh release create`; the working scratch scripts committed under `.claude/`; a brief template for helper agents that names the checkout to read; an empty-build flag in the `builds` watcher; a test that no pass reads an underscore attribute of an injectable client.
 - **Done:** the acceptance order (`4a74bd6a`, first real run still to come); CLAUDE.md's D43 line (`5e572d04`).
 
