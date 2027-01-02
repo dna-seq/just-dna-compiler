@@ -2850,6 +2850,11 @@ so the link was not the cause. No archive response carried a `Content-Length`. *
 healthy route takes. Read in the code and not run: the client does not retry the 200 that carries the 429 text, so that article stays open, the safe direction.
 Scripts, attempts and the per-article table: `/data/just-dna-repro/s290/rm822/` (`out/REPORT.md`).
 
+**Decided (the pm, 2027-01-02).** 0.17 ships with `supplement_seconds` at 300 s and the known issue, which says that on a slow night an article's archive may not arrive in time and
+its misses then stay open. A longer deadline would not have helped: the two slow archives were not done at 600 s either. **Time it once more, on or after Monday 2027-01-04**,
+started only if five of the 118 archives in a row arrive at the first attempt, and stopped at the third article that gets no answer. The same rule reads its numbers. If that start check fails, or the run is
+stopped, nothing is tried again before the cut and this entry stays open for 0.19. **A 200 whose body says 429 is to be retried as a 429 is**: for 0.19, in this entry, as it only leaves more articles open.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
