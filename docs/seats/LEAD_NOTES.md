@@ -106,6 +106,18 @@ heading has its ids after the colon, so the key is its subject. The note already
 RM816 (read 2027-01-02). Fix once the acceptance has ended, never during it: re-head the CHANGELOG entry with the eight ids
 before the colon, run coverage again, commit on `build/017-reader`.
 
+**Update 2027-01-02, 06:27 UTC: THE LAST ACCEPTANCE OF 0.17 IS GREEN, THE PM IS TOLD.** `b344a171`: 17078 passed, 183 skipped,
+every other gate green, the one known red deselected. On top, `6192408f` on `build/017-reader` (pushed): the round 1 checks
+entry re-headed by its ids, coverage 26 of 26 (finding 2 above, done). Told the pm (zulip 658177190, `wait:`): the counts,
+the DOI-only lap, and that 0.16.1 would move no package (my default stands unless it answers otherwise). **Nothing is
+buildable now.** What wakes this seat: the `pypi` watcher at 0.16.0's publish (then the post-publish steps and the merge of
+`0.17` into `build/017-reader`, as the handoff of 05:50 UTC lists; merge `main` in too, for the four tools); the pm's answer;
+the kit's batch line at 20:06 CET (v0.8.58); Monday 2027-01-04, RM822's second timing. Left of the retro's list: the
+pre-publish derivation check and the release notes' claim check, `land-build.sh` settling conflicts, a hook refusing
+`pgrep -f`. The kit's State/Owner lines under each open item (655936329) are not started: 85 items, this repository's own
+Status grammar is pinned by tests and its Owner means a tier, and no plan watcher is declared here, so whether to adopt the
+kit's grammar is a question for the pm first.
+
 **What is left, in order:**
 1. **`DERIVATION_RECORDS["0.16.0"]`** in `enricher/src/just_dna_enricher/derivation_records.py`, with `_RELEASES` gaining `(16, 0)` (grep `_UNCUT` and the first-seen list too). An Opus agent was classifying all 45 "for 0.16" items against v0.15.3's code (correction, fill, new rows, words, the compiler's, fixed-inside-the-branch); **if its report is not in this session, run it again** (brief: the house categories in the comments above each earlier entry; check the code, never an entry's title). The likely corrections are `resolution.csv` for RM747 (its insertion half), RM783, RM808, RM745 and perhaps RM744; the literature items are fills unless 0.15.3 recorded a settled miss (RM789 is "in 0.15.3 too", so look there first). The lead decides and writes the comment in the house style.
 2. **`cut-release.py close 0.16.0 --shipped`** RM648, RM660, RM670, RM731, RM732, RM741 to RM748, RM750, RM752, RM755, RM757, RM761 to RM764, RM767, RM768, RM770, RM773 to RM784, RM786 to RM790, RM808. **Stay open:** RM653 (part 1 parked; its Residuals line still says "to file" for things done: reword), RM751 (the copy-number half parked with RM65), RM771 (the rest parked), RM674 and RM785 (0.17). Every closed entry has its Residuals line (checked 2027-01-01). Then CLAUDE.md's doc map for ROADMAP_0_16 to history and ROADMAP_0_17.
