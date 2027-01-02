@@ -19,6 +19,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 _ROOT = Path(__file__).resolve().parents[2]
 _SCRIPT = _ROOT / ".claude" / "cut-release.py"
 _spec = importlib.util.spec_from_file_location("cut_release", _SCRIPT)
@@ -140,3 +142,79 @@ def test_coverage_needs_a_reason_and_a_whole_id() -> None:
 def test_coverage_refuses_a_release_it_cannot_check() -> None:
     """No note, or no entry for the release, is a refusal (exit 2), never a green 'everything is named'."""
     assert cut_release.main(["coverage", "9.98.0"]) == 2
+
+
+_FIRST_SEEN_TEXT = (
+    '_UNCUT = "0.4.0"\n\n_RELEASES: frozenset[str] = frozenset(\n    {\n'
+    '        "0.3.0",\n        "0.3.1",\n        _UNCUT,\n    }\n)\n'
+)
+_ENRICHER_TEXT = (
+    "_RELEASES = tuple(\n    Version(0, minor, patch)\n    for minor, last_patch in (\n"
+    "        (3, 1),\n        (4, 0),\n    )\n    for patch in range(last_patch + 1)\n)\n"
+)
+
+
+def test_prep_lists_a_patch_and_a_minor_in_the_enrichers_releases_and_skips_none() -> None:
+    patched = cut_release.enricher_releases(_ENRICHER_TEXT, "0.4.1")
+    assert "        (3, 1),\n        (4, 1),\n    )\n" in patched
+    assert (
+        cut_release.enricher_releases(patched, "0.4.1") == patched
+    )  # applied once, a second prep writes nothing
+    assert "        (4, 1),\n        (5, 0),\n    )\n" in cut_release.enricher_releases(patched, "0.5.0")
+    for skipped in ("0.4.3", "0.6.0", "1.0.0"):
+        with pytest.raises(cut_release.Refused):
+            cut_release.enricher_releases(patched, skipped)
+    with pytest.raises(cut_release.Refused):  # a comment in the table would be lost by the rewrite
+        cut_release.enricher_releases(
+            _ENRICHER_TEXT.replace("        (4, 0),", "        # note\n        (4, 0),"), "0.4.1"
+        )
+
+
+def test_prep_lists_the_release_in_first_seen_before_the_uncut_entry() -> None:
+    every = ["just-dna-format", "just-dna-compiler", "just-dna-enricher"]
+    minor = cut_release.first_seen_list(_FIRST_SEEN_TEXT, "0.4.0", every, "2027-01-01")
+    assert '        # Cut 2027-01-01 (a tic minor).\n        "0.4.0",\n        _UNCUT,\n' in minor
+    patch = cut_release.first_seen_list(minor, "0.4.2", every[2:], "2027-01-02")
+    assert (
+        "        # The second patch after 0.4.0, cut on `main` 2027-01-02; it moved the enricher alone.\n"
+        '        "0.4.2",\n        _UNCUT,\n'
+    ) in patch
+    assert cut_release.first_seen_list(patch, "0.4.2", every, "2027-01-03") == patch
+    assert "it moved the compiler and the enricher." in cut_release.first_seen_list(
+        patch, "0.4.3", every[1:], "d"
+    )
+    assert "it moved all three packages." in cut_release.first_seen_list(patch, "0.4.3", every, "d")
+    with pytest.raises(cut_release.Refused, match="not the open minor"):
+        cut_release.first_seen_list(_FIRST_SEEN_TEXT, "0.5.0", every, "2027-01-01")
+
+
+def test_uncut_names_the_opening_minor_and_keeps_the_one_it_named() -> None:
+    opened = cut_release.first_seen_uncut(_FIRST_SEEN_TEXT, "0.5.0")
+    assert '_UNCUT = "0.5.0"\n' in opened and '        "0.4.0",\n        _UNCUT,\n' in opened
+    assert cut_release.first_seen_uncut(opened, "0.5.0") == opened
+    assert opened.count('"0.4.0"') == 1
+    for wrong in ("0.5.1", "0.4.0"):
+        with pytest.raises(cut_release.Refused):
+            cut_release.first_seen_uncut(opened, wrong)
+
+
+def test_the_release_lists_still_have_the_shape_prep_rewrites() -> None:
+    """The two helpers match text in files other work edits; run over the real files they must move both, for the
+    patch after the enricher's own version, and what they write must still be Python."""
+    enricher = cut_release.pkg_versions()["just-dna-enricher"]
+    major, minor, patch = cut_release.parse_version(enricher)
+    following = f"{major}.{minor}.{patch + 1}"
+    records = cut_release._DERIVATION_RECORDS.read_text()
+    first_seen = cut_release._FIRST_SEEN.read_text()
+    assert cut_release.enricher_releases(records, enricher) == records, (
+        "the enricher's own version is not listed"
+    )
+    moved = cut_release.enricher_releases(records, following)
+    assert f"        ({minor}, {patch + 1}),\n" in moved and moved != records
+    compile(moved, "derivation_records.py", "exec")
+    listed = cut_release.first_seen_list(first_seen, following, ["just-dna-enricher"], "2027-01-02")
+    assert f'        "{following}",\n        _UNCUT,\n' in listed
+    compile(listed, "test_first_seen.py", "exec")
+    opening = cut_release.first_seen_uncut(first_seen, f"{major}.{minor + 1}.0")
+    assert f'_UNCUT = "{major}.{minor + 1}.0"\n' in opening
+    compile(opening, "test_first_seen.py", "exec")

@@ -2,6 +2,7 @@
 """cut-release: the mechanical half of a release cut, as skeletons for the lead to fill (desk #627).
 
     python3 .claude/cut-release.py prep VERSION [--packages NAME,...]
+    python3 .claude/cut-release.py uncut VERSION                     # a minor opens: test_first_seen's _UNCUT
     python3 .claude/cut-release.py archive-note MINOR            # e.g. 0.10: INTEGRATION_0_10 to docs/history/
     python3 .claude/cut-release.py close VERSION --shipped RMa,RMb,... [--date YYYY-MM-DD]
     python3 .claude/cut-release.py notes VERSION [--out PATH]
@@ -20,7 +21,11 @@ The stages match the cut's commits (docs/RELEASE_CYCLE.md § Minors, steps 8-10)
   the last `v*` tag, a dependent moving with its dependency; `--packages` overrides it. It never writes
   `RELEASE_RECORDS` or `DERIVATION_RECORDS`: those are measured (`sweep --release`), and a stub there would be a
   fabricated value in code. It names them instead, with the record's declared-axis rule and the publish order
-  (merge, then dists and gates at the merge commit).
+  (merge, then dists and gates at the merge commit). It does write the two hand-kept lists of releases, since
+  both follow from the version alone: the enricher's `_RELEASES` in `derivation_records.py` and the list in
+  `schema/tests/test_first_seen.py` (three cuts moved them by hand, and 0.16.0's notes carried them as a step).
+- `uncut` (a minor opens, `0.N.0`): `test_first_seen.py`'s `_UNCUT` names the new open minor, and the one it
+  named stays in the list by its own entry.
 - `archive-note`: the superseded upgrade note moves to `docs/history/` with `git mv`, its own relative links kept
   pointing where they pointed, every link into it re-pointed, the site's Upgrading group and its `not_in_nav`
   exception updated. Prose that names it as the live note is listed, never rewritten.
@@ -76,6 +81,16 @@ _VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 _RM_HEADING = re.compile(r"^## (RM\d+)\b")
 _FLOOR = re.compile(r'("just-dna-(format|compiler)(\[[^\]]*\])?>=)([0-9][^",\s]*)(")')
 _PROJECT_VERSION = re.compile(r'^(version\s*=\s*")([^"]+)(")', re.MULTILINE)
+_DERIVATION_RECORDS = ROOT / "enricher" / "src" / "just_dna_enricher" / "derivation_records.py"
+_FIRST_SEEN = ROOT / "schema" / "tests" / "test_first_seen.py"
+_ENRICHER_RELEASES = re.compile(
+    r"(^_RELEASES = tuple\(\n    Version\(0, minor, patch\)\n    for minor, last_patch in \(\n)(.*?)(^    \)\n)",
+    re.MULTILINE | re.DOTALL,
+)
+_ENRICHER_ROW = re.compile(r"^        \((\d+), (\d+)\),$")
+_UNCUT = re.compile(r'^(_UNCUT = ")([^"]+)(")$', re.MULTILINE)
+_FIRST_SEEN_END = "        _UNCUT,\n    }\n)\n"
+_ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
 
 # A dated record states where a thing was on the day it was written: a bare link from one to a closed minor's file
 # points at that file's record, its text unchanged.
@@ -347,10 +362,117 @@ def changelog_heading(version: str, moving: list[str], today: str) -> str | None
     return entry
 
 
+def enricher_releases(text: str, version: str) -> str:
+    """`derivation_records.py` with VERSION in `_RELEASES`: a patch raises its minor's last patch by one, a minor
+    adds its row. Unchanged when it is there already; refused when the list would skip a release."""
+    major, minor, patch = parse_version(version)
+    block = _ENRICHER_RELEASES.search(text)
+    if major != 0 or not block:
+        raise Refused(
+            f"derivation_records.py: `_RELEASES` is not the `Version(0, minor, patch)` table {version} fits"
+        )
+    rows: list[tuple[int, int]] = []
+    for line in block[2].splitlines():
+        row = _ENRICHER_ROW.match(line)
+        if not row:
+            raise Refused(
+                f"derivation_records.py: `_RELEASES` holds a line that is no `(minor, last_patch),` row: {line!r}"
+            )
+        rows.append((int(row[1]), int(row[2])))
+    last = dict(rows)
+    if last.get(minor, -1) >= patch:
+        return text
+    if patch == 0:
+        if not rows or minor != rows[-1][0] + 1:
+            raise Refused(
+                f"derivation_records.py: `_RELEASES` ends at 0.{rows[-1][0] if rows else '?'}, so 0.{minor}.0 would skip a minor"
+            )
+        rows.append((minor, 0))
+    elif last.get(minor) != patch - 1:
+        raise Refused(
+            f"derivation_records.py: `_RELEASES` does not hold 0.{minor}.{patch - 1}, the release before {version}"
+        )
+    else:
+        rows = [(m, patch if m == minor else p) for m, p in rows]
+    body = "".join(f"        ({m}, {p}),\n" for m, p in rows)
+    return text[: block.start(2)] + body + text[block.end(2) :]
+
+
+def first_seen_list(text: str, version: str, moving: list[str], today: str) -> str:
+    """`test_first_seen.py` with VERSION in `_RELEASES` by an entry of its own, commented as its neighbours are.
+    Unchanged when it is there already; a minor is refused unless it is the one `_UNCUT` names."""
+    major, minor, patch = parse_version(version)
+    uncut = _UNCUT.search(text)
+    if not uncut or text.count(_FIRST_SEEN_END) != 1:
+        raise Refused(
+            'test_first_seen.py: no `_UNCUT = "X.Y.Z"` line, or `_RELEASES` does not end with `_UNCUT,`'
+        )
+    if f'        "{version}",\n' in text:
+        return text
+    if patch == 0:
+        if uncut[2] != version:
+            raise Refused(
+                f"test_first_seen.py: `_UNCUT` is {uncut[2]}, so {version} is not the open minor "
+                f"(`cut-release.py uncut {version}` when its branch opens)"
+            )
+        comment = f"# Cut {today} (a {'tac' if minor % 2 else 'tic'} minor)."
+    else:
+        short = [n.removeprefix("just-dna-") for n in moving]
+        which = (
+            "all three packages"
+            if len(short) == 3
+            else f"the {short[0]} alone"
+            if len(short) == 1
+            else "the " + " and the ".join(short)
+        )
+        nth = _ORDINALS[patch - 1] if patch <= len(_ORDINALS) else f"{patch}th"
+        comment = f"# The {nth} patch after {major}.{minor}.0, cut on `main` {today}; it moved {which}."
+    entry = f'        {comment}\n        "{version}",\n'
+    return text.replace(_FIRST_SEEN_END, entry + _FIRST_SEEN_END)
+
+
+def first_seen_uncut(text: str, version: str) -> str:
+    """`test_first_seen.py` with `_UNCUT` naming VERSION, the minor that opens; the one it named keeps a place in
+    the list by an entry of its own, added when no cut wrote one."""
+    _, _, patch = parse_version(version)
+    uncut = _UNCUT.search(text)
+    if patch or not uncut or text.count(_FIRST_SEEN_END) != 1:
+        raise Refused(
+            f"test_first_seen.py: {version} is no minor, or the file has no `_UNCUT` line and list end"
+        )
+    if uncut[2] == version:
+        return text
+    if parse_version(uncut[2]) > parse_version(version):
+        raise Refused(f"test_first_seen.py: `_UNCUT` is {uncut[2]}, newer than {version}")
+    if f'        "{uncut[2]}",\n' not in text:
+        text = text.replace(_FIRST_SEEN_END, f'        "{uncut[2]}",\n' + _FIRST_SEEN_END)
+    return _UNCUT.sub(rf"\g<1>{version}\g<3>", text, count=1)
+
+
+def write_if_moved(path: Path, new: str) -> str:
+    if new == path.read_text():
+        return "already there"
+    path.write_text(new)
+    return "written"
+
+
+def cmd_uncut(args: argparse.Namespace) -> None:
+    parse_version(args.version)
+    refuse_dirty()
+    print(
+        f"test_first_seen.py `_UNCUT` = {args.version}: "
+        + write_if_moved(_FIRST_SEEN, first_seen_uncut(_FIRST_SEEN.read_text(), args.version))
+    )
+
+
 def cmd_prep(args: argparse.Namespace) -> None:
     parse_version(args.version)
     refuse_dirty()
     moving = packages_to_move(args.packages)
+    # Both lists are computed before anything is written: a refusal leaves no version half moved.
+    lists = [(_FIRST_SEEN, first_seen_list(_FIRST_SEEN.read_text(), args.version, moving, args.date))]
+    if "just-dna-enricher" in moving:
+        lists.append((_DERIVATION_RECORDS, enricher_releases(_DERIVATION_RECORDS.read_text(), args.version)))
     dirs = pkg_dirs()
     for name in moving:
         pyproject = dirs[name] / "pyproject.toml"
@@ -364,6 +486,8 @@ def cmd_prep(args: argparse.Namespace) -> None:
         if new != text:
             pyproject.write_text(new)
     subprocess.run(["uv", "lock"], cwd=ROOT, check=True)
+    for path, new in lists:
+        print(f"release list in {rel(path)}: {write_if_moved(path, new)}")
     print("versions: " + ", ".join(f"{n} {v}" for n, v in versions.items()))
     entry = changelog_heading(args.version, moving, args.date)
     print("CHANGELOG cut heading: " + ("written, to fill" if entry else f"already there for v{args.version}"))
@@ -853,6 +977,8 @@ def main(argv: list[str]) -> int:
         "--packages", help="comma-separated distribution names; default: what changed since the last tag"
     )
     p.add_argument("--date", default=date.today().isoformat())
+    u = sub.add_parser("uncut", help="a minor opens: test_first_seen's _UNCUT names it")
+    u.add_argument("version")
     a = sub.add_parser("archive-note", help="move a superseded INTEGRATION file to docs/history/")
     a.add_argument("minor", help="the superseded note's minor, e.g. 0.10")
     c = sub.add_parser("close", help="close a minor's roadmap file and move its shipped items")
@@ -872,6 +998,8 @@ def main(argv: list[str]) -> int:
     try:
         if args.stage == "prep":
             cmd_prep(args)
+        elif args.stage == "uncut":
+            cmd_uncut(args)
         elif args.stage == "archive-note":
             if not re.match(r"^\d+\.\d+$", args.minor):
                 raise Refused(f"{args.minor!r} is not a minor, X.Y")
