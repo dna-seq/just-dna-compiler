@@ -77,6 +77,19 @@ to `data/interim/review-017-r2.md`, probes in `data/interim/review-017/r2/`). **
 than 0.16 holds the cut); fix what they place; then wait for the `v0.16.0` tag to merge into `0.17`. Open with the pm: whether the new error code `readme_unreadable`
 is renamed before 0.17 ships (my default: keep; zulip 658124358). SCHEMAS' warning-code count after `quote_title_unknown`: check it at the cut.
 
+**Update 2027-01-02, about 12:45 UTC: BOTH REVIEW ROUNDS ARE DONE AND THEIR FIXES BUILT; THE LAST ACCEPTANCE IS RUNNING.** Round 2 (one reviewer, report
+`data/interim/review-017-r2.md`, probes `data/interim/review-017/r2/`) found 7 classes; the pm placed all in 0.17 with no third round (`docs/ROADMAP_0_17.md`, the round 2
+section, main `3a4e07c9`; RM820's entry has "The sign"). Built and pushed on `build/017-reader`: `b344a171` (round 2: fresh rows always get a digest, `source` left alone,
+an unbound overlay verdict compiles without a digest, the sign rule, the error code renamed `file_unreadable`), on top of `8030cdee` (a PAR twin's refusal keeps its own
+ending: the acceptance of `1795a546` was red on two tests of `test_par_twin_wording.py`, 2 failed / 16986 passed). My run of the tests beside `b344a171`: 938 passed.
+**Running, detached:** the acceptance of `b344a171` (log `.worktrees/017-reader/data/interim/accept.out`, about 50 minutes; the `builds` watcher says its verdict; the
+one `--known-red` is the `test_first_seen` node). **The review closes, by the pm's word (zulip 658141100), when that acceptance is green**: then tell the pm in
+`#just-dna-compiler>0.16` with the counts, and say too that DOI-only citations are still asked again on every lap under a supplement outage (they have no stored row; Codex
+kept that lifecycle, counting follows the one rule). If red: fix, commit, accept again. **After that nothing is buildable until the `v0.16.0` tag** (the post-publish steps of
+the 08:09 update of 2027-01-01, then `0.17` merged into `build/017-reader`, the three tag-dependent tests, fast-forward `0.17`, the preview note through the pm, 0.16.1).
+Worktrees locked and in use: `017-quotes`, `017-reader`. Unlocked by me: `017-checks` (merged). Kit pin v0.8.57; v0.8.58 is held for the batch of 20:06 CET.
+The older notes below that call the code `readme_unreadable` predate the rename.
+
 **What is left, in order:**
 1. **`DERIVATION_RECORDS["0.16.0"]`** in `enricher/src/just_dna_enricher/derivation_records.py`, with `_RELEASES` gaining `(16, 0)` (grep `_UNCUT` and the first-seen list too). An Opus agent was classifying all 45 "for 0.16" items against v0.15.3's code (correction, fill, new rows, words, the compiler's, fixed-inside-the-branch); **if its report is not in this session, run it again** (brief: the house categories in the comments above each earlier entry; check the code, never an entry's title). The likely corrections are `resolution.csv` for RM747 (its insertion half), RM783, RM808, RM745 and perhaps RM744; the literature items are fills unless 0.15.3 recorded a settled miss (RM789 is "in 0.15.3 too", so look there first). The lead decides and writes the comment in the house style.
 2. **`cut-release.py close 0.16.0 --shipped`** RM648, RM660, RM670, RM731, RM732, RM741 to RM748, RM750, RM752, RM755, RM757, RM761 to RM764, RM767, RM768, RM770, RM773 to RM784, RM786 to RM790, RM808. **Stay open:** RM653 (part 1 parked; its Residuals line still says "to file" for things done: reword), RM751 (the copy-number half parked with RM65), RM771 (the rest parked), RM674 and RM785 (0.17). Every closed entry has its Residuals line (checked 2027-01-01). Then CLAUDE.md's doc map for ROADMAP_0_16 to history and ROADMAP_0_17.
