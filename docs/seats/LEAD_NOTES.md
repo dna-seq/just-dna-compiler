@@ -70,6 +70,13 @@ Only a wrong answer or something worse than 0.16 then holds the cut. A Codex lef
 The sysadmin of october-mx asked about `/cache/just-dna-repro/lanes-1225`: answered that its `clinvar` folder (6.3 GB) may be deleted and the rest stays.
 Kit pin: v0.8.57.
 
+**Update 2027-01-02, about 09:30 UTC: ALL THREE FIX BUILDS OF ROUND 1 ARE MERGED ON `build/017-reader` (`1795a546`, pushed).** The reader `4f75d75c`, the quote pin
+`95febea5`, the checks and schema `83aec655` merged from `build/017-checks` (its worktree `.worktrees/017-checks` is done: unlock it). **Running:** the acceptance of
+`1795a546` (log `.worktrees/017-reader/data/interim/accept.out`; the `builds` watcher says its verdict), and **review round 2, the last** (one Opus reviewer, report
+to `data/interim/review-017-r2.md`, probes in `data/interim/review-017/r2/`). **Next:** the round 2 report goes to the pm for placement (only a wrong answer or something worse
+than 0.16 holds the cut); fix what they place; then wait for the `v0.16.0` tag to merge into `0.17`. Open with the pm: whether the new error code `readme_unreadable`
+is renamed before 0.17 ships (my default: keep; zulip 658124358). SCHEMAS' warning-code count after `quote_title_unknown`: check it at the cut.
+
 **What is left, in order:**
 1. **`DERIVATION_RECORDS["0.16.0"]`** in `enricher/src/just_dna_enricher/derivation_records.py`, with `_RELEASES` gaining `(16, 0)` (grep `_UNCUT` and the first-seen list too). An Opus agent was classifying all 45 "for 0.16" items against v0.15.3's code (correction, fill, new rows, words, the compiler's, fixed-inside-the-branch); **if its report is not in this session, run it again** (brief: the house categories in the comments above each earlier entry; check the code, never an entry's title). The likely corrections are `resolution.csv` for RM747 (its insertion half), RM783, RM808, RM745 and perhaps RM744; the literature items are fills unless 0.15.3 recorded a settled miss (RM789 is "in 0.15.3 too", so look there first). The lead decides and writes the comment in the house style.
 2. **`cut-release.py close 0.16.0 --shipped`** RM648, RM660, RM670, RM731, RM732, RM741 to RM748, RM750, RM752, RM755, RM757, RM761 to RM764, RM767, RM768, RM770, RM773 to RM784, RM786 to RM790, RM808. **Stay open:** RM653 (part 1 parked; its Residuals line still says "to file" for things done: reword), RM751 (the copy-number half parked with RM65), RM771 (the rest parked), RM674 and RM785 (0.17). Every closed entry has its Residuals line (checked 2027-01-01). Then CLAUDE.md's doc map for ROADMAP_0_16 to history and ROADMAP_0_17.
