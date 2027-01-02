@@ -110,6 +110,9 @@ the review: the reviewer's probes `p1.py` to `p9.py` become tests where the suit
 | 6. `--rederive` fails when only the Europe PMC search is down | The abstract is an optional lookup there |
 | 7. A minus sign joins across white space (RM820). **Holds the cut**, as a wrong number | The table gets a row for signs, measured: RM820's entry, "The sign" |
 
+**The review has passed (2027-01-02).** The fixes are `b344a171` on `build/017-reader`; its full acceptance is green by the lead's word (17,078 passed; the one red waits for the `v0.16.0` tag). The pm compared the built sign rule with
+the measured one on 120,000 random bodies: no difference. A DOI-only citation has no stored row, so under a supplement outage it is asked again by every run, as in 0.16.
+
 **A name, while it can still change:** RM793's new error code is `file_unreadable`, not `readme_unreadable`. It already refuses `verification.json` and a named log, and RM823 gives it every input file; the message names the file. The
 published `logo_unreadable` and `provenance_unreadable` stay as they are.
 
