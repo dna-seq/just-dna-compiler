@@ -23,6 +23,7 @@ from typing import Any
 import httpx
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
+from just_dna_enricher import literature
 from just_dna_enricher.cli import app, pass_commands
 from just_dna_enricher.eutils import EutilsClient, EutilsSettings
 from just_dna_enricher.literature import (
@@ -690,6 +691,95 @@ def test_bioc_text_keeps_the_tables_and_drops_the_reference_list() -> None:
     assert "\t" in table and "\t" not in text
     assert reference not in text
     assert extract_bioc_text([{"documents": []}]) is None
+
+
+# RM820. Fragments from PMC5764389 and PMC7366647, including the inline elements' tails.
+_TABLE = '(Table <xref ref-type="table" rid="T1">1</xref>) were'
+_CASES = '<italic toggle="yes">N</italic><sub>cases</sub>'
+
+
+@pytest.mark.parametrize(
+    ("fragment", "quote", "found"),
+    [
+        pytest.param("in <italic>HFE</italic> with", "in hfe with", True, id="both"),
+        pytest.param(_TABLE, "(Table 1) were", True, id="PMC5764389"),
+        pytest.param(_CASES, "Ncases", True, id="PMC7366647"),
+        pytest.param("in <italic>HFE</italic>, with", "in HFE , with", True, id="spaced-only"),
+        pytest.param(_TABLE, "(Ta\u2009ble1)were", True, id="neither-spelling"),
+        pytest.param(_TABLE, "(Table 2) were", False, id="changed-digit"),
+    ],
+)
+def test_rm820_body_literal(tmp_path: Path, fragment: str, quote: str, found: bool) -> None:
+    spec = _spec(tmp_path, f'rsid,pmid,provenance_quote\nrs334,{_REAL},"{quote}"\n')
+    xml = f"<article><body><p>{fragment}</p></body></article>"
+    [row] = enrich_literature(spec, eutils=_eutils(), europepmc=_epmc(xml), check_doi=False).rows
+    assert (row.quote_source, row.quotes_found) == ("fulltext", int(found))
+
+
+def test_rm820_bioc_body(tmp_path: Path) -> None:
+    intro = next(
+        p["text"]
+        for p in _BIOC_CLINVAR[0]["documents"][0]["passages"]
+        if p["infons"].get("section_type") == "INTRO"
+    )
+    quote = "".join(intro.split()[:6])
+    spec = _spec(tmp_path, f'rsid,pmid,provenance_quote\nrs334,{_REAL},"{quote}"\n')
+    [row] = enrich_literature(
+        spec,
+        eutils=_eutils(),
+        europepmc=_epmc(search=_manuscript_search()),
+        bioc=_bioc(_BIOC_CLINVAR),
+        check_doi=False,
+    ).rows
+    assert (row.quote_source, row.quotes_found) == ("fulltext", 1)
+
+
+def test_rm820_inline_and_block_boundaries() -> None:
+    tags = literature._JATS_INLINE
+    assert isinstance(tags, frozenset)
+    assert {
+        "italic",
+        "bold",
+        "sub",
+        "sup",
+        "xref",
+        "ext-link",
+        "named-content",
+        "styled-content",
+        "sc",
+        "underline",
+        "monospace",
+        "uri",
+        "inline-formula",
+    } <= tags
+    for tag in tags:
+        xml = f'<article xmlns="urn:jats"><p>a<{tag}>b<bold>c</bold>d</{tag}>e<unknown>f</unknown>g</p></article>'
+        article = literature._jats_article(xml)
+        assert article is not None
+        assert article._joined_text == "abcde f g", tag
+        assert extract_text(xml) == "a b c d e f g"
+
+
+@pytest.mark.parametrize(
+    ("fragment", "pattern", "expected"),
+    [
+        (_CASES, "Ncases", 1),
+        (_CASES, "N cases", 1),
+        (_CASES, "Ncontrols", 0),
+        ("a<unknown>b</unknown>c", "ab|bc", 0),
+        # The joined spelling times out. Only a hit in the spaced spelling can settle it.
+        ("marker<italic>" + "a" * 40 + "</italic>!", r"marker(a+)+$", None),
+        ("marker<italic>" + "a" * 40 + "</italic>!", r"marker(a+)+$|marker a", 1),
+        ("marker<italic>" + "a" * 40 + "</italic>!", r"marker (a+)+$", None),
+    ],
+)
+def test_rm820_body_regex(tmp_path: Path, fragment: str, pattern: str, expected: int | None) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_regex\nrs334,{_REAL},{pattern}\n")
+    xml = f"<article><body><p>{fragment}</p></body></article>"
+    [row] = enrich_literature(
+        spec, eutils=_eutils(), europepmc=_epmc(xml), check_doi=False, regex_timeout=0.25
+    ).rows
+    assert (row.quote_source, row.quotes_found) == ("fulltext", expected)
 
 
 # ── the regex bound ─────────────────────────────────────────────────────────────────────────────

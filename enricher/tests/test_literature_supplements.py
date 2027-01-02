@@ -3,7 +3,6 @@
 import base64
 import gzip
 import logging
-import multiprocessing
 import re
 import stat
 import tarfile
@@ -546,11 +545,7 @@ def test_incomplete_archive_reports_missing_jats_member(tmp_path: Path) -> None:
     assert result.quotes_found == result.quotes_checked == 0
 
 
-def test_regex_match_in_a_supplement_uses_the_body_matcher(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Exercise the real worker without requiring a forkserver socket.
-    monkeypatch.setattr(literature, "multiprocessing", multiprocessing.get_context("spawn"))
+def test_regex_match_in_a_supplement_uses_the_body_matcher(tmp_path: Path) -> None:
     spec = _spec(tmp_path, f"rsid,pmid,provenance_regex\nrs334,{_REAL},workbook[ ]+only\n")
     archive = _zip({"table.xlsx": _xlsx("Workbook only")})
     result = enrich_literature(
@@ -679,10 +674,7 @@ def test_positive_backfill_does_not_reopen_a_body_pin(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("last_text", [b"more prose", b"table match"])
-def test_a_supplement_regex_timeout_can_only_be_settled_by_a_hit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, last_text: bytes
-) -> None:
-    monkeypatch.setattr(literature, "multiprocessing", multiprocessing.get_context("spawn"))
+def test_a_supplement_regex_timeout_can_only_be_settled_by_a_hit(tmp_path: Path, last_text: bytes) -> None:
     spec = _spec(tmp_path, f"rsid,pmid,provenance_regex\nrs334,{_REAL},table match|marker(a+)+$\n")
     archive = _zip({"slow.txt": b"marker" + b"a" * 50 + b"!", "next.txt": last_text})
     [row] = enrich_literature(
@@ -1061,6 +1053,66 @@ def _listing(files: dict[str, bytes], token: str = "") -> httpx.Response:
         text=f'<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Prefix>{_PMC}.</Prefix>'
         f"<IsTruncated>{str(bool(token)).lower()}</IsTruncated>{entries}{continuation}</ListBucketResult>",
     )
+
+
+@pytest.mark.parametrize(
+    ("field", "locator"), [("provenance_quote", "(1–6)"), ("provenance_regex", r"\(1–6\)")]
+)
+def test_rm820_preprint_body(tmp_path: Path, field: str, locator: str) -> None:
+    # PPR1129025's first paragraph has separate xrefs around the en dash.
+    assert 'rid="R1">1</xref>–<xref ref-type="bibr" rid="R6">6</xref>)' in _PREPRINT_NXML
+    spec = _spec(tmp_path, f"rsid,pmid,doi,{field}\nrs334,NONE,{_PREPRINT},{locator}\n")
+    downloads: list[str] = []
+    client = _preprint_listing(_REPO_METADATA["files"], downloads)
+    [citation] = enrich_literature(spec, europepmc=client, check_doi=False).doi_citations
+    assert (citation.quote_source, citation.quotes_found) == ("fulltext", 1)
+    assert not downloads
+
+
+def test_rm820_supplement_keeps_word_boundaries(tmp_path: Path) -> None:
+    spec = _study(tmp_path, "Ncases")
+    archive = _zip({"table.txt": b"N cases"})
+    [row] = enrich_literature(
+        spec,
+        eutils=_eutils(),
+        check_doi=False,
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+    ).rows
+    assert (row.quote_source, row.quotes_found, row.quotes_checked()) == ("supplement", 0, 1)
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        '<permissions><license xlink:href="http://creativecommons.org/publicdomain/zero/1.0/"/></permissions>',
+        '<license xlink:href="http://creativecommons.org/publicdomain/zero/1.0/"/>',
+        '<license xlink:href="${data-license-link}"/>',
+        '<permissions><license-p><ext-link xlink:href="terms"/></license-p></permissions>',
+    ],
+)
+def test_rm821_supplement_links(metadata: str) -> None:
+    # PMC6489523's media and licence, and the data DOI from PMC6852292.
+    media = "f1000research-8-18368-s0000.tgz"
+    doi = "https://dx.doi.org/10.5256/f1000research.15755.d228026"
+    xml = (
+        '<article xmlns="urn:jats" xmlns:xlink="http://www.w3.org/1999/xlink"><supplementary-material>'
+        f'<media xlink:href="{media}"/>{metadata}<ext-link xlink:href="{doi}"/>'
+        "</supplementary-material></article>"
+    )
+    article = literature._jats_article(xml)
+    assert article is not None and article.supplementary_files is True
+    assert article._supplement_links == ((media, ""), (Path(doi).name, ""))
+
+
+def test_rm821_licence_alone_keeps_supplement_evidence() -> None:
+    xml = (
+        '<article xmlns:xlink="http://www.w3.org/1999/xlink"><inline-supplementary-material>'
+        '<permissions><license xlink:href="http://creativecommons.org/publicdomain/zero/1.0/"/></permissions>'
+        "</inline-supplementary-material></article>"
+    )
+    article = literature._jats_article(xml)
+    assert article is not None and article.supplementary_files is True
+    assert article._supplement_links == ()
 
 
 def test_inline_supplement_is_positive_evidence() -> None:
@@ -1849,13 +1901,12 @@ def _attached_pdf() -> bytes:
 
 
 @pytest.mark.parametrize("suffix", sorted(literature._READABLE_FILES))
-def test_reader_gaps_by_file_type(tmp_path: Path, suffix: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_reader_gaps_by_file_type(tmp_path: Path, suffix: str) -> None:
     name = "table" + suffix
     if suffix == ".xlsx":
         data = _illustrated_book("comment")
         reason = "XLSX content left unread (1): xl/comments/comment1.xml"
     elif suffix == ".pdf":
-        monkeypatch.setattr(literature, "multiprocessing", multiprocessing.get_context("spawn"))
         data = _attached_pdf()
         reason = "PDF attachments left unread"
     elif suffix == ".docx":

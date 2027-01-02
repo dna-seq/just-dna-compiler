@@ -2933,6 +2933,13 @@ run, so the wrong "absent" verdicts already stored are corrected there. The two 
 
 **Tests.** The two articles above, one quote of each of the four found rows, and a quote with one changed digit, which must stay not found.
 
+**Built (2027-01-02, on the `0.17` branch).** Literal searches of PMC, BioC and preprint bodies
+fold case and leave out all whitespace on both sides. Regexes try joined inline text first
+and the original spaced text if needed, each under its own time limit. Abstracts, supplement
+documents and the spelling used for RM809's digest keep their earlier rules.
+
+**Residuals** none.
+
 ## RM821 — a licence or accession link inside a supplement's markup is taken for a supplement file, so a complete search reads as incomplete
 
 **Severity** low · **Status** open — **a minor, decided: 0.17** (found by RM815's measurement, the lead, 2027-01-01; sized by the pm, 2027-01-02) · **Owner** enricher (`literature._jats_article`) · *related* RM815, RM767, RM803
@@ -2944,6 +2951,12 @@ run, so the wrong "absent" verdicts already stored are corrected there. The two 
 **Decided.** Leave out a link on a `license` element, or on anything inside `permissions`, and nothing else. **An `ext-link` stays a name that was not read**: in two of the
 three articles with one to a URL it is a DOI of the article's own data (`dx.doi.org/10.5256/f1000research…`), so dropping it would settle a miss that is open. Counted on the 124 article files of the probe: `license` holds
 63 of the 77 links that are not a `media` file, in 51 files. An `ext-link` holds the other 14, in 5. Of the 135 other cited articles read for RM820, none has either.
+
+**Built (2027-01-02, on the `0.17` branch).** Both kinds of JATS supplement still count as
+positive evidence. The file list omits links on `license` or inside `permissions` only.
+It keeps media and external data links in document order and makes no exception by URL.
+
+**Residuals** none.
 
 ## RM822 — the download deadline an article was measured on PMC's store only; Europe PMC's archive route was never timed
 

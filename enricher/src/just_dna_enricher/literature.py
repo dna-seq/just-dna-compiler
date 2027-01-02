@@ -617,6 +617,8 @@ class ArticleText:
     # host (RM671): the `type=FILE` request refuses every PDF with a 403 the listed address serves.
     _supplement_urls: tuple[tuple[str, str], ...] = ()
     _figure_names: frozenset[str] = field(default=frozenset(), kw_only=True)
+    # Only JATS supplies a second spelling. Keep text and positional construction unchanged.
+    _joined_text: str | None = field(default=None, kw_only=True, repr=False)
 
 
 class _OverCap(FulltextUnavailable):
@@ -1136,6 +1138,7 @@ class EuropePmcClient:
             _supplement_links=tuple(links),
             _malformed_entries=tuple(malformed),
             _supplement_urls=tuple(urls),
+            _joined_text=article._joined_text,
         )
 
 
@@ -1633,7 +1636,8 @@ def extract_bioc_text(payload: object) -> str | None:
     """BioC JSON → one normalized string of every non-reference passage, or `None` if it holds none.
 
     The service wraps its collection in a one-element list; a bare collection is accepted too, since
-    the BioC format itself does not require the wrapper.
+    the BioC format itself does not require the wrapper. BioC has no inline tags, so this text
+    is also the joined spelling for a body regex.
     """
     collections = payload if isinstance(payload, list) else [payload]
     texts: list[str] = []
@@ -1666,6 +1670,37 @@ def extract_text(xml: str) -> str | None:
     return article.text if article is not None else None
 
 
+_JATS_INLINE: frozenset[str] = frozenset(
+    {
+        "abbrev",
+        "bold",
+        "email",
+        "ext-link",
+        "inline-formula",
+        "inline-graphic",
+        "inline-supplementary-material",
+        "italic",
+        "milestone-end",
+        "milestone-start",
+        "monospace",
+        "named-content",
+        "overline",
+        "related-object",
+        "roman",
+        "sans-serif",
+        "sc",
+        "strike",
+        "styled-content",
+        "sub",
+        "sup",
+        "underline",
+        "uri",
+        "x",
+        "xref",
+    }
+)
+
+
 def _jats_article(xml: str) -> ArticleText | None:
     try:
         root = ET.fromstring(xml)
@@ -1685,7 +1720,22 @@ def _jats_article(xml: str) -> ArticleText | None:
     # A graphic inside either kind of supplement belongs to that supplement, even
     # when the material itself has no href. Keep the links in document order.
     supplement_nodes = dict.fromkeys(node for material in materials for node in material.iter())
-    links = tuple((Path(href).name, "") for node in supplement_nodes if (href := node.get(xlink)))
+    # Keep permission metadata out of the file list only. It still belongs to the
+    # material for figure classification, and the material is still evidence.
+    permission_content = {
+        descendant
+        for node in root.iter()
+        if node.tag.rsplit("}", 1)[-1] == "permissions"
+        for child in node
+        for descendant in child.iter()
+    }
+    links = tuple(
+        (Path(href).name, "")
+        for node in supplement_nodes
+        if node not in permission_content
+        and node.tag.rsplit("}", 1)[-1] != "license"
+        and (href := node.get(xlink))
+    )
     figures = frozenset(
         Path(href).name
         for node in root.iter()
@@ -1693,9 +1743,17 @@ def _jats_article(xml: str) -> ArticleText | None:
         and node.tag.rsplit("}", 1)[-1] in {"graphic", "inline-graphic"}
         and (href := node.get(xlink))
     )
+    spaced = _WHITESPACE.sub(" ", " ".join(root.itertext())).strip()
+    # With the original spelling saved, mark block boundaries in this local tree.
+    # itertext keeps nested text and tails in order without a recursive Python walk.
+    for node in root.iter():
+        if node.tag.rsplit("}", 1)[-1] not in _JATS_INLINE:
+            node.text = " " + (node.text or "")
+            node.tail = " " + (node.tail or "")
     return ArticleText(
-        _WHITESPACE.sub(" ", " ".join(root.itertext())).strip(),
+        spaced,
         True if materials else None,
+        _joined_text=_WHITESPACE.sub(" ", "".join(root.itertext())).strip(),
         _supplement_links=links,
         _figure_names=figures,
     )
@@ -1705,7 +1763,7 @@ def _jats_article(xml: str) -> ArticleText | None:
 
 
 def quote_matches(quote: str, fulltext: str) -> bool:
-    """Literal, whitespace- and case-insensitive containment. No engine, so nothing to bound."""
+    """Case-folded containment with whitespace runs collapsed. No engine, so nothing to bound."""
     return normalized_quote(quote) in normalized_quote(fulltext)
 
 
@@ -2865,6 +2923,7 @@ def _search_quotes(
         found = _quotes_found(
             quotes,
             text=text,
+            joined_body=(article._joined_text or body) if article and body else None,
             files=files_to_search(),
             regex_timeout=regex_timeout,
             stop_on_hits=bool(preprint_id and not pmcid),
@@ -4475,7 +4534,9 @@ def _tally_titles(result: LiteratureResult, studies: list[StudyRow]) -> None:
     result.titles_as_quotes = sorted(result.title_comparison.whole_pmids, key=int)
 
 
-def _study_quote_found(study: StudyRow, fulltext: str, *, regex_timeout: float) -> bool | None:
+def _study_quote_found(
+    study: StudyRow, fulltext: str, *, regex_timeout: float, joined_body: str | None = None
+) -> bool | None:
     """Whether this study's locator appears in the article: `True`, `False`, or `None` when the regex
     could not be evaluated (a timeout, or a pattern that does not compile). A quote and a regex both
     count, and a literal hit settles it without the regex.
@@ -4484,17 +4545,29 @@ def _study_quote_found(study: StudyRow, fulltext: str, *, regex_timeout: float) 
     run-level unchecked count would record the gap; it did not, because a quote matched against a
     fulltext counts as settled, so an undecided regex was published as a quote absent from the paper.
     """
-    if study.provenance_quote and quote_matches(study.provenance_quote, fulltext):
+    if quote := study.provenance_quote:
+        if joined_body is not None:
+            if "".join(quote.split()).casefold() in "".join(fulltext.split()).casefold():
+                return True
+        elif quote_matches(quote, fulltext):
+            return True
+    if not (pattern := study.provenance_regex):
+        return False
+    if joined_body is None or joined_body == fulltext:
+        return regex_matches(pattern, fulltext, timeout=regex_timeout)
+    # Each spelling gets its own bound. A hit settles a timeout, a miss cannot.
+    joined = regex_matches(pattern, joined_body, timeout=regex_timeout)
+    if joined is True:
         return True
-    if study.provenance_regex:
-        return regex_matches(study.provenance_regex, fulltext, timeout=regex_timeout)
-    return False
+    spaced = regex_matches(pattern, fulltext, timeout=regex_timeout)
+    return spaced if joined is False or spaced is True else None
 
 
 def _quotes_found(
     quotes: list[StudyRow],
     *,
     text: str | None,
+    joined_body: str | None = None,
     files: Iterable[str],
     regex_timeout: float,
     stop_on_hits: bool,
@@ -4512,7 +4585,10 @@ def _quotes_found(
     verdicts: list[bool | None] = [False] * len(quotes)
     searched = bool(text)
     if text:
-        verdicts = [_study_quote_found(study, text, regex_timeout=regex_timeout) for study in quotes]
+        verdicts = [
+            _study_quote_found(study, text, joined_body=joined_body, regex_timeout=regex_timeout)
+            for study in quotes
+        ]
         if all(verdict is True for verdict in verdicts):
             return len(quotes)
     for document in files:

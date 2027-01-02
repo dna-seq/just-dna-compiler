@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2027-01-02 — RM820: body quotes match across inline markup (a minor, for 0.17)
+
+The literature pass ignores whitespace in literal body quotes. A regex can match either
+the joined inline text or the spelling with spaces at tag boundaries. The next online
+search can recover earlier misses on rows without a quote digest. Supplement searches
+keep their word boundaries.
+
+## 2027-01-02 — RM821: licence links no longer count as unread supplement files (a minor, for 0.17)
+
+The JATS reader leaves links on `license` or inside `permissions` out of the file list.
+The supplement still counts as present, and links to data outside that metadata still count.
+
 ## 2027-01-01 — RM801: supplement downloads and reading each have one time limit per article (a minor, for 0.17)
 
 The literature pass gives all supplements of an article two minutes of parsing time together.

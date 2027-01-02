@@ -6337,6 +6337,19 @@ a licence**: the service's own note says the file is "available for text mining"
 terms, so `is_open_access` and `license` stay what Europe PMC said. A BioC hit is `quote_source=fulltext`,
 because that column records how far the search reached and not which host served it.
 
+**Matching a quote in the body (RM820, 0.17).** For PMC articles, BioC manuscripts and
+preprints, the pass folds case and removes all whitespace from both the literal quote and
+the body before looking for the passage. This finds `(Table 1) were` even when an XML
+cross-reference puts a space before the closing parenthesis. Digits and punctuation still
+have to match. The spelling used for `quote_digest` is unchanged.
+
+For a regex the pass first joins JATS inline markup without adding spaces, so
+`<italic>N</italic><sub>cases</sub>` reads as `Ncases`. Unknown elements have spaces on
+both sides. If the first search gives no hit, the pass also tries the original spelling
+with spaces at tag boundaries (`N cases`). Each distinct spelling gets its own
+`regex_timeout`. Either hit counts. If neither matches and either search timed out,
+the answer stays unknown. BioC has no inline markup and needs only one search.
+
 **A body search alone settles a miss only on an authored `supplementary_files=false` (RM496, 0.11).**
 The literature pass writes `true` when Europe PMC returns `hasSuppl=Y` in a PMID or DOI search,
 when a preprint file listing carries `metadata.hasSupplements=true`, or when the JATS body contains
@@ -6344,6 +6357,11 @@ a `<supplementary-material>` or `<inline-supplementary-material>` element. A sea
 a preprint flag of `false`, and silence all leave the field blank. None establishes that the body
 was the whole work. Body and abstract hits still count. The report names articles whose body
 misses remain unchecked.
+
+**Supplement links (RM821, 0.17).** In either kind of JATS supplement, the pass skips
+`xlink:href` on a `license` element or inside `permissions` when listing files. Even a
+supplement with only a licence still counts as present. Other links count as before,
+including an `ext-link` to a data DOI. If that name goes unread, a miss stays unchecked.
 
 **Searching supplements (RM496, 0.14).** With `just-dna-enricher[supplements]` installed,
 the online literature pass follows a positive supplement flag only if at least one quote
@@ -6428,9 +6446,11 @@ routes unverified. Four further live checks exercise the unsigned store download
 version prefixes, article and figure exclusions against JATS, and an absent article.
 
 The pass reads XLSX cells across worksheets with `openpyxl`, UTF-8 CSV, TSV and plain text,
-and PDF text layers with `pypdf`. Like the body reader it joins cells with one space, even
-across rows and sheets. It applies the body's literal and process-isolated regex matcher
-separately to each document. A study counts once even if several files match. A PDF page
+and PDF text layers with `pypdf`. It joins cells with one space, even across rows and sheets.
+It searches each document separately with the process-isolated regex matcher or
+`quote_matches`. For literals in supplements and abstracts, `normalized_quote` folds case
+and collapses whitespace runs to one space, so `N cases` and `Ncases` remain distinct.
+A study counts once even if several files match. A PDF page
 without extractable text or a formula without a cached value makes the file incomplete.
 Hits in readable pages or cells still count. PDF extraction runs in a killable child like
 a regex match. It gets 60 seconds after the child signals readiness, with a separate

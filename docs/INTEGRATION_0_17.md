@@ -54,6 +54,17 @@ the pass uses it so that an article's downloads share one clock.
 
 ### Behaviour changes
 
+**Article body quotes (RM820).** A quote recorded as absent can be found on the next
+online literature run with full text enabled. RM809 searches quoted rows without a digest
+again. Literal searches ignore all whitespace in both quote and body. A regex can match
+either the text with inline markup joined or the earlier spelling with spaces at tag
+boundaries. Supplement matching and the digest spelling are unchanged.
+
+**Supplement filenames (RM821).** F1000Research articles can have fewer unread files
+in coverage. The reader skips links on `license` or inside `permissions`, so a Creative
+Commons URL no longer contributes a file named `1.0`. A data DOI in an `ext-link` outside
+that metadata still counts as unread unless the search covers it.
+
 **Supplement time limits (RM801).** The 300 s default for `supplement_seconds` now covers
 the whole article, including the store listing, all objects and any Europe PMC fallback,
 or all preprint files. After the deadline no further request starts. Allow for this when
