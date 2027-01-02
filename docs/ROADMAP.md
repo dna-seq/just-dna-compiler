@@ -2842,6 +2842,14 @@ the slowest article, rounded up to a minute. It returns to the pm past 10 minute
 at about 01:20 CET on 2027-01-02, so check that the archive route answers before the run. If it is down until the cut, 0.17 ships with the deadline it has and the
 known issue says so: an article out of time stays open, which is the safe direction.
 
+**Measured once, on a degraded route (the lead, 2027-01-02, 00:23 to 02:19 UTC).** The run was stopped after 20 of the 118 articles and returns to the pm under
+the rule above: two archives were still arriving at 10 minutes (9.3 MB and 10.3 MB, at 16 to 19 kB/s), and a third in a repeat. 12 archives arrived, 2 of them on the
+first attempt (of those 12: median 53.5 s, slowest 116.7 s, largest 2.24 MB); 6 articles got no answer in three attempts. Of 50 requests, 25 answered 500 and 7 answered
+200 with an XML body in place of an archive, 6 of them saying `Failed: HTTP error code: 429`. PMC's store and Europe PMC's search answered at their usual speed before and after,
+so the link was not the cause. No archive response carried a `Content-Length`. **Nothing here sets a deadline**: the slowest article is unknown, and one night does not say what a
+healthy route takes. Read in the code and not run: the client does not retry the 200 that carries the 429 text, so that article stays open, the safe direction.
+Scripts, attempts and the per-article table: `/data/just-dna-repro/s290/rm822/` (`out/REPORT.md`).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
