@@ -157,4 +157,13 @@ None yet.
 
 ## 3. Known issues
 
-INTEGRATION_0_16 § 3's RM674 stands until it merges.
+**Mirrored indels (RM674, placed in 0.19).** INTEGRATION_0_16 § 3's item stands: at a mirrored
+indel site, a homozygous longer insertion can be filled on the deletion's locus.
+
+**The download deadline was not measured on Europe PMC's archive route (RM822).** An article's
+downloads share one deadline, `supplement_seconds` (300 s). It was measured on PMC's store,
+where the slowest article took 8.9 s. Europe PMC's archive, asked for when the store lacks a
+file, was timed once on a night the route was failing: of 20 articles, 12 archives arrived
+(the slowest in 116.7 s), 6 got no answer and 2 were still arriving at 10 minutes. An article
+out of time stays open: its unmatched quotes are unchecked, never absent. A longer deadline
+would not have settled those two.
