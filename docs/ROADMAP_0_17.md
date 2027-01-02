@@ -53,6 +53,47 @@ last planned item is merged into `0.17`, so after 0.16.0 is public; nobody can t
 
 **0.16.1, the patch beside it:** RM813 and RM814 on `main`, RM813 first, since it can turn a parallel run red by chance.
 
+# The review round of 0.17 (round 1, on 2880bf21), as the pm placed it
+
+2027-01-02. Three reports, 26 classes; the reviewers' texts are the lead's (`data/interim/review-017-reader-r1.md`, `-quotes-r1.md`, `-checks-r1.md`). **All are fixed in 0.17, save one
+instance filed for 0.19 (RM823).** The cut waits on the consumers' move to 0.16 in any case, most classes are parts an item of this release left undone, and several are words or codes that cannot be
+changed once published. Each fix belongs to the item it completes, whose entry says so at its closure; none gets a number of its own.
+
+**Hold the cut** (new in 0.17, or a wrong answer about a quote):
+
+| Class | Ruling |
+|---|---|
+| Reader 4 (RM820): a wrong number is found | The pm's own rule was wrong and is replaced; the new one is in RM820's entry, with its numbers |
+| Reader 1 (RM803): an unopened member is skipped by its basename | A member is skipped only when its basename stands once in the archive and its size is that of the file the store gave. Otherwise it is read, or named |
+| Reader 2 (RM800): parts of workbooks and PDFs unread and unnamed | The Word reader's shape: every part that can hold text and was not read is a gap, unless it is on a list of parts known to hold none. Pivot caches are named too. For a PDF: FreeText, notes and filled form fields; a link annotation is no gap |
+| Quotes 1 and 2 (RM809): a search that settled nothing leaves no digest, or leaves the old pin | **The digest says "these quotes were searched", whatever was found.** A finished search always writes today's count and the digest, with `quotes_found` empty where nothing could be judged (no body and no abstract, a PMID PubMed lacks, a regex out of time). Only a request that got no answer leaves the row as it was. Both tiers ask one function whether a pin is current. The next plain run asks nothing |
+| Reader 3 and quotes 4 (RM809): a refresh that reached less far replaces a better row | By cause. **No answer, or the download deadline passed:** the stored row stays, without a digest, and the next run asks again. **A definite answer (404) or a local limit (the extra not installed, size cap, reading budget):** today's result is written with the digest, and the report names each citation whose count fell and says what to change before `--rederive`. A row marked `manual` that is replaced takes the pass's own `source`, so no result stands under the curator's name that is not theirs |
+| Quotes 3 (RM809, RM818): a hand verdict in `overrides.csv` passes to another quote | **A corrected `quotes_found` or `quote_source` counts only when the overlay also states the `quote_digest` it was given for, and that digest is current.** Otherwise it adds nothing to the manifest's counts, and a warning prints the digest to state. No `overrides.csv` among the 32 on this machine names a literature row. The enricher's report says when an override makes its numbers differ from the manifest's |
+| Checks 1, with checks 2 (RM795): `scaffold` adds files a module does not need | The lead table is looked for in the directory, in the request and among the companions. Which tables can form a module is read from the compiler's own rule, so `meta.csv`, `overrides.csv` and `model_organisms.csv` are covered without a list. "Added" is said only of a file that was |
+
+**In 0.17 too, each small:**
+
+| Class | Ruling |
+|---|---|
+| Quotes 7 and checks 7.1 (RM810): `quote_is_title` raised for an unknown title | The pm's one-code decision is withdrawn: an unknown title gets its own code, `quote_title_unknown`, with the remedy "run the pass online". A PMID PubMed lacks raises neither, as `citation_not_in_pubmed` names it, and costs no more requests than in 0.16 |
+| Quotes 8 (RM810): a title with markup is compared as markup | Tags and entities are taken out, then only letters and digits are compared. A title left empty by that is unknown |
+| Quotes 5 (RM809): `--no-fulltext` skips what the summary alone answers | A count of zero and a title are written under the flag; only verdicts wait |
+| Quotes 6 (RM818): a quoted paper with no row is not named | `quote_counter_stale` names it, only where the module has a `literature.csv` |
+| Reader 5 (RM801): a very large time limit makes files unreadable | Refused before the run, above 86,400 s, the message naming that limit. The same for `regex_timeout` |
+| Reader 6 (RM801): the file after a dead reader process is blamed | A dead worker is replaced before the next file |
+| Reader 7 (RM820): inline elements missing from the list | The list is checked against the JATS definition |
+| Reader 8 (RM804): names that reach the sentence uncut | One way in for every name |
+| Checks 3 (RM793): `verification.json` and a named log file | Both are checked before the output directory is made. A bare `PermissionError` from an input file, where nothing was written, is RM823 |
+| Checks 4 (RM816): four refusals with no instruction | Every path ends in one: re-derive where that can change the verdict, correct the cell where it cannot. Words only; no verdict moves. The test walks the reviewer's cells |
+| Checks 5 (RM792): `-0.0` in 20 derived columns | Folded, and the guard walks the derived models too. Done now so that signatures move in one release, under one derivation record |
+| Checks 6 (RM799): identifiers that cannot be read count as "not authored" | The row is refused with the documented error |
+| Checks 7.2 and 7.3 (RM794, RM811): the interval advice, `row N` | The advice does not depend on row order; the sign warnings say `line N`, as every other finding does |
+| `period_prevalence_missing_population` on a row with no figure (RM791) | Not raised there |
+| Reader 9, quotes 9, checks 8 | The texts are corrected as the reports list them |
+
+**Round 2, the last:** one reviewer on the merged fixes only, with these tables as the known list. It is asked first for what the fixes to RM809 and RM820 break beside the named cases. As
+before, only a wrong answer or something worse than 0.16 then holds the cut.
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).

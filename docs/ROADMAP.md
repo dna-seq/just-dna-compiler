@@ -2948,6 +2948,27 @@ found rows. It applies to every article body (JATS, BioC, a preprint's JATS); a 
 compared so: it runs over the body with inline elements joined, then over today's text, and matches if either does, each run under the usual time limit. An unknown element counts as a block.
 `normalized_quote` does not change, since RM809's digest is made with it.
 
+**Amended the same night, after review round 1 (reader class 4): the rule above is replaced.** White space left out of both sides also finds a wrong number in the quote's own
+article: `OR 2.13` in the cells `2.1 | 3.4`, `1.51` in `1.5` with the citation `12` in superscript. The trials above searched other articles and could not show it. So **the comparison
+still leaves white space out, and a hit then counts only if no join or split is suspect**. Three outcomes: a clean hit is *found*; only suspect hits is **not settled** (unchecked, never absent, never found); no
+hit at all is *absent*. Between two neighbouring characters of the quote, in the place the hit has in the article, a join or split is suspect when:
+
+| The article has between them | The quote has | Suspect when the two characters are |
+|---|---|---|
+| white space or a block's edge (cell, paragraph) | nothing | both letters or digits, or parts of a number |
+| only an inline tag | nothing | both digits |
+| nothing | white space | both letters or digits, or parts of a number |
+
+Parts of a number are two characters out of digits, `.` and `,`, at least one a digit. Every occurrence is tried before the answer is *not settled*.
+
+| Run by the pm on the same 135 articles | 0.16 | White space left out | This rule |
+|---|---|---|---|
+| the 289 quotes that are in their article: found | 207 | 289 | **288**, and 1 not settled |
+| 54,000 wrong numbers (up to 40 three-word passages an article that end in a digit, each with one digit added): found | 25 | 1,737 | **28** |
+
+The 28 are numbers that do stand elsewhere in the article, 27 of them found with the joined spelling alone; the other was not looked into. The script is `rule.py` beside the others. A body that came as plain text (BioC, a client
+with its own `fetch_fulltext`) has no tags, so only its white space is judged, and **a regex miss on such a body stays unchecked**, since the joined spelling could not be tried.
+
 **Why 0.17 and no patch.** A settled miss is not asked again by 0.16. In 0.17 every row without RM809's digest is searched again by the next online
 run, so the wrong "absent" verdicts already stored are corrected there. The two must ship together.
 
@@ -2990,6 +3011,27 @@ the slowest article, rounded up to a minute. It returns to the pm past 10 minute
 **Bounds (the pm, 2027-01-02).** One request at a time, 20 GB, bytes under `/data/just-dna-repro/s290/`, the counts in the same probe. Europe PMC's `fullTextXML` answered 500 to one request
 at about 01:20 CET on 2027-01-02, so check that the archive route answers before the run. If it is down until the cut, 0.17 ships with the deadline it has and the
 known issue says so: an article out of time stays open, which is the safe direction.
+
+**Measured once, on a degraded route (the lead, 2027-01-02, 00:23 to 02:19 UTC).** The run was stopped after 20 of the 118 articles and returns to the pm under
+the rule above: two archives were still arriving at 10 minutes (9.3 MB and 10.3 MB, at 16 to 19 kB/s), and a third in a repeat. 12 archives arrived, 2 of them on the
+first attempt (of those 12: median 53.5 s, slowest 116.7 s, largest 2.24 MB); 6 articles got no answer in three attempts. Of 50 requests, 25 answered 500 and 7 answered
+200 with an XML body in place of an archive, 6 of them saying `Failed: HTTP error code: 429`. PMC's store and Europe PMC's search answered at their usual speed before and after,
+so the link was not the cause. No archive response carried a `Content-Length`. **Nothing here sets a deadline**: the slowest article is unknown, and one night does not say what a
+healthy route takes. Read in the code and not run: the client does not retry the 200 that carries the 429 text, so that article stays open, the safe direction.
+Scripts, attempts and the per-article table: `/data/just-dna-repro/s290/rm822/` (`out/REPORT.md`).
+
+**Decided (the pm, 2027-01-02).** 0.17 ships with `supplement_seconds` at 300 s and the known issue, which says that on a slow night an article's archive may not arrive in time and
+its misses then stay open. A longer deadline would not have helped: the two slow archives were not done at 600 s either. **Time it once more, on or after Monday 2027-01-04**,
+started only if five of the 118 archives in a row arrive at the first attempt, and stopped at the third article that gets no answer. The same rule reads its numbers. If that start check fails, or the run is
+stopped, nothing is tried again before the cut and this entry stays open for 0.19. **A 200 whose body says 429 is to be retried as a 429 is**: for 0.19, in this entry, as it only leaves more articles open.
+
+## RM823 — an input file that cannot be read raises a bare `PermissionError` from `validate` and `compile`
+
+**Severity** low · **Status** open — **a minor, decided: 0.19** (0.17's review round 1, checks class 3; placed by the pm, 2027-01-02) · **Owner** compiler (the load sites) · *related* RM793, RM768
+
+**What happens.** With `module_spec.yaml`, an authored CSV or a derived CSV at mode 0, `validate_spec` and `compile_module` both raise `PermissionError` instead of returning a refusal. The readme, the logo and `provenance.json` give a coded one. Nothing is written before the error, so no partial output is left; that half, for `verification.json` and a named log file, is fixed in 0.17 under RM793. Run by the reviewer on six reference examples. It is in 0.16 and before, and rare.
+
+**Decided.** One readable-file check at the load sites, for every input the two commands open, with the error code RM793 added and the file's name in the message.
 
 # Not format scope
 
